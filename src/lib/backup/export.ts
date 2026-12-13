@@ -17,7 +17,8 @@ import {
 
 configure({ useWebWorkers: false }); // zip.js workers would need blob: in worker-src (CSP R8)
 
-export const LAST_BACKUP_KEY = 'lastBackupAt';
+import { LAST_BACKUP_KEY } from './reminder';
+export { LAST_BACKUP_KEY };
 
 /** The data would make a backup this app could not import again (R2b): refuse up front (AC-B1). */
 export class BackupLimitError extends Error {

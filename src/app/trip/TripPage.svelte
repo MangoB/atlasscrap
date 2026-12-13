@@ -10,6 +10,7 @@
   import PartialDateInput from './PartialDateInput.svelte';
   import PhotoSection from '../photos/PhotoSection.svelte';
   import { forgetTrip } from '../photos/uploads.svelte';
+  import { ensurePersisted } from '../storage';
   import { loadPlaces, type Place } from '../map/search-index';
   import { showToast } from '../components/toast.svelte';
   import { prefs } from '../prefs.svelte';
@@ -135,6 +136,7 @@
         ...(createdAt ? { createdAt } : {}),
       });
       lastSaved = snap;
+      ensurePersisted();
       if (seq === saveSeq) saveState = 'saved'; // an older save never hides a newer one's state
       if (!exists && !destroyed) {
         exists = true;

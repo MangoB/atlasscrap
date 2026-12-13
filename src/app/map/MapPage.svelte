@@ -20,6 +20,12 @@
   import { countCountry, countWorld, indexStatuses } from '../../lib/stats/status';
   import { mapHash, navigate, parseHash } from '../router.svelte';
   import { showToast } from '../components/toast.svelte';
+  import { ensurePersisted } from '../storage';
+  import { LAST_BACKUP_KEY, shouldRemind, SNOOZE, SNOOZE_KEY } from '../../lib/backup/reminder';
+  import BackupReminder from './BackupReminder.svelte';
+  import Welcome from './Welcome.svelte';
+
+  const WELCOME_KEY = 'welcomeDismissed';
   import type { Place } from './search-index';
 
   let { country, region }: { country: string | null; region: string | null } = $props();
@@ -118,7 +124,37 @@
   }
   const close = () => navigate(mapHash(country));
   const setStatus = (id: string, s: Status) =>
-    setRegionStatus(id, s).catch(() => showToast(t('map.statusFailed')));
+    setRegionStatus(id, s).then(ensurePersisted, () => showToast(t('map.statusFailed')));
+
+  // ---- first run (AC-F1) and backup reminder (AC-B5); both read device-only settings
+  const notices = live(
+    () => 0,
+    async () => {
+      const get = async (key: string) => (await db.settings.get(key))?.value as number | undefined;
+      const newest = await Promise.all(
+        [db.regions, db.trips, db.photos].map(
+          async (tb) =>
+            ((await tb.orderBy('updatedAt').last()) as { updatedAt: number } | undefined)
+              ?.updatedAt,
+        ),
+      );
+      const changes = newest.filter((n): n is number => n !== undefined);
+      return {
+        welcome: !(await db.settings.get(WELCOME_KEY)),
+        lastBackupAt: await get(LAST_BACKUP_KEY),
+        snoozedUntil: await get(SNOOZE_KEY),
+        lastChangeAt: changes.length ? Math.max(...changes) : undefined,
+        liveTrips: await db.trips.filter((r) => isLive(r)).count(),
+      };
+    },
+  );
+  const remind = $derived(
+    notices.current !== undefined &&
+      !notices.current.welcome &&
+      shouldRemind({ now: Date.now(), ...notices.current }),
+  );
+  const dismissWelcome = () => db.settings.put({ key: WELCOME_KEY, value: Date.now() });
+  const snooze = () => db.settings.put({ key: SNOOZE_KEY, value: Date.now() + SNOOZE });
 
   function pick(p: Place) {
     navigate(mapHash(p.parent, p.id));
@@ -195,7 +231,11 @@
       >
         <RotateCcw size={20} aria-hidden="true" />
       </button>
-      {#if empty}<p class="hint">{t('map.empty')}</p>{/if}
+      {#if notices.current?.welcome}
+        <Welcome onclose={dismissWelcome} />
+      {:else if remind}
+        <BackupReminder never={notices.current?.lastBackupAt === undefined} onlater={snooze} />
+      {:else if empty}<p class="hint">{t('map.empty')}</p>{/if}
       <!-- the previous level stays on screen (and mounted, for the transition) while the next one loads -->
       {#if !level}<p class="hint" role="status">{t('map.loading')}</p>{/if}
       <Legend {count} hint={t('map.keys')} />
