@@ -1,10 +1,11 @@
 <script lang="ts">
-  import TopBar from './components/TopBar.svelte';
   import MapPage from './map/MapPage.svelte';
   import TripPage from './trip/TripPage.svelte';
+  import { t } from '../lib/i18n/index.svelte';
+  // settings carries the zip library: loaded only when opened
+  const settingsPage = () => import('./settings/SettingsPage.svelte');
   import Toasts from './components/Toasts.svelte';
   import { router } from './router.svelte';
-  import { t } from '../lib/i18n/index.svelte';
 </script>
 
 <div class="app">
@@ -16,10 +17,11 @@
       <TripPage id={router.route.id} regions={router.route.regions} />
     {/key}
   {:else}
-    <TopBar />
-    <main>
-      <h1>{t('nav.settings')}</h1>
-    </main>
+    {#await settingsPage() then { default: SettingsPage }}
+      <SettingsPage />
+    {:catch}
+      <p class="load-failed" role="alert">{t('common.loadFailed')}</p>
+    {/await}
   {/if}
   <Toasts />
 </div>
@@ -30,9 +32,7 @@
     flex-direction: column;
     height: 100dvh;
   }
-  main {
-    flex: 1;
-    min-height: 0;
+  .load-failed {
     padding: var(--space-4);
   }
 </style>

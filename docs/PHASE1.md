@@ -83,7 +83,7 @@
 - ซ้ำในทริปเดียวกัน (sha256 ต้นฉบับ) ข้าม + "เพิ่มอยู่ดี" (รูปที่ไม่มีทริปใน Phase 2 ตรวจซ้ำต่อพื้นที่)
 - ไม่จำกัดจำนวนต่อทริป (เกิน 10 แสดงคำแนะนำ) แต่รวมทั้งแอป ≤ 10,000 รูปเพื่อให้ backup นำเข้าได้เสมอ
 - ไม่เก็บชื่อไฟล์และ EXIF ใดๆ ยกเว้นวันที่ถ่าย (string + timezone)
-- (1F) นับ 10,000 เฉพาะรูปที่ยังอยู่ แต่ schema ของ backup นับรวม tombstone ด้วย: 1G ต้องตัดสินว่า export ทิ้ง tombstone เก่าหรือ import นับเฉพาะรูปที่อยู่
+- (1G) ขีดจำกัด 10,000 รูป / 10,000 ทริป / 5,000 พื้นที่ นับเฉพาะแถวที่ยังอยู่ tombstone มีเพดานแยก 50,000 ต่อตาราง (`TOMBSTONE_LIMIT`) การลบจึงไม่ทำให้ backup นำเข้าไม่ได้ และ merge ที่ผลรวมเกินขีดจำกัดถูกปฏิเสธ (`too-many`)
 - (1F) ปกตั้งผ่าน `setCover` เท่านั้น autosave ของฟอร์มทริปไม่แตะปก
 
 ### 2.5 Backup
@@ -151,7 +151,7 @@
 | R5 | ห้าม `{@html}` ✓ (ESLint), ห้าม `innerHTML` | lint + XSS fixture |
 | R6 | blob URL จาก `urlCache` เท่านั้นและ revoke เมื่อเลิกใช้, ไม่ navigate blob URL, ไม่รับ SVG | unit + e2e |
 | R7 | id ใน `clip-path` จาก registry, ชื่อไฟล์ export sanitize | unit |
-| R8 | CSP ใน `_headers` ✓, `'wasm-unsafe-eval'` ใน `script-src` ✓, ลบ `blob:` จาก `worker-src` แล้ว (1A ยืนยัน), worker รายงาน CSP violation ออก console ให้ e2e จับได้ | e2e ไม่มี violation |
+| R8 | CSP ใน `_headers` ✓, `'wasm-unsafe-eval'` ใน `script-src` ✓, ลบ `blob:` จาก `worker-src` แล้ว (1A ยืนยัน), worker รายงาน CSP violation ออก console ให้ e2e จับได้, 1G: zip.js ตั้ง `useWebWorkers: false` และ import รันใน `backup.worker.ts` ของแอปเอง จึงไม่ต้องเพิ่ม `blob:` | e2e ไม่มี violation |
 | R9 | กันฝังใน iframe ด้วย `frame-ancestors 'none'` ✓ | header test |
 | R10 | เก็บเฉพาะผล re-encode, ไม่เก็บชื่อไฟล์ | รูปสังเคราะห์มี GPS → ไม่มีใน output |
 | R11 | ไม่มี request ออกนอก origin (ฟอนต์ self-host) | e2e network log |

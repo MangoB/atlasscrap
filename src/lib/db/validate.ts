@@ -9,6 +9,9 @@ const DAY = 86_400_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export const LIMITS_ROWS = { trips: 10_000, photos: 10_000, regions: 5_000 } as const;
+// Deleted rows are kept as tiny tombstones (for merging). They have their own cap, so deleting
+// never makes a backup unimportable.
+export const TOMBSTONE_LIMIT = 50_000;
 
 const text = (max: number) => v.pipe(v.string(), v.maxLength(max));
 const uuid = v.pipe(v.string(), v.regex(UUID));
@@ -19,6 +22,23 @@ const partialDate = v.pipe(
 );
 const int = (min: number, max: number) =>
   v.pipe(v.number(), v.integer(), v.minValue(min), v.maxValue(max));
+
+/** At most `max` live rows plus TOMBSTONE_LIMIT tombstones. */
+function table<L extends object, T extends { deleted: true }>(
+  live: v.GenericSchema<L>,
+  tomb: v.GenericSchema<T>,
+  max: number,
+) {
+  return v.pipe(
+    v.array(v.union([live, tomb])),
+    v.maxLength(max + TOMBSTONE_LIMIT),
+    v.check((rows) => rows.filter((r) => !('deleted' in r)).length <= max, 'too many rows'),
+    v.check(
+      (rows) => rows.filter((r) => 'deleted' in r).length <= TOMBSTONE_LIMIT,
+      'too many tombstones',
+    ),
+  );
+}
 
 export function rowSchemas(now = Date.now()) {
   const time = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(now + DAY));
@@ -104,14 +124,8 @@ export function rowSchemas(now = Date.now()) {
     region,
     trip,
     photo,
-    regions: v.pipe(
-      v.array(v.union([region, tombstone('regionId', regionId)])),
-      v.maxLength(LIMITS_ROWS.regions),
-    ),
-    trips: v.pipe(v.array(v.union([trip, tombstone('id', uuid)])), v.maxLength(LIMITS_ROWS.trips)),
-    photos: v.pipe(
-      v.array(v.union([photo, tombstone('id', uuid)])),
-      v.maxLength(LIMITS_ROWS.photos),
-    ),
+    regions: table(region, tombstone('regionId', regionId), LIMITS_ROWS.regions),
+    trips: table(trip, tombstone('id', uuid), LIMITS_ROWS.trips),
+    photos: table(photo, tombstone('id', uuid), LIMITS_ROWS.photos),
   };
 }
