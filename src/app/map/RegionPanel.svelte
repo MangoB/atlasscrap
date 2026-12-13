@@ -1,0 +1,163 @@
+<script lang="ts">
+  import X from '@lucide/svelte/icons/x';
+  import Plus from '@lucide/svelte/icons/plus';
+  import type { Status } from '../../lib/db/schema';
+  import { countryEntry, type RegionProps } from '../../lib/geo/load';
+  import { i18n, t } from '../../lib/i18n/index.svelte';
+  import type { CountryCounts } from '../../lib/stats/status';
+
+  interface Props {
+    place: RegionProps;
+    own: Status;
+    shown: Status; // effective status (country = max with its provinces)
+    childCount: number; // provinces that raise `shown` above `own`
+    explore?: CountryCounts; // set at world level for countries with province data
+    onstatus: (s: Status) => void;
+    onexplore: () => void;
+    onclose: () => void;
+  }
+  let { place, own, shown, childCount, explore, onstatus, onexplore, onclose }: Props = $props();
+
+  const STATUSES: Status[] = ['visited', 'lived', 'want', 'none'];
+  const unit = $derived(countryEntry(place.id)?.subdivisionLabel[i18n.locale] ?? '');
+  const [main, other] = $derived(
+    i18n.locale === 'th' ? [place.name_th, place.name_en] : [place.name_en, place.name_th],
+  );
+</script>
+
+<aside aria-labelledby="panel-title">
+  <header>
+    <div>
+      <h2 id="panel-title">{main}</h2>
+      <p class="other" lang={i18n.locale === 'th' ? 'en' : 'th'}>{other}</p>
+    </div>
+    <button
+      class="btn btn-icon"
+      onclick={onclose}
+      aria-label={t('common.close')}
+      title={t('common.close')}
+    >
+      <X size={20} aria-hidden="true" />
+    </button>
+  </header>
+
+  <fieldset>
+    <legend>{t('panel.status')}</legend>
+    {#each STATUSES as s (s)}
+      <label class="status {s}">
+        <input
+          type="radio"
+          name="status"
+          value={s}
+          checked={own === s}
+          onchange={() => onstatus(s)}
+        />
+        <span class="swatch" aria-hidden="true"></span>
+        {t(`status.${s}`)}
+      </label>
+    {/each}
+  </fieldset>
+  {#if shown !== own && childCount}
+    <p class="derived">
+      {t('panel.derived', { status: t(`status.${shown}`), n: childCount, unit })}
+    </p>
+  {/if}
+
+  <div class="actions">
+    {#if explore}
+      <button class="btn" onclick={onexplore}>
+        {t('panel.explore', { unit, x: explore.been, total: explore.total })}
+      </button>
+    {/if}
+    <a class="btn" href="#/trip/new?regions={encodeURIComponent(place.id)}">
+      <Plus size={18} aria-hidden="true" />
+      {t('panel.newTrip')}
+    </a>
+  </div>
+</aside>
+
+<style>
+  /* beside the map, not over it: the selected region always stays visible */
+  aside {
+    flex: none;
+    width: 340px;
+    overflow: auto;
+    padding: var(--space-4);
+    background: var(--surface);
+    border-left: 1px solid var(--line);
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+    gap: var(--space-2);
+  }
+  h2 {
+    margin: 0;
+    font-size: 20px;
+  }
+  .other {
+    margin: 0;
+    color: var(--muted);
+  }
+  fieldset {
+    margin: var(--space-4) 0 0;
+    padding: 0;
+    border: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-2);
+  }
+  legend {
+    margin-bottom: var(--space-2);
+    font-weight: 600;
+  }
+  .status {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2);
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius);
+    cursor: pointer;
+  }
+  .status:has(input:checked) {
+    border-color: var(--primary);
+    box-shadow: inset 0 0 0 1px var(--primary);
+  }
+  .swatch {
+    width: 16px;
+    height: 16px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--map-country-border);
+    background: var(--map-none);
+  }
+  .visited .swatch {
+    background: var(--map-visited);
+  }
+  .lived .swatch {
+    background: var(--map-lived);
+  }
+  .want .swatch {
+    background: repeating-linear-gradient(
+      45deg,
+      var(--map-want) 0 3px,
+      var(--map-want-stripe) 3px 4.5px
+    );
+  }
+  .derived {
+    margin: var(--space-2) 0 0;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+  }
+  a.btn {
+    color: var(--ink);
+    text-decoration: none;
+  }
+</style>

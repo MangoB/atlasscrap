@@ -110,7 +110,7 @@ type CountryGeo = {
   hiFile?: string;
   projection: 'mercator' | 'conicEqualArea';
   projectionParams?: Record<string, number[]>;
-  subdivisionLabel: { th: string; en: string }; // 'จังหวัด' / 'Province'
+  subdivisionLabel: { th: string; en: string }; // 'จังหวัด' / 'provinces' (ใช้ในประโยค)
   total: number;           // 77
 };
 ```

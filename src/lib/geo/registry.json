@@ -10,7 +10,7 @@
       "file": "geo/THA.topo.json",
       "hiFile": "geo/THA.hi.topo.json",
       "projection": "mercator",
-      "subdivisionLabel": { "th": "จังหวัด", "en": "Province" },
+      "subdivisionLabel": { "th": "จังหวัด", "en": "provinces" },
       "total": 77
     },
     {
@@ -20,7 +20,7 @@
       "hiFile": "geo/CHN.hi.topo.json",
       "projection": "conicEqualArea",
       "projectionParams": { "parallels": [25, 47], "rotate": [-105, 0] },
-      "subdivisionLabel": { "th": "มณฑล", "en": "Province" },
+      "subdivisionLabel": { "th": "มณฑล", "en": "provinces" },
       "total": 31
     }
   ]
