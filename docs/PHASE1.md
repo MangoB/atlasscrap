@@ -103,7 +103,7 @@
 | เรื่อง | ผล | ข้อตัดสิน |
 |---|---|---|
 | โลก 240 พื้นที่ | render 69 ms, zoom 60 fps, CPU ช้าลง 4 เท่ายัง 59.8 fps [บันทึก] | SVG ตัวเดียว + d3-zoom เขียน `transform` ลง `<g>` ตรงๆ ไม่ผ่าน state |
-| Drill-down | crossfade เฉยๆ = 39 fps และกระตุก 200 ms ที่ CPU 4x; บินไป bbox แล้ว crossfade = เห็นไทยซ้อน 2 อันเพราะ projection ต่างกัน [บันทึก] | บินไป bbox (~750 ms) แล้ว morph projection (~500 ms) รวม ~1.25 วินาที, fps ของวิธีนี้ [ยืนยันใน 1D], reduced-motion = สลับทันที |
+| Drill-down | crossfade เฉยๆ = 39 fps และกระตุก 200 ms ที่ CPU 4x; บินไป bbox แล้ว crossfade = เห็นไทยซ้อน 2 อันเพราะ projection ต่างกัน [บันทึก] | บินไป bbox (~750 ms) แล้ว morph projection (~500 ms) รวม ~1.15 วินาที (บิน 700 ms + morph 450 ms), วัดใน 1D: p95 frame 16.7 ms (Chromium headless, e2e `drill.e2e.ts`), reduced-motion = สลับทันที |
 | 77 photo masks (สำหรับ P2) | SVG 60 fps +184 MB; Canvas 31.5 fps ที่ CPU 4x [บันทึก]; โลก + 77 masks +397–480 MB | SVG, ไม่ทำ Canvas fallback, Phase 2 แสดง mask เฉพาะระดับที่เปิดอยู่ |
 | จังหวัดเล็ก | สมุทรสงคราม 11×12 px, ภูเก็ต 8×20 px [วัด] | ช่องค้นหา + roving tabindex + พื้นที่คลิกขยาย + กรอบขยายกรุงเทพฯ (รอคำตอบ §9 ข้อ 5) |
 | เส้นขอบ / event | | `mesh` path เดียวด้านบน `non-scaling-stroke`, event delegation ที่ `<svg>` |

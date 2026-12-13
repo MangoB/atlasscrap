@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { geoPath } from 'd3-geo';
+  import { geoPath, geoTransform, type GeoProjection } from 'd3-geo';
   import { select } from 'd3-selection';
   import 'd3-transition';
-  import { zoom, zoomIdentity, type ZoomBehavior } from 'd3-zoom';
+  import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom';
   import { untrack } from 'svelte';
   import type { Status } from '../../lib/db/schema';
   import { makeProjection, type CountryEntry, type Level } from '../../lib/geo/load';
@@ -59,14 +59,42 @@
       const small = Math.max(bx1 - bx0, by1 - by0) < MIN_HIT;
       return { id: f.properties.id, p: f.properties, d: path(f) ?? '', small, c: path.centroid(f) };
     });
+    const height = y1 - y0 + 2 * PAD;
     return {
-      height: y1 - y0 + 2 * PAD,
+      entry,
+      projection,
+      path,
+      height,
+      inset: makeInset(height),
       sphere: entry ? null : path({ type: 'Sphere' }),
       regions,
       borders: path(level.borders) ?? '',
       outline: path(level.outline) ?? '',
     };
   });
+
+  // Enlarged copy of tiny neighbouring regions (Bangkok and vicinity) drawn in an empty corner.
+  // The copies are click targets only: keyboard and screen readers use the real paths (counted once).
+  function makeInset(height: number) {
+    const spec = entry?.inset;
+    if (!spec) return null;
+    const features = level.features.filter((f) => spec.ids.includes(f.properties.id));
+    const [fx, fy, fw] = spec.box;
+    const box = { x: fx * WIDTH, y: fy * height, size: fw * WIDTH };
+    const proj = makeProjection(entry).fitExtent(
+      [
+        [box.x + box.size * 0.05, box.y + box.size * 0.15],
+        [box.x + box.size * 0.95, box.y + box.size * 0.95],
+      ],
+      { type: 'FeatureCollection', features },
+    );
+    const path = geoPath(proj);
+    return {
+      ...box,
+      label: spec.label,
+      regions: features.map((f) => ({ id: f.properties.id, d: path(f) ?? '' })),
+    };
+  }
 
   // Keyboard order: names sorted for the current language.
   const order = $derived.by(() => {
@@ -132,7 +160,12 @@
         [-WIDTH / 2, -scene.height / 2],
         [WIDTH * 1.5, scene.height * 1.5],
       ]);
+      const from = transition;
+      transition = null;
       if (z) z.transform(select(svg), zoomIdentity);
+      if (from?.kind === 'morph' && entry && !from.entry) morph(from.projection, from.camera);
+      else if (from?.kind === 'out' && !entry) zoomOutFrom(from.id);
+      lastScene = scene;
       hits = [...svg.querySelectorAll<SVGCircleElement>('circle.hit')];
       sizeHits();
       if (hadFocus) svg.querySelector<SVGPathElement>('path.region[tabindex="0"]')?.focus();
@@ -145,6 +178,103 @@
   });
 
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---- level transitions (§3.1: fly to the country, then morph projections; reduced motion = instant) ----
+  type Pending =
+    | {
+        kind: 'morph';
+        entry: CountryEntry | undefined;
+        projection: GeoProjection;
+        camera: ZoomTransform;
+      }
+    | { kind: 'out'; id: string };
+  let transition: Pending | null = null;
+  let lastScene: typeof scene | null = null;
+  let morphing = $state(false);
+
+  const fitTransform = (id: string) => {
+    const f = level.features.find((x) => x.properties.id === id);
+    if (!f) return zoomIdentity;
+    const [[x0, y0], [x1, y1]] = scene.path.bounds(f);
+    const k = Math.min(40, 0.9 / Math.max((x1 - x0) / WIDTH, (y1 - y0) / scene.height));
+    return zoomIdentity
+      .translate(WIDTH / 2, scene.height / 2)
+      .scale(k)
+      .translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
+  };
+
+  /** Flies the camera onto a region, then the next level change morphs into it. */
+  export async function flyTo(id: string) {
+    if (reduced()) return;
+    const target = fitTransform(id);
+    await select(svg)
+      .transition()
+      .duration(700)
+      .call(z.transform, target)
+      .end()
+      .catch(() => {});
+    transition = { kind: 'morph', entry, projection: scene.projection, camera: target };
+  }
+
+  /** The next level change (to the world) starts zoomed on this country and zooms out. */
+  export function zoomOutNext(id: string) {
+    if (!reduced()) transition = { kind: 'out', id };
+  }
+
+  function zoomOutFrom(id: string) {
+    z.transform(select(svg), fitTransform(id));
+    select(svg).transition().duration(600).call(z.transform, zoomIdentity);
+  }
+
+  const ease = (u: number) => u * u * (3 - 2 * u);
+
+  // Paths are rewritten directly (not through state) each frame; the scene's own `d` is restored at the end.
+  function morph(fromProj: GeoProjection, camera: ZoomTransform) {
+    const to = scene.projection;
+    const nodes = [...svg.querySelectorAll<SVGPathElement>('path.region')];
+    const features = nodes.map((n) => level.features.find((f) => f.properties.id === n.dataset.id));
+    const final = scene.regions.map((r) => r.d);
+    // the levels' viewBoxes differ in height; map old viewBox units to screen, then to new units
+    // (preserveAspectRatio xMidYMid meet)
+    const cw = svg.clientWidth;
+    const ch = svg.clientHeight;
+    const fit = (h: number) => {
+      const s = Math.min(cw / WIDTH, ch / h);
+      return { s, ox: (cw - WIDTH * s) / 2, oy: (ch - h * s) / 2 };
+    };
+    const v0 = fit(lastScene?.height ?? scene.height);
+    const v1 = fit(scene.height);
+    const remap = (x: number, y: number) => [
+      (v0.ox + v0.s * x - v1.ox) / v1.s,
+      (v0.oy + v0.s * y - v1.oy) / v1.s,
+    ];
+    morphing = true;
+    const t0 = performance.now();
+    const frame = (now: number) => {
+      const a = ease(Math.min(1, (now - t0) / 450));
+      const path = geoPath(
+        geoTransform({
+          point(x, y) {
+            const p = fromProj([x, y])!;
+            const q = to([x, y])!;
+            const [cx, cy] = camera.apply(p);
+            const [sx, sy] = remap(cx, cy);
+            this.stream.point(sx * (1 - a) + q[0] * a, sy * (1 - a) + q[1] * a);
+          },
+        }),
+      );
+      nodes.forEach((n, i) => {
+        const f = features[i];
+        if (f) n.setAttribute('d', path(f) ?? '');
+      });
+      if (a < 1) requestAnimationFrame(frame);
+      else {
+        nodes.forEach((n, i) => n.setAttribute('d', final[i]));
+        morphing = false;
+      }
+    };
+    requestAnimationFrame(frame);
+  }
   export function resetView() {
     select(svg)
       .transition()
@@ -224,6 +354,7 @@
     viewBox="0 0 {WIDTH} {scene.height}"
     role="group"
     aria-label={label}
+    class:morphing
     {onpointerover}
     {onpointermove}
     onpointerleave={() => (tip = null)}
@@ -266,6 +397,27 @@
           <circle class="hit" data-id={r.id} cx={r.c[0]} cy={r.c[1]} r="0" />
         {/if}
       {/each}
+      {#if scene.inset}
+        {@const inset = scene.inset}
+        <g class="inset" aria-hidden="true">
+          <rect x={inset.x} y={inset.y} width={inset.size} height={inset.size} rx="8" />
+          <text
+            x={inset.x + inset.size * 0.04}
+            y={inset.y + inset.size * 0.1}
+            font-size={inset.size * 0.075}
+          >
+            {inset.label[i18n.locale]}
+          </text>
+          {#each inset.regions as r (r.id)}
+            <path
+              class="copy {statusOf(r.id)}"
+              class:selected={r.id === selected}
+              d={r.d}
+              data-id={r.id}
+            />
+          {/each}
+        </g>
+      {/if}
       {#each scene.regions as r (r.id)}
         {#if r.id === selected}<path class="selection" d={r.d} />{/if}
       {/each}
@@ -295,20 +447,25 @@
   .sphere {
     fill: var(--map-water);
   }
-  .region {
+  .region,
+  .copy {
     fill: var(--map-none);
     cursor: pointer;
     outline: none;
   }
+  .copy.visited,
   .region.visited {
     fill: var(--map-visited);
   }
+  .copy.lived,
   .region.lived {
     fill: var(--map-lived);
   }
+  .copy.want,
   .region.want {
     fill: url(#want-hatch);
   }
+  .copy:hover,
   .region:hover {
     filter: brightness(0.92);
   }
@@ -337,6 +494,31 @@
     stroke-width: 0.5;
   }
   .selection {
+    stroke: var(--ink);
+    stroke-width: 2.5;
+  }
+  .morphing .borders,
+  .morphing .outline,
+  .morphing .hit,
+  .morphing .inset,
+  .morphing .selection {
+    visibility: hidden;
+  }
+  .inset rect {
+    fill: var(--map-water);
+    stroke: var(--map-country-border);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+  .inset text {
+    fill: var(--muted);
+  }
+  .inset .copy {
+    stroke: var(--map-border);
+    stroke-width: 0.75;
+    vector-effect: non-scaling-stroke;
+  }
+  .inset .copy.selected {
     stroke: var(--ink);
     stroke-width: 2.5;
   }

@@ -65,7 +65,8 @@
   const tripList = $derived(
     (regionTrips.current ?? []).filter((r): r is Trip => isLive<Trip>(r)).toSorted(compareTrips),
   );
-  const statusOf = (id: string) => (entry ? index.own(id) : index.effective(id));
+  // follows the level on screen (which can lag the route while the next level loads)
+  const statusOf = (id: string) => (loaded?.entry ? index.own(id) : index.effective(id));
 
   const count = $derived.by(() => {
     if (entry) {
@@ -99,8 +100,18 @@
   let searchBox: RegionSearch | undefined = $state();
 
   const select = (id: string) => navigate(mapHash(country, id));
-  const drill = (id: string) => countryEntry(id) && navigate(mapHash(id));
-  const up = () => entry && navigate(mapHash(null, entry.iso3));
+  async function drill(id: string) {
+    const target = countryEntry(id);
+    if (!target || entry) return;
+    // fetch the provinces during the flight, so the morph starts as soon as it lands
+    await Promise.all([view?.flyTo(id), loadLevel(target.file).catch(() => {})]);
+    navigate(mapHash(id));
+  }
+  function up() {
+    if (!entry) return;
+    view?.zoomOutNext(entry.iso3);
+    navigate(mapHash(null, entry.iso3));
+  }
   const close = () => navigate(mapHash(country));
   const setStatus = (id: string, s: Status) =>
     setRegionStatus(id, s).catch(() => showToast(t('map.statusFailed')));
@@ -154,14 +165,14 @@
       <p>{t('map.loadError')}</p>
       <button class="btn btn-primary" onclick={() => attempt++}>{t('common.retry')}</button>
     </div>
-  {:else if !level}
+  {:else if !loaded}
     <p class="state" role="status">{t('map.loading')}</p>
   {:else}
     <div class="stage">
       <MapView
         bind:this={view}
-        {level}
-        {entry}
+        level={loaded.level}
+        entry={loaded.entry}
         label={entry && countryProps
           ? t('map.country', { name: name(countryProps) })
           : t('map.world')}
@@ -181,6 +192,8 @@
         <RotateCcw size={20} aria-hidden="true" />
       </button>
       {#if empty}<p class="hint">{t('map.empty')}</p>{/if}
+      <!-- the previous level stays on screen (and mounted, for the transition) while the next one loads -->
+      {#if !level}<p class="hint" role="status">{t('map.loading')}</p>{/if}
       <Legend {count} hint={t('map.keys')} />
     </div>
     {#if selected}
