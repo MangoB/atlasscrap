@@ -2,17 +2,10 @@
   import { i18n, setLocale, t } from '../../lib/i18n/index.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
-  let heading: HTMLElement;
-  // it appears once the settings are read: never pull focus from something the user already reached
-  $effect(() => {
-    // (the map focuses itself on load; that is not the user's choice)
-    const a = document.activeElement;
-    if (!a || a === document.body || a.closest('svg')) heading.focus();
-  });
 </script>
 
 <section class="welcome" aria-labelledby="welcome-title">
-  <h2 id="welcome-title" tabindex="-1" bind:this={heading}>{t('welcome.title')}</h2>
+  <h2 id="welcome-title">{t('welcome.title')}</h2>
   <div class="lang" role="group" aria-label={t('lang.label')}>
     <button
       class="btn"

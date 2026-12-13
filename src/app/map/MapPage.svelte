@@ -209,6 +209,9 @@
     <p class="state" role="status">{t('map.loading')}</p>
   {:else}
     <div class="stage">
+      <!-- first in the stage, so Tab reaches it before the map; it never takes focus by itself
+           (it appears only once the settings are read, and the user may already be elsewhere) -->
+      {#if notices.current?.welcome}<Welcome onclose={dismissWelcome} />{/if}
       <MapView
         bind:this={view}
         level={loaded.level}
@@ -231,11 +234,9 @@
       >
         <RotateCcw size={20} aria-hidden="true" />
       </button>
-      {#if notices.current?.welcome}
-        <Welcome onclose={dismissWelcome} />
-      {:else if remind}
+      {#if remind}
         <BackupReminder never={notices.current?.lastBackupAt === undefined} onlater={snooze} />
-      {:else if empty}<p class="hint">{t('map.empty')}</p>{/if}
+      {:else if empty && !notices.current?.welcome}<p class="hint">{t('map.empty')}</p>{/if}
       <!-- the previous level stays on screen (and mounted, for the transition) while the next one loads -->
       {#if !level}<p class="hint" role="status">{t('map.loading')}</p>{/if}
       <Legend {count} hint={t('map.keys')} />
