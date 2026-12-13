@@ -10,7 +10,7 @@ test('new trip: saved only when valid, BE year, auto-status with undo (AC-T1, AC
   await page.getByRole('link', { name: 'ทริปใหม่ที่นี่' }).click();
   await expect(page).toHaveURL(/#\/trip\/new\?regions=TH-50$/);
   await expect(page.getByRole('list', { name: 'พื้นที่' })).toContainText('เชียงใหม่');
-  await expect(page.getByRole('status').first()).toContainText('ยังไม่บันทึก: ใส่ปีที่เริ่มให้ถูกต้อง');
+  await expect(page.locator('.save-state')).toContainText('ยังไม่บันทึก: ใส่ปีที่เริ่มให้ถูกต้อง');
   await expect(page.getByText('บันทึกทริปก่อน แล้วจึงเพิ่มรูปได้')).toBeVisible();
 
   const year = page.getByLabel('ปี (พ.ศ.)').first();
@@ -33,7 +33,7 @@ test('dates, companions, pick on map, autosave, reload (AC-T2, AC-T3, AC-T4, AC-
   page,
 }) => {
   await page.goto('/#/trip/new');
-  await expect(page.getByRole('status').first()).toContainText('เลือกอย่างน้อย 1 พื้นที่');
+  await expect(page.locator('.save-state')).toContainText('เลือกอย่างน้อย 1 พื้นที่');
   await page.locator('.map-pane path.region').first().waitFor();
   await region(page, 'JPN').dispatchEvent('click');
   await expect(page.getByRole('list', { name: 'พื้นที่' })).toContainText('ญี่ปุ่น');
@@ -86,4 +86,56 @@ test('delete asks first, focuses cancel, keeps statuses (AC-T5, AC-S5)', async (
   await expect(page.locator('path.region[data-id="JPN"]')).toHaveClass(/visited/);
   await page.goto('/#/map?r=JPN');
   await expect(page.getByText('ยังไม่มีทริปที่นี่')).toBeVisible();
+});
+
+test('removing the last place right after an edit never saves an empty trip (AC-T1)', async ({
+  page,
+}) => {
+  await page.goto('/#/trip/new?regions=JPN');
+  await page.getByLabel('ปี (พ.ศ.)').first().fill('2560');
+  await expect(page.getByText('บันทึกแล้ว')).toBeVisible();
+  const url = page.url();
+  await page.getByLabel('บันทึก', { exact: true }).fill('x');
+  await page.getByRole('button', { name: 'เอาญี่ปุ่นออก' }).click();
+  await page.waitForTimeout(800);
+  await page.goto(url);
+  await page.reload();
+  await expect(page.getByRole('list', { name: 'พื้นที่' })).toContainText('ญี่ปุ่น');
+});
+
+test('changing the year keeps month and day; partial country opens its provinces (AC-T2, AC-T3)', async ({
+  page,
+}) => {
+  await page.goto('/#/trip/new?regions=TH-50');
+  const year = page.getByLabel('ปี (พ.ศ.)').first();
+  await year.fill('2562');
+  await page.getByLabel('เดือน').first().selectOption({ label: 'มีนาคม' });
+  await page.getByLabel('วัน').first().selectOption('10');
+  await year.fill('256');
+  await year.fill('2563');
+  await expect(page.getByLabel('เดือน').first()).toHaveValue('3');
+  await expect(page.getByLabel('วัน').first()).toHaveValue('10');
+
+  await page.getByRole('button', { name: 'กลับไปแผนที่โลก' }).click();
+  const tha = page.locator('.map-pane path.region[data-id="THA"]');
+  await expect(tha).toHaveAttribute('aria-label', /มีจังหวัดในทริป/);
+  await tha.dispatchEvent('click', { detail: 1 });
+  await expect(page.locator('.map-pane path.region')).toHaveCount(77);
+  await expect(page.getByRole('list', { name: 'พื้นที่' })).not.toContainText('ไทย');
+});
+
+test('real double-click with a delay drills without adding the country', async ({ page }) => {
+  await page.goto('/#/trip/new');
+  const chn = page.locator('.map-pane path.region[data-id="CHN"]');
+  await expect(chn).toBeVisible();
+  const b = (await chn.boundingBox())!;
+  const at = { x: b.x + b.width * 0.5, y: b.y + b.height * 0.5 };
+  await page.mouse.click(at.x, at.y);
+  await page.waitForTimeout(150);
+  // the second press of a double-click (detail 2)
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+  await expect(page.locator('.map-pane path.region')).toHaveCount(31);
+  await expect(page.getByRole('list', { name: 'พื้นที่' }).getByRole('listitem')).toHaveCount(0);
 });

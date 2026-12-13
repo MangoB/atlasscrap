@@ -94,6 +94,7 @@ describe('backup row validation (R3)', () => {
       { startDate: '2030', year: 2030 }, // future
       { createdAt: NOW, updatedAt: 1 },
       { regionIds: ['THA', 'THA'] },
+      { regionIds: [] }, // a trip always has a place (AC-T1)
       { companions: ['Mai', 'mai'] },
       { companions: [' '] },
     ];

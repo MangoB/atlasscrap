@@ -56,7 +56,7 @@ export function rowSchemas(now = Date.now()) {
       startDate: partialDate,
       endDate: v.optional(partialDate),
       year: int(1000, 9999),
-      regionIds: v.pipe(v.array(regionId), v.maxLength(LIMITS.regions)),
+      regionIds: v.pipe(v.array(regionId), v.minLength(1), v.maxLength(LIMITS.regions)),
       companions: v.pipe(
         v.array(
           v.pipe(

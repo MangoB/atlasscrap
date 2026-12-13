@@ -2,7 +2,7 @@
   import { i18n, t } from '../../lib/i18n/index.svelte';
   import { loadPlaces, searchPlaces, type Place } from './search-index';
 
-  let { onpick }: { onpick: (place: Place) => void } = $props();
+  let { onpick, describedby }: { onpick: (place: Place) => void; describedby?: string } = $props();
 
   let query = $state('');
   let places = $state.raw<Place[]>([]);
@@ -64,6 +64,7 @@
     role="combobox"
     autocomplete="off"
     aria-autocomplete="list"
+    aria-describedby={describedby}
     aria-controls="region-search-list"
     aria-expanded={open && query.trim() !== ''}
     aria-activedescendant={open && results[active] ? `opt-${results[active].id}` : undefined}

@@ -11,7 +11,7 @@
   import { loadPlaces, type Place } from '../map/search-index';
   import { showToast } from '../components/toast.svelte';
   import { prefs } from '../prefs.svelte';
-  import { mapHash, navigate } from '../router.svelte';
+  import { mapHash } from '../router.svelte';
   import { checkTripDates, displayYear, parsePartial } from '../../lib/dates';
   import { db, isLive, type Trip } from '../../lib/db/schema';
   import { companionNames, deleteTrip, saveTrip, undoAutoStatus } from '../../lib/db/services';
@@ -29,6 +29,8 @@
   let exists = $state(id !== null);
   let loaded = $state(id === null);
   let notFound = $state(false);
+  let loadFailed = $state(false);
+  let destroyed = false;
   let createdAt: number | undefined;
   let coverPhotoId: string | undefined;
 
@@ -51,19 +53,23 @@
   );
 
   if (id) {
-    db.trips.get(id).then((row) => {
-      if (!isLive<Trip>(row)) {
-        notFound = true;
-        return;
-      }
-      ({ title, startDate, note, createdAt, coverPhotoId } = row);
-      endDate = row.endDate ?? '';
-      regionIds = [...row.regionIds];
-      pickCountry = row.regionIds.map(parentOf).find(Boolean) ?? null;
-      companions = [...row.companions];
-      lastSaved = snapshot();
-      loaded = true;
-    });
+    db.trips.get(id).then(
+      (row) => {
+        if (!isLive<Trip>(row)) {
+          notFound = true;
+          return;
+        }
+        if (destroyed) return;
+        ({ title, startDate, note, createdAt, coverPhotoId } = row);
+        endDate = row.endDate ?? '';
+        regionIds = [...row.regionIds];
+        pickCountry = row.regionIds.map(parentOf).find(Boolean) ?? null;
+        companions = [...row.companions];
+        lastSaved = snapshot();
+        loaded = true;
+      },
+      () => (loadFailed = true),
+    );
   }
 
   const placeName = (rid: string) => {
@@ -90,40 +96,47 @@
   let lastSaved = '';
   let timer: ReturnType<typeof setTimeout> | undefined;
 
+  // the exact values that were valid when the save was scheduled are the ones written
   function snapshot() {
-    return JSON.stringify([title, regionIds, startDate, endDate, companions, note]);
+    return JSON.stringify({
+      title: title.trim(),
+      startDate,
+      ...(endDate ? { endDate } : {}),
+      regionIds,
+      companions,
+      note,
+    });
   }
 
   $effect(() => {
     const snap = snapshot();
+    clearTimeout(timer); // an edit that makes the form invalid also cancels a pending save
+    timer = undefined;
     if (!loaded || notFound || error || snap === lastSaved) return;
-    clearTimeout(timer);
     timer = setTimeout(() => save(snap), 500);
   });
   onDestroy(() => {
+    destroyed = true;
     // leaving the page within 500 ms still saves the last valid edit
-    if (timer && !error && snapshot() !== lastSaved) save(snapshot());
+    if (timer) save(snapshot());
     clearTimeout(timer);
   });
 
+  let saveSeq = 0;
   async function save(snap: string) {
     timer = undefined;
+    const seq = ++saveSeq;
     saveState = 'saving';
     try {
       const changes = await saveTrip({
         id: tripId,
-        title: title.trim(),
-        startDate,
-        ...(endDate ? { endDate } : {}),
-        regionIds: $state.snapshot(regionIds),
-        companions: $state.snapshot(companions),
-        note,
+        ...JSON.parse(snap),
         ...(coverPhotoId ? { coverPhotoId } : {}),
         ...(createdAt ? { createdAt } : {}),
       });
       lastSaved = snap;
-      saveState = 'saved';
-      if (!exists) {
+      if (seq === saveSeq) saveState = 'saved'; // an older save never hides a newer one's state
+      if (!exists && !destroyed) {
         exists = true;
         history.replaceState(null, '', `#/trip/${tripId}`); // Back skips the unsaved "new" page
       }
@@ -132,12 +145,14 @@
           t('toast.autoStatus', { names: changes.map((c) => placeName(c.regionId)).join(', ') }),
           {
             label: t('common.undo'),
-            run: () => undoAutoStatus(changes),
+            run: () => undoAutoStatus(changes).catch(() => showToast(t('trip.saveFailed'))),
           },
+          8000,
+          'auto-status',
         );
       }
     } catch {
-      saveState = 'failed';
+      if (seq === saveSeq) saveState = 'failed';
     }
   }
 
@@ -178,8 +193,23 @@
     );
     return () => (stale = true);
   });
-  const inTrip = (rid: string) =>
-    regionIds.includes(rid) || (!pickEntry && regionIds.some((r) => parentOf(r) === rid));
+  // world level: a country is "in" (dark) when it is itself in the trip, "partial" (light) when only
+  // some of its provinces are; clicking a partial country opens its provinces instead of toggling it
+  const hasProvinces = (rid: string) => !pickEntry && regionIds.some((r) => parentOf(r) === rid);
+  const pickStatus = (rid: string) =>
+    regionIds.includes(rid) ? 'lived' : hasProvinces(rid) ? 'visited' : 'none';
+  const pickText = (rid: string) =>
+    regionIds.includes(rid)
+      ? t('trip.inTrip')
+      : hasProvinces(rid)
+        ? t('trip.partial')
+        : t('trip.notInTrip');
+  const onPick = (rid: string) => {
+    if (!regionIds.includes(rid) && hasProvinces(rid)) pickCountry = rid;
+    else toggleRegion(rid);
+  };
+
+  let regionSearch: RegionSearch | undefined = $state();
 
   // ---- delete ----
   let dialog: HTMLDialogElement;
@@ -193,7 +223,7 @@
     clearTimeout(timer);
     lastSaved = snapshot(); // nothing left to autosave
     await deleteTrip(tripId);
-    navigate(mapHash(null));
+    location.replace(mapHash(null)); // replace: Back must not reopen the deleted trip
   }
 </script>
 
@@ -208,6 +238,10 @@
 <main class="trip">
   {#if notFound}
     <p class="state">{t('trip.notFound')}</p>
+  {:else if loadFailed}
+    <p class="state" role="alert">{t('trip.saveFailed')}</p>
+  {:else if !loaded}
+    <p class="state" role="status">{t('trip.loading')}</p>
   {:else}
     <section class="map-pane" aria-label={t('trip.pickOnMap')}>
       {#if pickLevel}
@@ -215,10 +249,10 @@
           level={pickLevel}
           entry={pickEntry}
           label={t('trip.pickOnMap')}
-          statusOf={(rid) => (inTrip(rid) ? 'visited' : 'none')}
-          statusText={(rid) => (inTrip(rid) ? t('trip.inTrip') : t('trip.notInTrip'))}
+          statusOf={pickStatus}
+          statusText={pickText}
           selected={null}
-          onselect={toggleRegion}
+          onselect={onPick}
           ondrill={drillPick}
           onup={() => (pickCountry = null)}
         />
@@ -234,7 +268,8 @@
     <form class="form" onsubmit={(e) => e.preventDefault()}>
       <header>
         <h1>{exists ? t('trip.edit') : t('trip.new')}</h1>
-        <p class="save-state" role="status">
+        <!-- visible status only; screen readers hear failures (below), not every pause in typing -->
+        <p class="save-state">
           {#if error}
             {t('trip.notSaved', { reason: t(error as MessageKey) })}
           {:else if saveState === 'saving'}
@@ -245,6 +280,9 @@
             {t('trip.saveFailed')}
           {/if}
         </p>
+        {#if saveState === 'failed'}<p class="visually-hidden" role="alert">
+            {t('trip.saveFailed')}
+          </p>{/if}
       </header>
 
       <div class="field">
@@ -266,15 +304,22 @@
               <button
                 type="button"
                 aria-label={t('trip.removeRegion', { name: placeName(rid) })}
-                onclick={() => removeRegion(rid)}
+                onclick={() => {
+                  removeRegion(rid);
+                  regionSearch?.focus(); // the removed chip's button is gone: keep focus nearby
+                }}
               >
                 <X size={14} aria-hidden="true" />
               </button>
             </li>
           {/each}
         </ul>
-        <RegionSearch onpick={(p) => addRegion(p.id)} />
-        {#if !regionIds.length}<p class="error">{t('trip.err.regions')}</p>{/if}
+        <RegionSearch
+          bind:this={regionSearch}
+          describedby={regionIds.length ? undefined : 'regions-error'}
+          onpick={(p) => addRegion(p.id)}
+        />
+        {#if !regionIds.length}<p class="error" id="regions-error">{t('trip.err.regions')}</p>{/if}
       </div>
 
       <PartialDateInput
@@ -339,6 +384,23 @@
   .map-pane {
     position: relative;
     min-width: 0;
+  }
+  /* narrow screens: map on top, form below, page scrolls */
+  @media (max-width: 720px) {
+    .trip {
+      grid-template-columns: 1fr;
+      grid-template-rows: 40vh auto;
+      overflow: auto;
+    }
+    .form {
+      border-left: 0;
+      border-top: 1px solid var(--line);
+      padding: var(--space-4);
+      overflow: visible;
+    }
+    .pick-hint {
+      font-size: 12px;
+    }
   }
   .pick-hint {
     position: absolute;

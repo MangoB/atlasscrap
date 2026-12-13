@@ -1,8 +1,16 @@
 <script lang="ts">
-  import { dismissToast, toasts } from './toast.svelte';
+  import { dismissToast, pauseToasts, toasts } from './toast.svelte';
 </script>
 
-<div class="toasts" role="status" aria-live="polite">
+<div
+  class="toasts"
+  role="status"
+  aria-live="polite"
+  onpointerenter={() => pauseToasts(true)}
+  onpointerleave={() => pauseToasts(false)}
+  onfocusin={() => pauseToasts(true)}
+  onfocusout={() => pauseToasts(false)}
+>
   {#each toasts.list as toast (toast.id)}
     <div class="toast">
       <span>{toast.message}</span>
@@ -10,7 +18,7 @@
         <button
           class="btn"
           onclick={() => {
-            toast.action!.run();
+            Promise.resolve(toast.action!.run()).catch(() => {});
             dismissToast(toast.id);
           }}
         >

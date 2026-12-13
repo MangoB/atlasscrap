@@ -44,6 +44,8 @@ describe('partial dates (AC-T3)', () => {
     expect(checkTripDates('2019', undefined, today)).toBeUndefined();
     expect(checkTripDates('2019', '', today)).toBeUndefined();
     expect(checkTripDates('2019', '2019-13', today)).toBe('end-invalid');
+    expect(checkTripDates('2019', '2563', today)).toBe('end-future');
+    expect(checkTripDates('2026-12-01', '2026-12', today)).toBeUndefined(); // partial end overlapping today
   });
   it('no future trips (local date)', () => {
     expect(checkTripDates('2026-12-13', undefined, '2026-12-13')).toBeUndefined();

@@ -55,7 +55,12 @@ export const displayYear = (year: number, locale: 'th' | 'en', era: Era) =>
   locale === 'th' && era === 'be' ? year + BE_OFFSET : year;
 
 export type DateError =
-  'start-invalid' | 'start-future' | 'start-too-old' | 'end-invalid' | 'end-before-start';
+  | 'start-invalid'
+  | 'start-future'
+  | 'start-too-old'
+  | 'end-invalid'
+  | 'end-before-start'
+  | 'end-future';
 
 /**
  * Validates a trip's dates (stored CE form). End may be partial too: it is accepted when
@@ -73,5 +78,7 @@ export function checkTripDates(
   if (end === undefined || end === '') return undefined;
   if (!parsePartial(end)) return 'end-invalid';
   if (latest(end) < earliest(start)) return 'end-before-start';
+  // catches a BE year typed in CE mode (2563 → year 2563) as well as planned ends
+  if (earliest(end) > today) return 'end-future';
   return undefined;
 }

@@ -147,9 +147,10 @@ test('tiny countries are clickable (AC-M1)', async ({ page }) => {
   // isolated micro-states; clustered ones (VAT/SMR) separate once zoomed or via search
   for (const id of ['SGP', 'TUV', 'NRU']) {
     const hit = page.locator(`circle.hit[data-id="${id}"]`);
-    await hit.click({ force: true });
+    await hit.click({ force: true }); // transparent circle: not "visible" to Playwright
     await expect(page).toHaveURL(new RegExp(`r=${id}$`));
     await page.getByRole('button', { name: 'ปิด' }).click();
+    await expect(page.getByRole('complementary')).toHaveCount(0); // map back to full width
   }
 });
 

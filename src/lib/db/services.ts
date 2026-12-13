@@ -147,7 +147,9 @@ function deleteBlobs(db: AtlasDb, photoIds: readonly string[]) {
 
 /** Companion names for autocomplete (tombstoned trips have no companions index entry). */
 export async function companionNames(db: AtlasDb = defaultDb): Promise<string[]> {
-  return (await db.trips.orderBy('companions').uniqueKeys()) as string[];
+  const names = (await db.trips.orderBy('companions').uniqueKeys()) as string[];
+  // "Ann" and "ann" from different trips are one suggestion
+  return [...new Map(names.map((n) => [n.toLocaleLowerCase(), n])).values()];
 }
 
 // Device-only settings

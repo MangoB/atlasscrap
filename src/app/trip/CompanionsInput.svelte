@@ -11,6 +11,7 @@
   let { value, suggestions, onchange }: Props = $props();
 
   let text = $state('');
+  let input: HTMLInputElement;
   const options = $derived(
     suggestions.filter((s) => !value.some((v) => v.toLocaleLowerCase() === s.toLocaleLowerCase())),
   );
@@ -20,20 +21,21 @@
     if (next.length !== value.length) onchange(next);
   }
 
-  function oninput() {
-    // comma (also the Thai/CJK full-width one) commits what was typed before it
-    if (!/[,，]/.test(text)) return;
+  function oninput(e: Event) {
+    // comma (also the full-width one) commits what was typed before it; never mid-IME-composition
+    if ((e as InputEvent).isComposing || !/[,，]/.test(text)) return;
     const parts = splitCompanions(text);
     text = parts.pop() ?? '';
     add(parts);
   }
 
   function onkeydown(e: KeyboardEvent) {
+    if (e.isComposing || e.keyCode === 229) return; // Enter confirms an IME candidate, not a name
     if (e.key === 'Enter' && text.trim()) {
       e.preventDefault();
       add([text]);
       text = '';
-    } else if (e.key === 'Backspace' && !text && value.length) {
+    } else if (e.key === 'Backspace' && !e.repeat && !text && value.length) {
       onchange(value.slice(0, -1));
     }
   }
@@ -49,7 +51,10 @@
           <button
             type="button"
             aria-label={t('trip.removeCompanion', { name })}
-            onclick={() => onchange(value.filter((v) => v !== name))}
+            onclick={() => {
+              onchange(value.filter((v) => v !== name));
+              input.focus(); // the chip's button is gone: keep focus in the field
+            }}
           >
             <X size={14} aria-hidden="true" />
           </button>
@@ -57,14 +62,15 @@
       {/each}
     </ul>
     <input
+      bind:this={input}
       id="companions"
       list="companion-suggestions"
       autocomplete="off"
-      maxlength={LIMITS.companion}
-      disabled={value.length >= LIMITS.companions}
+      readonly={value.length >= LIMITS.companions}
       aria-describedby="companions-hint"
       bind:value={text}
       {oninput}
+      oncompositionend={(e) => oninput(e)}
       {onkeydown}
       onblur={() => {
         if (text.trim()) add([text]);

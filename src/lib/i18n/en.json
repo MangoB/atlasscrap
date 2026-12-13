@@ -75,5 +75,8 @@
   "toast.autoStatus": "Marked {names} as \"Visited\"",
   "panel.trips": "Trips here",
   "panel.noTrips": "No trips here yet",
-  "map.statusFailed": "Couldn't save the status. Try again."
+  "map.statusFailed": "Couldn't save the status. Try again.",
+  "trip.err.end-future": "The end can't be after today",
+  "trip.partial": "Has provinces in this trip (click to see them)",
+  "trip.loading": "Loading trip…"
 }
