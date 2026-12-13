@@ -2,7 +2,13 @@
   import { geoPath, geoTransform, type GeoProjection } from 'd3-geo';
   import { select } from 'd3-selection';
   import 'd3-transition';
-  import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom';
+  import {
+    zoom,
+    zoomIdentity,
+    zoomTransform,
+    type ZoomBehavior,
+    type ZoomTransform,
+  } from 'd3-zoom';
   import { untrack } from 'svelte';
   import type { Status } from '../../lib/db/schema';
   import { makeProjection, type CountryEntry, type Level } from '../../lib/geo/load';
@@ -138,6 +144,7 @@
     z = zoom<SVGSVGElement, unknown>()
       .scaleExtent([1, 40])
       .on('zoom', (e) => {
+        if (!camera) return; // a transition can still tick after unmount
         k = e.transform.k;
         camera.setAttribute('transform', e.transform.toString());
         sizeHits();
@@ -145,7 +152,7 @@
       });
     select(el).call(z).on('dblclick.zoom', null);
     return () => {
-      select(el).on('.zoom', null);
+      select(el).interrupt().on('.zoom', null);
     };
   }
 
@@ -162,8 +169,10 @@
       ]);
       const from = transition;
       transition = null;
-      if (z) z.transform(select(svg), zoomIdentity);
-      if (from?.kind === 'morph' && entry && !from.entry) morph(from.projection, from.camera);
+      cancelAnimationFrame(raf); // an unfinished morph or zoom-out belongs to the old level
+      morphing = false;
+      if (z) z.transform(select(svg).interrupt(), zoomIdentity);
+      if (from?.kind === 'morph' && entry && !from.entry) morph(from);
       else if (from?.kind === 'out' && !entry) zoomOutFrom(from.id);
       lastScene = scene;
       hits = [...svg.querySelectorAll<SVGCircleElement>('circle.hit')];
@@ -171,6 +180,7 @@
       if (hadFocus) svg.querySelector<SVGPathElement>('path.region[tabindex="0"]')?.focus();
     });
   });
+  $effect(() => () => cancelAnimationFrame(raf));
   $effect(() => {
     const ro = new ResizeObserver(sizeHits);
     ro.observe(svg);
@@ -186,11 +196,15 @@
         entry: CountryEntry | undefined;
         projection: GeoProjection;
         camera: ZoomTransform;
+        // stage size before the level change (the side panel closes with it and the stage widens)
+        cw: number;
+        ch: number;
       }
     | { kind: 'out'; id: string };
   let transition: Pending | null = null;
   let lastScene: typeof scene | null = null;
   let morphing = $state(false);
+  let raf = 0;
 
   const fitTransform = (id: string) => {
     const f = level.features.find((x) => x.properties.id === id);
@@ -206,14 +220,28 @@
   /** Flies the camera onto a region, then the next level change morphs into it. */
   export async function flyTo(id: string) {
     if (reduced()) return;
-    const target = fitTransform(id);
+    const start = scene;
     await select(svg)
       .transition()
       .duration(700)
-      .call(z.transform, target)
+      .call(z.transform, fitTransform(id))
       .end()
       .catch(() => {});
-    transition = { kind: 'morph', entry, projection: scene.projection, camera: target };
+    // the level changed (or the map unmounted) during the flight: nothing to morph from
+    if (!camera || scene !== start) return;
+    transition = {
+      kind: 'morph',
+      entry,
+      projection: scene.projection,
+      camera: zoomTransform(svg), // where the camera really is (a wheel/drag may have moved it)
+      cw: svg.clientWidth,
+      ch: svg.clientHeight,
+    };
+  }
+
+  /** Drops a pending level transition (the drill was abandoned). */
+  export function cancelTransition() {
+    transition = null;
   }
 
   /** The next level change (to the world) starts zoomed on this country and zooms out. */
@@ -223,13 +251,21 @@
 
   function zoomOutFrom(id: string) {
     z.transform(select(svg), fitTransform(id));
-    select(svg).transition().duration(600).call(z.transform, zoomIdentity);
+    // start after the new level's first paint, so its render does not eat the animation's frames
+    raf = requestAnimationFrame(() =>
+      select(svg).transition().duration(600).call(z.transform, zoomIdentity),
+    );
   }
 
   const ease = (u: number) => u * u * (3 - 2 * u);
 
   // Paths are rewritten directly (not through state) each frame; the scene's own `d` is restored at the end.
-  function morph(fromProj: GeoProjection, camera: ZoomTransform) {
+  function morph({
+    projection: fromProj,
+    camera,
+    cw: cw0,
+    ch: ch0,
+  }: Extract<Pending, { kind: 'morph' }>) {
     const to = scene.projection;
     const nodes = [...svg.querySelectorAll<SVGPathElement>('path.region')];
     const features = nodes.map((n) => level.features.find((f) => f.properties.id === n.dataset.id));
@@ -238,12 +274,13 @@
     // (preserveAspectRatio xMidYMid meet)
     const cw = svg.clientWidth;
     const ch = svg.clientHeight;
-    const fit = (h: number) => {
+    const fit = (h: number, cw: number, ch: number) => {
       const s = Math.min(cw / WIDTH, ch / h);
       return { s, ox: (cw - WIDTH * s) / 2, oy: (ch - h * s) / 2 };
     };
-    const v0 = fit(lastScene?.height ?? scene.height);
-    const v1 = fit(scene.height);
+    // the svg's left/top edge stays put when the panel closes, so only the size differs
+    const v0 = fit(lastScene?.height ?? scene.height, cw0, ch0);
+    const v1 = fit(scene.height, cw, ch);
     const remap = (x: number, y: number) => [
       (v0.ox + v0.s * x - v1.ox) / v1.s,
       (v0.oy + v0.s * y - v1.oy) / v1.s,
@@ -267,13 +304,13 @@
         const f = features[i];
         if (f) n.setAttribute('d', path(f) ?? '');
       });
-      if (a < 1) requestAnimationFrame(frame);
+      if (a < 1) raf = requestAnimationFrame(frame);
       else {
         nodes.forEach((n, i) => n.setAttribute('d', final[i]));
         morphing = false;
       }
     };
-    requestAnimationFrame(frame);
+    frame(t0); // first frame now, before the browser paints the final `d`
   }
   export function resetView() {
     select(svg)
@@ -423,7 +460,7 @@
       {/each}
     </g>
   </svg>
-  {#if tip}
+  {#if tip && !morphing}
     <div class="tip" role="presentation" style:left="{tip.x}px" style:top="{tip.y}px">
       {tipText}
     </div>
@@ -511,7 +548,7 @@
     vector-effect: non-scaling-stroke;
   }
   .inset text {
-    fill: var(--muted);
+    fill: var(--ink); /* --muted on water is 4.37:1, under AC-Q2's 4.5:1 */
   }
   .inset .copy {
     stroke: var(--map-border);

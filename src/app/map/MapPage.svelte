@@ -103,8 +103,12 @@
   async function drill(id: string) {
     const target = countryEntry(id);
     if (!target || entry) return;
-    // fetch the provinces during the flight, so the morph starts as soon as it lands
-    await Promise.all([view?.flyTo(id), loadLevel(target.file).catch(() => {})]);
+    // prefetch during the flight; not awaited: the old level stays up with a loading hint until it lands
+    loadLevel(target.file).catch(() => {});
+    const from = location.hash;
+    await view?.flyTo(id);
+    // the user went elsewhere (Esc, Back, another link) during the flight: don't yank them
+    if (location.hash !== from) return view?.cancelTransition();
     navigate(mapHash(id));
   }
   function up() {

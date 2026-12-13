@@ -74,3 +74,64 @@ test('Bangkok inset: enlarged copies select the real province (§9 q5)', async (
   await expect(page.locator('path.region[role="button"]')).toHaveCount(77);
   await expect(page.getByText(/^1\/77 จังหวัด/)).toBeVisible();
 });
+
+test('leaving during the flight wins over the drill, without errors', async ({ page }) => {
+  await page.goto('/#/map?r=THA');
+  await expect(page.locator('path.region')).toHaveCount(240);
+  await page.getByRole('button', { name: /สำรวจจังหวัด/ }).click();
+  await page.keyboard.press('Escape'); // closes the panel mid-flight
+  await page.waitForTimeout(1200);
+  await expect(page).toHaveURL(/#\/map$/);
+  await expect(page.locator('path.region')).toHaveCount(240);
+
+  // unmount the map mid-flight: the fixture fails on any page error
+  await page.goto('/#/map?r=THA');
+  await page.getByRole('button', { name: /สำรวจจังหวัด/ }).click();
+  await page.evaluate(() => (location.hash = '#/settings'));
+  await page.waitForTimeout(1200);
+  await expect(page).toHaveURL(/#\/settings$/);
+});
+
+test('the morph is continuous when the side panel closes with it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/#/map?r=THA');
+  await expect(page.locator('path.region')).toHaveCount(240);
+  await page.evaluate(() => {
+    const w = window as unknown as { __boxes: number[][]; __on: boolean };
+    w.__boxes = [];
+    w.__on = true;
+    const f = () => {
+      // screen box of Thailand: the country path before the switch, its provinces after
+      const els = document.querySelectorAll<SVGPathElement>(
+        'path.region[data-id="THA"], path.region[data-id^="TH-"]',
+      );
+      let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const el of els) {
+        const r = el.getBoundingClientRect();
+        [x0, y0, x1, y1] = [
+          Math.min(x0, r.left),
+          Math.min(y0, r.top),
+          Math.max(x1, r.right),
+          Math.max(y1, r.bottom),
+        ];
+      }
+      if (els.length) w.__boxes.push([(x0 + x1) / 2, (y0 + y1) / 2]);
+      if (w.__on) requestAnimationFrame(f);
+    };
+    requestAnimationFrame(f);
+  });
+  await page.getByRole('button', { name: /สำรวจจังหวัด/ }).click();
+  await expect(page.locator('path.region')).toHaveCount(77);
+  await expect(page.locator('svg.morphing')).toHaveCount(0);
+  const jump = await page.evaluate(() => {
+    const w = window as unknown as { __boxes: number[][]; __on: boolean };
+    w.__on = false;
+    const b = w.__boxes;
+    let max = 0;
+    for (let i = 1; i < b.length; i++)
+      max = Math.max(max, Math.hypot(b[i][0] - b[i - 1][0], b[i][1] - b[i - 1][1]));
+    return max;
+  });
+  console.log('largest frame-to-frame move of Thailand (px)', jump);
+  expect(jump).toBeLessThan(60); // was ~170 px when the old fit used the widened stage
+});
