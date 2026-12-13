@@ -21,8 +21,10 @@ export function mergeTable<T extends Rec>(local: T[], incoming: T[], key: (r: T)
       !loc ||
       inc.updatedAt > loc.updatedAt ||
       (inc.updatedAt === loc.updatedAt && inc.deleted && !loc.deleted)
-    )
+    ) {
       writes.push(inc);
+      byKey.set(key(inc), inc); // a later duplicate in the same import competes with this one
+    }
   }
   return writes;
 }

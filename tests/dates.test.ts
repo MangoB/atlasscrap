@@ -72,6 +72,7 @@ describe('trips (AC-T4, AC-T6)', () => {
       'Ploy Ch',
     ]);
     expect(normalizeCompanions(['x'.repeat(100)])[0]).toHaveLength(80);
+    expect(normalizeCompanions(['a'.repeat(79) + '😀'])[0]).toBe('a'.repeat(79) + '😀'); // emoji not split
     expect(normalizeCompanions(Array.from({ length: 60 }, (_, i) => `p${i}`))).toHaveLength(50);
     expect(splitCompanions('Mai, Ploy,Ton')).toEqual(['Mai', ' Ploy', 'Ton']);
   });

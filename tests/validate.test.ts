@@ -86,6 +86,25 @@ describe('backup row validation (R3)', () => {
     expect(ok(S.regions, [{ ...region, parentId: 'tha' }])).toBe(false);
   });
 
+  it('cross-checks trip and region fields', () => {
+    const bad = [
+      { year: 2020 }, // does not match startDate
+      { startDate: '0000-02-28', year: 0 },
+      { endDate: '2019-04' }, // before start
+      { startDate: '2030', year: 2030 }, // future
+      { createdAt: NOW, updatedAt: 1 },
+      { regionIds: ['THA', 'THA'] },
+      { companions: ['Mai', 'mai'] },
+      { companions: [' '] },
+    ];
+    for (const patch of bad)
+      expect(ok(S.trips, [{ ...trip, ...patch }]), JSON.stringify(patch)).toBe(false);
+    expect(ok(S.trips, [{ ...trip, companions: ['😀'.repeat(80)] }])).toBe(true);
+    expect(ok(S.regions, [{ ...region, parentId: 'CHN' }])).toBe(false);
+    expect(ok(S.regions, [{ ...region, regionId: 'JPN', parentId: 'THA' }])).toBe(false);
+    expect(ok(S.regions, [{ ...region, regionId: 'JP-13', parentId: null }])).toBe(true);
+  });
+
   it('caps row counts', () => {
     expect(ok(S.regions, Array(5_001).fill(region))).toBe(false);
   });

@@ -7,6 +7,7 @@ export function live<T>(deps: () => unknown, querier: () => T | Promise<T>) {
   let error = $state<unknown>();
   $effect(() => {
     deps();
+    current = undefined; // never show the previous query's rows for new inputs
     const sub = liveQuery(querier).subscribe({
       next: (v) => {
         current = v;

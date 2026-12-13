@@ -13,9 +13,8 @@ export const isRegionId = (id: string) => ID_PATTERN.test(id);
 /** Id present in the current maps. */
 export const isKnownRegion = (id: string) => KNOWN.has(id);
 
-/** Country (ISO3) of a subdivision id, or null for a country-level id. */
+/** Country (ISO3) of a subdivision of a country we have province data for, else null. */
 export function parentOf(regionId: string): string | null {
   const dash = regionId.indexOf('-');
-  if (dash < 0) return null;
-  return ISO3_BY_ISO2.get(regionId.slice(0, dash)) ?? regionId.slice(0, dash);
+  return dash < 0 ? null : (ISO3_BY_ISO2.get(regionId.slice(0, dash)) ?? null);
 }

@@ -42,6 +42,16 @@ describe('mergeTable', () => {
     expect(m([], [{ id: 'z', updatedAt: 1, deleted: true }])).toEqual(['z:X']));
   it('rejects missing updatedAt (trust boundary)', () =>
     expect(() => m([], [{ id: 'a' } as R])).toThrow());
+  it('duplicate keys in one import: newest wins', () =>
+    expect(
+      m(
+        [],
+        [
+          { id: 'a', updatedAt: 5, v: 'new' },
+          { id: 'a', updatedAt: 3, v: 'old' },
+        ],
+      ),
+    ).toEqual(['a:new']));
   it('idempotent: merging the result again writes nothing', () => {
     const local: R[] = [{ id: 'a', updatedAt: 1, v: 'L' }];
     const inc: R[] = [

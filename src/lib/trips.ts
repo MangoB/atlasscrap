@@ -14,7 +14,11 @@ export function normalizeCompanions(names: readonly string[]): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
   for (const raw of names) {
-    const name = raw.trim().replace(/\s+/g, ' ').slice(0, LIMITS.companion);
+    // cut by code points so an emoji is never split
+    const name = Array.from(raw.trim().replace(/\s+/g, ' '))
+      .slice(0, LIMITS.companion)
+      .join('')
+      .trim();
     const key = name.toLocaleLowerCase();
     if (!name || seen.has(key)) continue;
     seen.add(key);

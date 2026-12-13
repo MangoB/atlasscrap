@@ -34,7 +34,7 @@ describe('ids', () => {
   it('parentOf and id checks', () => {
     expect(parentOf('TH-50')).toBe('THA');
     expect(parentOf('CN-GD')).toBe('CHN');
-    expect(parentOf('JP-13')).toBe('JP');
+    expect(parentOf('JP-13')).toBeNull(); // no province data for Japan
     expect(parentOf('THA')).toBeNull();
     expect(isKnownRegion('TH-50')).toBe(true);
     expect(isKnownRegion('JP-13')).toBe(false);
@@ -59,6 +59,17 @@ describe('status precedence (AC-S2)', () => {
       'lived',
     );
     expect(indexStatuses([r('TH-10', 'none'), r('THA', 'want')]).effective('THA')).toBe('want');
+  });
+  it('unknown subdivision ids are kept but never counted or coloured (§2.1)', () => {
+    const idx = indexStatuses([
+      r('TH-99', 'visited'),
+      { regionId: 'TH-50', parentId: 'CHN', status: 'lived', updatedAt: 1 },
+    ]);
+    expect(idx.own('TH-99')).toBe('visited');
+    expect(idx.effective('THA')).toBe('lived'); // TH-50 belongs to THA whatever parentId says
+    expect(idx.effective('CHN')).toBe('none');
+    expect(idx.childCounts('THA')).toEqual({ none: 0, want: 0, visited: 0, lived: 1 });
+    expect(countWorld(indexStatuses([r('TH-99', 'visited')])).countries).toBe(0);
   });
   it('tombstones are ignored', () => {
     const idx = indexStatuses([{ regionId: 'JPN', updatedAt: 2, deleted: true }]);

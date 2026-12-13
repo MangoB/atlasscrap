@@ -44,8 +44,9 @@ export function createPhotoQueue() {
   }
 
   async function process(file: File): Promise<Result> {
-    const worker = await slot();
-    if (!worker) return { ok: false, code: 'cancelled' };
+    const got = await slot();
+    if (!got) return { ok: false, code: 'cancelled' };
+    const worker = got;
     const id = nextId++;
     return new Promise<Result>((resolve) => {
       const timer = setTimeout(() => {

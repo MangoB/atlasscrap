@@ -1,6 +1,7 @@
 import type { RegionRow, RegionState, Status } from '../db/schema';
 import { isLive } from '../db/schema';
 import { SUBDIVISION_IDS, WORLD_IDS } from '../geo/ids';
+import { isKnownRegion, parentOf } from '../geo/regions';
 import { COUNTRIES_195 } from './countries195';
 
 const RANK: Record<Status, number> = { none: 0, want: 1, visited: 2, lived: 3 };
@@ -25,10 +26,12 @@ export function indexStatuses(rows: readonly RegionRow[]): StatusIndex {
   for (const row of rows) {
     if (!isLive<RegionState>(row)) continue;
     own.set(row.regionId, row.status);
-    if (row.parentId) {
-      const list = children.get(row.parentId) ?? [];
+    // parent from the id itself (not the stored field); ids not on the map are kept but never counted
+    const parent = parentOf(row.regionId);
+    if (parent && isKnownRegion(row.regionId)) {
+      const list = children.get(parent) ?? [];
       list.push(row);
-      children.set(row.parentId, list);
+      children.set(parent, list);
     }
   }
   return {

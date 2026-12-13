@@ -1,7 +1,9 @@
 // All writes go through here: deletes leave tombstones, status rules live in one place.
 import type { Era } from '../dates';
 import { parsePartial } from '../dates';
-import { parentOf } from '../geo/regions';
+import { isRegionId, parentOf } from '../geo/regions';
+import * as v from 'valibot';
+import { rowSchemas } from './validate';
 import { normalizeCompanions } from '../trips';
 import {
   db as defaultDb,
@@ -16,10 +18,13 @@ import {
 const now = () => Date.now();
 
 export async function setRegionStatus(regionId: string, status: Status, db: AtlasDb = defaultDb) {
+  if (!isRegionId(regionId)) throw new Error(`bad region id ${regionId}`);
   const row: RegionState = { regionId, parentId: parentOf(regionId), status, updatedAt: now() };
-  const prev = await db.regions.get(regionId);
-  // keep fields set elsewhere (color, Phase 2 mask)
-  await db.regions.put(isLive<RegionState>(prev) ? { ...prev, ...row } : row);
+  await db.transaction('rw', db.regions, async () => {
+    const prev = await db.regions.get(regionId);
+    // keep fields set elsewhere (color, Phase 2 mask)
+    await db.regions.put(isLive<RegionState>(prev) ? { ...prev, ...row } : row);
+  });
 }
 
 /** What saveTrip changed automatically, so the "undo" toast can revert exactly that. */
@@ -30,6 +35,12 @@ export interface AutoStatusChange {
 }
 
 export type TripInput = Omit<Trip, 'year' | 'createdAt' | 'updatedAt'> & { createdAt?: number };
+
+/** Writes nothing a backup import would reject (validate.ts is the single source of rules). */
+function assertValid<T>(schema: v.GenericSchema<T>, value: unknown, what: string) {
+  const r = v.safeParse(schema, value);
+  if (!r.success) throw new Error(`invalid ${what}: ${r.issues[0].message}`);
+}
 
 /**
  * Creates or updates a trip. Regions newly added to the trip that are none/want become visited
@@ -45,14 +56,21 @@ export async function saveTrip(
   return db.transaction('rw', db.trips, db.regions, async () => {
     const prev = await db.trips.get(input.id);
     const before = new Set(isLive<Trip>(prev) ? prev.regionIds : []);
+    // explicit fields only: unknown input keys never reach the database
     const trip: Trip = {
-      ...input,
+      id: input.id,
+      title: input.title,
+      startDate: input.startDate,
+      ...(input.endDate ? { endDate: input.endDate } : {}),
+      note: input.note,
+      ...(input.coverPhotoId ? { coverPhotoId: input.coverPhotoId } : {}),
       regionIds: [...new Set(input.regionIds)],
       companions: normalizeCompanions(input.companions),
       year: start.year,
       createdAt: isLive<Trip>(prev) ? prev.createdAt : (input.createdAt ?? t),
       updatedAt: t,
     };
+    assertValid(rowSchemas(t).trip, trip, 'trip');
     await db.trips.put(trip);
 
     const changes: AutoStatusChange[] = [];
@@ -106,7 +124,8 @@ export async function deletePhoto(id: string, db: AtlasDb = defaultDb) {
   const t = now();
   await db.transaction('rw', db.trips, db.photos, db.photoBlobs, async () => {
     const photo = await db.photos.get(id);
-    if (isLive<Photo>(photo) && photo.tripId) {
+    if (!isLive<Photo>(photo)) return; // missing or already deleted: no stray tombstone
+    if (photo.tripId) {
       const trip = await db.trips.get(photo.tripId);
       if (isLive<Trip>(trip) && trip.coverPhotoId === id) {
         await db.trips.put({ ...trip, coverPhotoId: undefined, updatedAt: t });

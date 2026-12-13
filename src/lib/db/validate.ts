@@ -1,9 +1,9 @@
 // Trust boundary for imported backups (R3): strict objects, bounded sizes, well-formed ids.
 // Parse the raw JSON.parse value directly; never spread/copy it first.
 import * as v from 'valibot';
-import { parsePartial } from '../dates';
-import { isRegionId } from '../geo/regions';
-import { LIMITS } from '../trips';
+import { checkTripDates, localToday, parsePartial } from '../dates';
+import { isRegionId, parentOf } from '../geo/regions';
+import { LIMITS, normalizeCompanions } from '../trips';
 
 const DAY = 86_400_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -27,36 +27,62 @@ export function rowSchemas(now = Date.now()) {
       [P in K]: typeof id;
     } & { updatedAt: typeof time; deleted: v.LiteralSchema<true, undefined> });
 
-  const region = v.strictObject({
-    regionId,
-    parentId: v.nullable(v.pipe(v.string(), v.regex(/^[A-Z]{3}$/))),
-    status: v.picklist(['none', 'visited', 'lived', 'want']),
-    color: v.optional(v.pipe(v.string(), v.regex(/^#[0-9a-fA-F]{6}$/))),
-    mask: v.optional(
-      v.strictObject({
-        photoId: uuid,
-        offsetX: v.pipe(v.number(), v.minValue(-10), v.maxValue(10)),
-        offsetY: v.pipe(v.number(), v.minValue(-10), v.maxValue(10)),
-        scale: v.pipe(v.number(), v.minValue(0.01), v.maxValue(100)),
-        rotation: v.optional(v.pipe(v.number(), v.minValue(-360), v.maxValue(360))),
-      }),
-    ),
-    updatedAt: time,
-  });
+  const region = v.pipe(
+    v.strictObject({
+      regionId,
+      parentId: v.nullable(v.pipe(v.string(), v.regex(/^[A-Z]{3}$/))),
+      status: v.picklist(['none', 'visited', 'lived', 'want']),
+      color: v.optional(v.pipe(v.string(), v.regex(/^#[0-9a-fA-F]{6}$/))),
+      mask: v.optional(
+        v.strictObject({
+          photoId: uuid,
+          offsetX: v.pipe(v.number(), v.minValue(-10), v.maxValue(10)),
+          offsetY: v.pipe(v.number(), v.minValue(-10), v.maxValue(10)),
+          scale: v.pipe(v.number(), v.minValue(0.01), v.maxValue(100)),
+          rotation: v.optional(v.pipe(v.number(), v.minValue(-360), v.maxValue(360))),
+        }),
+      ),
+      updatedAt: time,
+    }),
+    v.check((r) => r.parentId === parentOf(r.regionId), 'parentId does not match regionId'),
+  );
 
-  const trip = v.strictObject({
-    id: uuid,
-    title: text(LIMITS.title),
-    startDate: partialDate,
-    endDate: v.optional(partialDate),
-    year: int(1000, 9999),
-    regionIds: v.pipe(v.array(regionId), v.maxLength(LIMITS.regions)),
-    companions: v.pipe(v.array(text(LIMITS.companion)), v.maxLength(LIMITS.companions)),
-    note: text(LIMITS.note),
-    coverPhotoId: v.optional(uuid),
-    createdAt: time,
-    updatedAt: time,
-  });
+  // A device clock a day ahead is tolerated, like updatedAt.
+  const tomorrow = localToday(new Date(now + DAY));
+  const trip = v.pipe(
+    v.strictObject({
+      id: uuid,
+      title: text(LIMITS.title),
+      startDate: partialDate,
+      endDate: v.optional(partialDate),
+      year: int(1000, 9999),
+      regionIds: v.pipe(v.array(regionId), v.maxLength(LIMITS.regions)),
+      companions: v.pipe(
+        v.array(
+          v.pipe(
+            v.string(),
+            v.check((c) => Array.from(c).length <= LIMITS.companion, 'companion too long'),
+          ),
+        ),
+        v.maxLength(LIMITS.companions),
+      ),
+      note: text(LIMITS.note),
+      coverPhotoId: v.optional(uuid),
+      createdAt: time,
+      updatedAt: time,
+    }),
+    v.check(
+      (t) => checkTripDates(t.startDate, t.endDate, tomorrow) === undefined,
+      'bad trip dates',
+    ),
+    v.check((t) => t.year === parsePartial(t.startDate)?.year, 'year does not match startDate'),
+    v.check((t) => t.createdAt <= t.updatedAt, 'createdAt after updatedAt'),
+    v.check((t) => new Set(t.regionIds).size === t.regionIds.length, 'duplicate region'),
+    v.check(
+      (t) => JSON.stringify(normalizeCompanions(t.companions)) === JSON.stringify(t.companions),
+      'companions not normalized',
+    ),
+  );
 
   const photo = v.strictObject({
     id: uuid,
@@ -75,6 +101,9 @@ export function rowSchemas(now = Date.now()) {
   });
 
   return {
+    region,
+    trip,
+    photo,
     regions: v.pipe(
       v.array(v.union([region, tombstone('regionId', regionId)])),
       v.maxLength(LIMITS_ROWS.regions),
