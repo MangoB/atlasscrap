@@ -1,6 +1,6 @@
 # AtlasScrap: Master Plan
 
-> เวอร์ชัน 1.0 · 14 ธ.ค. 2026 · ดูรายละเอียดเทคนิคที่ `ARCHITECTURE.md`
+> เวอร์ชัน 1.0 · 14 ธ.ค. 2026 · ดูรายละเอียดเทคนิคที่ `ARCHITECTURE.md` · แผนละเอียด Phase 1 ที่ `PHASE1.md`
 > กติกา: ทำทีละ Phase, เริ่ม Phase ถัดไปเมื่อ Mango สั่งเท่านั้น, จบทุก Phase ต้อง deploy ได้และมี zip backup ใช้ได้
 
 ---
