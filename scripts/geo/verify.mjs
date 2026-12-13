@@ -1,14 +1,36 @@
 // Checks the built TopoJSON against the registry: counts, ids, names.
 import { readFile } from 'node:fs/promises';
-import { feature } from 'topojson-client';
+import { feature, merge } from 'topojson-client';
+import { geoContains } from 'd3-geo';
 
 const root = new URL('../../', import.meta.url);
 const registry = JSON.parse(await readFile(new URL('src/lib/geo/registry.json', root)));
 const errors = [];
 
+// Islands that over-simplification tends to drop: [lon, lat] inside the named region.
+const ISLANDS = {
+  'TH-83': [98.34, 7.95], // Phuket
+  'TH-81': [99.06, 7.58], // Ko Lanta
+  'TH-84': [100.0, 9.5], // Ko Samui
+  'CN-HI': [109.7, 19.2], // Hainan
+};
+
 async function load(file) {
   const topo = JSON.parse(await readFile(new URL(`public/${file}`, root)));
-  return feature(topo, topo.objects.regions).features;
+  return { topo, features: feature(topo, topo.objects.regions).features };
+}
+
+function checkGeometry(file, topo, features) {
+  for (const [id, point] of Object.entries(ISLANDS)) {
+    const f = features.find((x) => x.properties.id === id);
+    if (f && !geoContains(f, point)) errors.push(`${file}: island in ${id} lost by simplification`);
+  }
+  // Provinces must tile the country: merging them leaves no holes (gaps/slivers).
+  const holes = merge(topo, topo.objects.regions.geometries).coordinates.reduce(
+    (n, polygon) => n + polygon.length - 1,
+    0,
+  );
+  if (holes) errors.push(`${file}: ${holes} hole(s) between regions`);
 }
 
 function checkNames(file, features) {
@@ -24,7 +46,8 @@ function checkNames(file, features) {
   return ids;
 }
 
-const worldIds = checkNames(registry.world.file, await load(registry.world.file));
+const world = await load(registry.world.file);
+const worldIds = checkNames(registry.world.file, world.features);
 for (const id of ['THA', 'CHN', 'TWN', 'HKG', 'MAC']) {
   if (!worldIds.has(id)) errors.push(`world: missing ${id}`);
 }
@@ -32,7 +55,9 @@ for (const id of ['THA', 'CHN', 'TWN', 'HKG', 'MAC']) {
 for (const c of registry.countries) {
   if (!worldIds.has(c.iso3)) errors.push(`world: missing ${c.iso3}`);
   for (const file of [c.file, c.hiFile]) {
-    const ids = checkNames(file, await load(file));
+    const { topo, features } = await load(file);
+    const ids = checkNames(file, features);
+    checkGeometry(file, topo, features);
     if (ids.size !== c.total) errors.push(`${file}: ${ids.size} features, expected ${c.total}`);
     const prefix = `${c.iso2}-`;
     for (const id of ids) if (!id.startsWith(prefix)) errors.push(`${file}: unexpected id ${id}`);

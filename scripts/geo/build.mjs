@@ -71,6 +71,6 @@ for (const c of registry.countries) {
   const features = admin1.features
     .filter((f) => f.properties.adm0_a3 === c.iso3 && !EXCLUDE.has(f.properties.iso_3166_2))
     .map((f) => ({ ...f, properties: subdivisionProps(f.properties) }));
-  await write(c.iso3, collection(features), '10%');
+  await write(c.iso3, collection(features), '20%');
   await write(`${c.iso3}.hi`, collection(features), '40%');
 }

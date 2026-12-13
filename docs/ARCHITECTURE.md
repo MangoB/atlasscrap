@@ -96,7 +96,9 @@ atlasscrap/
 2. map field ให้เป็น `{ id, name_th, name_en }` (Natural Earth มี `NAME_TH` อยู่แล้ว ตรวจและเติมที่ขาด)
 3. `mapshaper` simplify (เก็บเกาะเล็กไว้ด้วย `keep-shapes`) แล้วส่งออก TopoJSON
 4. เป้าหมายขนาด: `world` ≤ 400 KB, ต่อประเทศ ≤ 300 KB (ก่อน gzip)
-5. ต่อประเทศมี 2 ระดับ: `THA.topo.json` (แสดงผล) และ `THA.hi.topo.json` (ใช้ตอน export, lazy)
+5. simplify: world 25%, ประเทศ (แสดงผล) 20%, `.hi` 40% ทดสอบแล้วว่า 10% ทำให้เกาะลันตาหาย; `geo:verify` ตรวจว่าเกาะสำคัญยังอยู่และจังหวัดต่อกันไม่มีช่องว่าง
+6. ข้อจำกัดที่รู้: เกาะเต่าไม่มีในข้อมูล Natural Earth 10m ต้นทาง (ถ้าต้องการต้องเปลี่ยนแหล่งข้อมูลไทยเป็น geoBoundaries)
+7. ต่อประเทศมี 2 ระดับ: `THA.topo.json` (แสดงผล) และ `THA.hi.topo.json` (ใช้ตอน export, lazy)
 
 ### 4.5 Country Registry
 ```ts
