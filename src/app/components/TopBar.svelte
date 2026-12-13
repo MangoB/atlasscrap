@@ -43,9 +43,10 @@
 <style>
   header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-4);
-    height: 56px;
+    min-height: 56px;
     padding: 0 var(--space-4);
     background: var(--surface);
     border-bottom: 1px solid var(--line);
@@ -61,6 +62,7 @@
   }
   .search {
     flex: 1;
+    min-width: 160px;
     display: flex;
     justify-content: center;
   }
@@ -81,6 +83,20 @@
     background: var(--primary);
     border-color: var(--primary);
     color: #fff;
+  }
+  /* narrow screens: search gets its own full-width row under the logo and buttons */
+  @media (max-width: 700px) {
+    header {
+      gap: var(--space-2);
+      padding: var(--space-2) var(--space-3);
+    }
+    .search {
+      order: 10;
+      flex-basis: 100%;
+    }
+    .lang {
+      margin-left: auto;
+    }
   }
   a.btn {
     color: var(--ink);

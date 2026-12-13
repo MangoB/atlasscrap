@@ -26,7 +26,13 @@ export function loadPlaces(): Promise<Place[]> {
   return index;
 }
 
-const norm = (s: string) => s.toLocaleLowerCase().normalize('NFC');
+// Latin accents are ignored ("cote" finds Côte d'Ivoire); the range is Latin combining marks only, Thai marks stay.
+const norm = (s: string) =>
+  s
+    .toLocaleLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .normalize('NFC');
 
 /** Prefix matches first, then substring matches; both languages and the id. */
 export function searchPlaces(places: readonly Place[], query: string, limit = 8): Place[] {

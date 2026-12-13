@@ -9,10 +9,17 @@
   import { compareTrips } from '../../lib/trips';
   import { live } from '../../lib/db/live.svelte';
   import { setRegionStatus } from '../../lib/db/services';
-  import { countryEntry, loadLevel, WORLD_FILE, type Level } from '../../lib/geo/load';
+  import {
+    countryEntry,
+    loadLevel,
+    WORLD_FILE,
+    type CountryEntry,
+    type Level,
+  } from '../../lib/geo/load';
   import { i18n, t } from '../../lib/i18n/index.svelte';
   import { countCountry, countWorld, indexStatuses } from '../../lib/stats/status';
-  import { mapHash, navigate } from '../router.svelte';
+  import { mapHash, navigate, parseHash } from '../router.svelte';
+  import { showToast } from '../components/toast.svelte';
   import type { Place } from './search-index';
 
   let { country, region }: { country: string | null; region: string | null } = $props();
@@ -20,7 +27,11 @@
   const entry = $derived(countryEntry(country));
   const file = $derived(entry?.file ?? WORLD_FILE);
 
-  let level = $state.raw<Level | null>(null);
+  // the level and the entry it was loaded for change together (never old shapes in a new projection)
+  let loaded = $state.raw<{ file: string; entry: CountryEntry | undefined; level: Level } | null>(
+    null,
+  );
+  const level = $derived(loaded?.file === file ? loaded.level : null);
   let world = $state.raw<Level | null>(null); // country names for the breadcrumb and labels
   let failed = $state(false);
   let attempt = $state(0);
@@ -30,8 +41,9 @@
     void attempt;
     failed = false;
     let stale = false;
+    const e = entry;
     loadLevel(f).then(
-      (l) => !stale && (level = l),
+      (l) => !stale && (loaded = { file: f, entry: e, level: l }),
       () => !stale && (failed = true),
     );
     loadLevel(WORLD_FILE).then(
@@ -90,7 +102,8 @@
   const drill = (id: string) => countryEntry(id) && navigate(mapHash(id));
   const up = () => entry && navigate(mapHash(null, entry.iso3));
   const close = () => navigate(mapHash(country));
-  const setStatus = (id: string, s: Status) => setRegionStatus(id, s);
+  const setStatus = (id: string, s: Status) =>
+    setRegionStatus(id, s).catch(() => showToast(t('map.statusFailed')));
 
   function pick(p: Place) {
     navigate(mapHash(p.parent, p.id));
@@ -98,9 +111,18 @@
 
   function onkeydown(e: KeyboardEvent) {
     const el = e.target as HTMLElement;
-    if (e.key === '/' && !el.closest('input, textarea, select, [contenteditable]')) {
+    const typing = el.closest(
+      'input:not([type=radio], [type=checkbox]), textarea, select, [contenteditable]',
+    );
+    if (e.key === '/' && !typing) {
       e.preventDefault();
       searchBox?.focus();
+    } else if (e.key === 'Escape' && !typing && !document.querySelector('dialog[open]')) {
+      // close the panel first, then go up a level (AC-M2)
+      // read the URL, not props: the hashchange that updates them may still be queued
+      const r = parseHash(location.hash);
+      if (r.name === 'map' && r.region) close();
+      else up();
     }
   }
 </script>
@@ -149,7 +171,6 @@
         onstatus={setStatus}
         ondrill={drill}
         onup={up}
-        onclose={close}
       />
       <button
         class="btn btn-icon reset"
@@ -160,7 +181,7 @@
         <RotateCcw size={20} aria-hidden="true" />
       </button>
       {#if empty}<p class="hint">{t('map.empty')}</p>{/if}
-      <Legend {count} />
+      <Legend {count} hint={t('map.keys')} />
     </div>
     {#if selected}
       {@const isCountry = !entry}
@@ -183,6 +204,7 @@
 
 <style>
   .page {
+    position: relative;
     display: flex;
     flex: 1;
     min-height: 0;

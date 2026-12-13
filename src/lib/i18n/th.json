@@ -74,5 +74,6 @@
   "common.undo": "เลิกทำ",
   "toast.autoStatus": "ตั้ง {names} เป็น \"เคยไป\" แล้ว",
   "panel.trips": "ทริปที่นี่",
-  "panel.noTrips": "ยังไม่มีทริปที่นี่"
+  "panel.noTrips": "ยังไม่มีทริปที่นี่",
+  "map.statusFailed": "บันทึกสถานะไม่ได้ ลองอีกครั้ง"
 }

@@ -109,6 +109,20 @@
     background: var(--surface);
     border-left: 1px solid var(--line);
   }
+  /* narrow screens: a bottom sheet over the lower half, the map keeps its full width */
+  @media (max-width: 700px) {
+    aside {
+      position: absolute;
+      inset: auto 0 0;
+      width: auto;
+      max-height: 50%;
+      border-left: 0;
+      border-top: 1px solid var(--line);
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+      box-shadow: var(--shadow-2);
+      z-index: 5;
+    }
+  }
   header {
     display: flex;
     justify-content: space-between;

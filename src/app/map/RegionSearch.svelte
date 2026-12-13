@@ -8,6 +8,7 @@
   let places = $state.raw<Place[]>([]);
   let active = $state(0);
   let open = $state(false);
+  let failed = $state(false);
   let input: HTMLInputElement;
 
   const results = $derived(searchPlaces(places, query));
@@ -19,7 +20,13 @@
   };
 
   async function prepare() {
-    if (!places.length) places = await loadPlaces().catch(() => []);
+    if (places.length) return;
+    try {
+      places = await loadPlaces();
+      failed = false;
+    } catch {
+      failed = true; // retried on the next focus
+    }
   }
 
   export function focus() {
@@ -87,7 +94,7 @@
           <span>{l.main}</span> <span class="sub">{l.sub}</span>
         </li>
       {:else}
-        <li class="none" role="presentation">{t('search.none')}</li>
+        <li class="none" role="presentation">{failed ? t('map.loadError') : t('search.none')}</li>
       {/each}
     </ul>
   {/if}

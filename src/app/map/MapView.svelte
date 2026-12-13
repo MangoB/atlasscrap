@@ -19,7 +19,6 @@
     onstatus?: (id: string, status: Status) => void;
     ondrill?: (id: string) => void;
     onup?: () => void;
-    onclose?: () => void;
   }
   let {
     level,
@@ -32,12 +31,12 @@
     onstatus,
     ondrill,
     onup,
-    onclose,
   }: Props = $props();
 
   const WIDTH = 1000;
   const PAD = 16;
-  const MIN_HIT = 6; // regions smaller than this (viewBox units) get a larger invisible hit circle
+  const MIN_HIT = 6; // regions smaller than this (viewBox units) get an invisible hit circle
+  const HIT_PX = 16; // its diameter on screen, whatever the zoom or window size
   const KEY_STATUS: Record<string, Status> = {
     '1': 'visited',
     '2': 'lived',
@@ -80,7 +79,9 @@
   const tabStop = $derived(
     focusId && scene.regions.some((r) => r.id === focusId)
       ? focusId
-      : (selected ?? order[0]?.id ?? null),
+      : selected && scene.regions.some((r) => r.id === selected)
+        ? selected
+        : (order[0]?.id ?? null),
   );
 
   const nameOf = (p: { name_th: string; name_en: string }) =>
@@ -88,18 +89,30 @@
   const describe = (id: string, p: { name_th: string; name_en: string }) =>
     `${nameOf(p)} · ${statusText ? statusText(id) : t(`status.${statusOf(id)}`)}`;
 
-  let tip = $state<{ text: string; x: number; y: number } | null>(null);
+  // text is derived, so it follows status and language changes while the tip is open
+  let tip = $state<{ id: string; x: number; y: number } | null>(null);
+  const tipText = $derived.by(() => {
+    const p = tip && propsOf(tip.id);
+    return p ? describe(tip!.id, p) : '';
+  });
   let svg: SVGSVGElement;
   let camera: SVGGElement;
   let z: ZoomBehavior<SVGSVGElement, unknown>;
   let hits: SVGCircleElement[] = [];
+  let k = 1;
+
+  function sizeHits() {
+    const unitsPerPx = WIDTH / (svg.clientWidth || WIDTH);
+    for (const h of hits) h.setAttribute('r', String(((HIT_PX / 2) * unitsPerPx) / k));
+  }
 
   function zoomable(el: SVGSVGElement) {
     z = zoom<SVGSVGElement, unknown>()
       .scaleExtent([1, 40])
       .on('zoom', (e) => {
+        k = e.transform.k;
         camera.setAttribute('transform', e.transform.toString());
-        for (const h of hits) h.setAttribute('r', String(MIN_HIT / 2 / e.transform.k));
+        sizeHits();
         tip = null;
       });
     select(el).call(z).on('dblclick.zoom', null);
@@ -108,13 +121,27 @@
     };
   }
 
-  // New level: back to the full view, refresh the small-region hit list.
+  // New level: back to the full view, refresh the small-region hit list, keep keyboard focus in the map.
   $effect(() => {
     void scene;
     untrack(() => {
+      const hadFocus =
+        document.activeElement === document.body || svg.contains(document.activeElement);
+      // panning stops with the map's edge at the middle of the view (never dragged fully away)
+      z?.translateExtent([
+        [-WIDTH / 2, -scene.height / 2],
+        [WIDTH * 1.5, scene.height * 1.5],
+      ]);
       if (z) z.transform(select(svg), zoomIdentity);
       hits = [...svg.querySelectorAll<SVGCircleElement>('circle.hit')];
+      sizeHits();
+      if (hadFocus) svg.querySelector<SVGPathElement>('path.region[tabindex="0"]')?.focus();
     });
+  });
+  $effect(() => {
+    const ro = new ResizeObserver(sizeHits);
+    ro.observe(svg);
+    return () => ro.disconnect();
   });
 
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -132,7 +159,7 @@
   function onpointerover(e: PointerEvent) {
     const id = regionId(e);
     const p = id && propsOf(id);
-    tip = p ? { text: describe(id, p), x: e.clientX, y: e.clientY } : null;
+    tip = id && p ? { id, x: e.clientX, y: e.clientY } : null;
   }
   function onpointermove(e: PointerEvent) {
     if (tip) tip = { ...tip, x: e.clientX, y: e.clientY };
@@ -143,15 +170,16 @@
     if (!id || !p) return;
     focusId = id;
     const r = (e.target as Element).getBoundingClientRect();
-    tip = { text: describe(id, p), x: r.left + r.width / 2, y: r.top };
+    tip = { id, x: r.left + r.width / 2, y: r.top };
   }
+  // Double-click is read from the click count, with the id of the FIRST click: selecting can
+  // open the side panel and move the map, so the second click may land on another shape.
+  let firstClick: string | null = null;
   function onclick(e: MouseEvent) {
     const id = regionId(e);
+    if (e.detail === 2 && firstClick) return ondrill?.(firstClick);
+    firstClick = id;
     if (id) onselect(id);
-  }
-  function ondblclick(e: MouseEvent) {
-    const id = regionId(e);
-    if (id) ondrill?.(id);
   }
 
   function move(step: number) {
@@ -163,7 +191,6 @@
 
   function onkeydown(e: KeyboardEvent) {
     const id = regionId(e);
-    if (e.key === 'Escape') return onclose?.();
     if (e.key === 'Backspace') {
       e.preventDefault();
       return onup?.();
@@ -185,8 +212,6 @@
       e.preventDefault();
       if (!onstatus) return;
       onstatus(id, KEY_STATUS[e.key]);
-      const p = propsOf(id);
-      if (p && tip) tip = { ...tip, text: describe(id, p) };
     }
   }
 </script>
@@ -203,7 +228,6 @@
     {onpointermove}
     onpointerleave={() => (tip = null)}
     {onclick}
-    {ondblclick}
     {onkeydown}
     {onfocusin}
     onfocusout={() => (tip = null)}
@@ -232,14 +256,14 @@
           role="button"
           tabindex={r.id === tabStop ? 0 : -1}
           aria-label={describe(r.id, r.p)}
-          aria-pressed={r.id === selected}
+          aria-current={r.id === selected ? 'true' : undefined}
         />
       {/each}
       <path class="borders" class:country={!entry} d={scene.borders} />
       <path class="outline" d={scene.outline} />
       {#each scene.regions as r (r.id)}
         {#if r.small}
-          <circle class="hit" data-id={r.id} cx={r.c[0]} cy={r.c[1]} r={MIN_HIT / 2} />
+          <circle class="hit" data-id={r.id} cx={r.c[0]} cy={r.c[1]} r="0" />
         {/if}
       {/each}
       {#each scene.regions as r (r.id)}
@@ -249,7 +273,7 @@
   </svg>
   {#if tip}
     <div class="tip" role="presentation" style:left="{tip.x}px" style:top="{tip.y}px">
-      {tip.text}
+      {tipText}
     </div>
   {/if}
 </div>
@@ -288,9 +312,11 @@
   .region:hover {
     filter: brightness(0.92);
   }
+  /* dashed so focus stays distinguishable from the (solid) selection outline */
   .region:focus-visible {
-    stroke: var(--ink);
+    stroke: var(--primary);
     stroke-width: 3;
+    stroke-dasharray: 4 3;
     vector-effect: non-scaling-stroke;
   }
   .borders,
@@ -328,6 +354,6 @@
     padding: var(--space-1) var(--space-2);
     border-radius: var(--radius-sm);
     font-size: 14px;
-    white-space: nowrap;
+    max-width: min(320px, 90vw);
   }
 </style>

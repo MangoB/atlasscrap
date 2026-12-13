@@ -37,8 +37,10 @@ test('dates, companions, pick on map, autosave, reload (AC-T2, AC-T3, AC-T4, AC-
   await page.locator('.map-pane path.region').first().waitFor();
   await region(page, 'JPN').dispatchEvent('click');
   await expect(page.getByRole('list', { name: 'พื้นที่' })).toContainText('ญี่ปุ่น');
-  await region(page, 'THA').dispatchEvent('dblclick');
+  await region(page, 'THA').dispatchEvent('click', { detail: 1 });
+  await region(page, 'THA').dispatchEvent('click', { detail: 2 });
   await expect(page.locator('.map-pane path.region')).toHaveCount(77);
+  await expect(page.getByRole('list', { name: 'พื้นที่' })).not.toContainText('ไทย'); // the drill's first click is undone
   await region(page, 'TH-10').dispatchEvent('click');
   await expect(page.getByRole('list', { name: 'พื้นที่' })).toContainText('กรุงเทพมหานคร');
 

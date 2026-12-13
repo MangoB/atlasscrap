@@ -105,3 +105,84 @@ test('map pages have no serious accessibility violations (AC-Q2)', async ({ page
     expect(violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? ''))).toEqual([]);
   }
 });
+
+test('double-click with a human delay drills down even though the panel opens (AC-M2)', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const tha = region(page, 'THA');
+  const box = (await tha.boundingBox())!;
+  const at = { x: box.x + box.width * 0.4, y: box.y + box.height * 0.3 };
+  await page.mouse.click(at.x, at.y);
+  await page.waitForTimeout(180); // panel opens and the map refits meanwhile
+  await page.mouse.click(at.x, at.y, { clickCount: 2 });
+  await expect(page).toHaveURL(/#\/map\/THA$/);
+  await expect(page.locator('path.region')).toHaveCount(77);
+});
+
+test('keyboard drill and up keep focus in the map; Esc closes then goes up (AC-M2, AC-M6)', async ({
+  page,
+}) => {
+  await page.goto('/#/map?r=THA');
+  await expect(page.locator('path.region')).toHaveCount(240);
+  await region(page, 'THA').focus();
+  await page.keyboard.press('Shift+Enter');
+  await expect(page.locator('path.region')).toHaveCount(77);
+  await expect(page.locator('path.region[tabindex="0"]')).toBeFocused();
+  await page.keyboard.press('Backspace');
+  await expect(page.locator('path.region')).toHaveCount(240);
+  await expect(page.locator('path.region[tabindex="0"]')).toBeFocused();
+  await expect(page.locator('path.region[tabindex="0"]')).toHaveAttribute('data-id', 'THA');
+
+  await page.goto('/#/map/THA?r=TH-50');
+  await page.getByRole('complementary').getByLabel('เคยไป').focus();
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/#\/map\/THA$/);
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/#\/map\?r=THA$/);
+});
+
+test('tiny countries are clickable (AC-M1)', async ({ page }) => {
+  await page.goto('/');
+  // isolated micro-states; clustered ones (VAT/SMR) separate once zoomed or via search
+  for (const id of ['SGP', 'TUV', 'NRU']) {
+    const hit = page.locator(`circle.hit[data-id="${id}"]`);
+    await hit.click({ force: true });
+    await expect(page).toHaveURL(new RegExp(`r=${id}$`));
+    await page.getByRole('button', { name: 'ปิด' }).click();
+  }
+});
+
+test.describe('load failure', () => {
+  test.use({ allowedErrors: [/Failed to load resource/] });
+  test('map load failure shows Retry that works', async ({ page }) => {
+    let fail = true;
+    await page.route('**/geo/world.topo.json', (route) =>
+      fail ? route.abort() : route.continue(),
+    );
+    await page.goto('/');
+    await expect(page.getByRole('alert')).toContainText('โหลดแผนที่ไม่ได้');
+    fail = false;
+    await page.getByRole('button', { name: 'ลองอีกครั้ง' }).click();
+    await expect(page.locator('path.region')).toHaveCount(240);
+  });
+});
+
+test('English names and counters; accent-free search', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'EN', exact: true }).click();
+  await expect(
+    page.getByText('0/195 countries · Other territories 0 · Want to go 0'),
+  ).toBeVisible();
+  await page.getByRole('combobox').fill('sao tome');
+  await expect(page.getByRole('option').first()).toContainText('São Tomé');
+});
+
+test('narrow screen: panel is a bottom sheet and the map keeps its width', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#/map?r=THA');
+  const svg = (await page.locator('svg[role="group"]').boundingBox())!;
+  expect(svg.width).toBeGreaterThan(380);
+  await expect(page.getByRole('combobox')).toBeVisible();
+  expect((await page.getByRole('combobox').boundingBox())!.width).toBeGreaterThan(300);
+});

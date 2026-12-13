@@ -74,5 +74,6 @@
   "common.undo": "Undo",
   "toast.autoStatus": "Marked {names} as \"Visited\"",
   "panel.trips": "Trips here",
-  "panel.noTrips": "No trips here yet"
+  "panel.noTrips": "No trips here yet",
+  "map.statusFailed": "Couldn't save the status. Try again."
 }

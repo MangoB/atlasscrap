@@ -147,8 +147,23 @@
       regionIds = [...regionIds, rid];
   };
   const removeRegion = (rid: string) => (regionIds = regionIds.filter((r) => r !== rid));
-  const toggleRegion = (rid: string) =>
-    regionIds.includes(rid) ? removeRegion(rid) : addRegion(rid);
+  // a double-click starts with a click: undo that click's toggle when it turns into a drill-down
+  let lastToggle: { id: string; at: number; added: boolean } | null = null;
+  const toggleRegion = (rid: string) => {
+    const added = !regionIds.includes(rid);
+    if (added) addRegion(rid);
+    else removeRegion(rid);
+    lastToggle = { id: rid, at: performance.now(), added };
+  };
+  const drillPick = (rid: string) => {
+    if (!countryEntry(rid)) return;
+    if (lastToggle?.id === rid && performance.now() - lastToggle.at < 800) {
+      if (lastToggle.added) removeRegion(rid);
+      else addRegion(rid);
+    }
+    lastToggle = null;
+    pickCountry = rid;
+  };
 
   // start where the trip is: provinces of the first place's country when we have them
   let pickCountry = $state<string | null>(initialRegions.map(parentOf).find(Boolean) ?? null);
@@ -204,7 +219,7 @@
           statusText={(rid) => (inTrip(rid) ? t('trip.inTrip') : t('trip.notInTrip'))}
           selected={null}
           onselect={toggleRegion}
-          ondrill={(rid) => countryEntry(rid) && (pickCountry = rid)}
+          ondrill={drillPick}
           onup={() => (pickCountry = null)}
         />
       {/if}

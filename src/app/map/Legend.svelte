@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from '../../lib/i18n/index.svelte';
 
-  let { count }: { count: string } = $props();
+  let { count, hint }: { count: string; hint?: string } = $props();
   const STATUSES = ['visited', 'lived', 'want', 'none'] as const;
 </script>
 
@@ -12,6 +12,7 @@
       <li class={s}><span class="swatch" aria-hidden="true"></span>{t(`status.${s}`)}</li>
     {/each}
   </ul>
+  {#if hint}<p class="keys">{hint}</p>{/if}
 </section>
 
 <style>
@@ -23,6 +24,16 @@
     background: var(--surface);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-1);
+  }
+  .keys {
+    margin: var(--space-2) 0 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  @media (max-width: 700px) {
+    .keys {
+      display: none; /* keyboard shortcuts are a desktop aid */
+    }
   }
   .count {
     margin: 0 0 var(--space-2);
