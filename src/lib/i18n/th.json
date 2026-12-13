@@ -1,5 +1,7 @@
 {
   "app.tagline": "แผนที่การเดินทางและสมุดภาพของคุณ",
-  "app.comingSoon": "กำลังสร้าง แผนที่จะมาใน Phase 1",
-  "lang.switch": "English"
+  "lang.label": "ภาษา",
+  "nav.breadcrumb": "ตำแหน่ง",
+  "nav.settings": "ตั้งค่า",
+  "trip.title": "ทริป"
 }

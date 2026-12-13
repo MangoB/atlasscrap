@@ -1,5 +1,7 @@
 {
   "app.tagline": "Your travel map and photo scrapbook",
-  "app.comingSoon": "Under construction. The map arrives in Phase 1.",
-  "lang.switch": "ภาษาไทย"
+  "lang.label": "Language",
+  "nav.breadcrumb": "Location",
+  "nav.settings": "Settings",
+  "trip.title": "Trip"
 }

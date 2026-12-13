@@ -34,3 +34,17 @@ To add a country with subdivisions: add an entry to `src/lib/geo/registry.json`,
 Hosted on Cloudflare (Workers static assets, `wrangler.jsonc`), connected to this repository with Workers Builds: every push to `main` deploys production and other branches get preview URLs. Build command `npm run build`, deploy command `npx wrangler deploy`. Security headers live in `public/_headers`.
 
 CI (`.github/workflows/ci.yml`) runs lint, type-check, tests, geo verification and build on every pull request and push to `main`.
+
+## Tests
+
+```sh
+npm test           # unit + integration (vitest)
+npm run e2e        # end-to-end in Chromium against the production build served by wrangler (with _headers)
+python3 scripts/fixtures/make.py   # regenerate synthetic test images (pip install pillow pillow-heif piexif)
+```
+
+Test images in `tests/fixtures/` are synthetic; never commit personal photos (the repository is public).
+
+## Third-party licences
+
+`libheif-js` (HEIC decoding) is LGPL-3.0 and is loaded as a separate, lazily fetched module (`heic-*.js` + `libheif-*.wasm`). Map data: Natural Earth (public domain).
