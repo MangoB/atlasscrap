@@ -18,8 +18,7 @@ export function photoSrc(id: string, variant: Variant): Attachment<HTMLImageElem
     );
     return () => {
       gone = true;
-      if (held) release(id, variant);
-      img.removeAttribute('src');
+      if (held) release(id, variant); // src stays: the URL is revoked only once nobody re-acquires it
     };
   };
 }

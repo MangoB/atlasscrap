@@ -9,6 +9,7 @@
   import CompanionsInput from './CompanionsInput.svelte';
   import PartialDateInput from './PartialDateInput.svelte';
   import PhotoSection from '../photos/PhotoSection.svelte';
+  import { forgetTrip } from '../photos/uploads.svelte';
   import { loadPlaces, type Place } from '../map/search-index';
   import { showToast } from '../components/toast.svelte';
   import { prefs } from '../prefs.svelte';
@@ -222,6 +223,7 @@
     clearTimeout(timer);
     lastSaved = snapshot(); // nothing left to autosave
     await deleteTrip(tripId);
+    forgetTrip(tripId);
     location.replace(mapHash(null)); // replace: Back must not reopen the deleted trip
   }
 </script>

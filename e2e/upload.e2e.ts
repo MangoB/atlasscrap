@@ -68,14 +68,20 @@ test('upload, failures, duplicates, caption, cover, order, delete, lightbox (AC-
     'true',
   );
 
+  await expect(page.getByRole('status').filter({ hasText: 'เสร็จแล้ว: บันทึก' })).toBeVisible();
+
   await page.getByLabel('คำบรรยายรูปที่ 1').fill('ทะเลยามเช้า');
-  await page.getByRole('button', { name: 'เลื่อนรูปที่ 1 ไปทีหลัง' }).click();
+  await page.getByRole('button', { name: 'เลื่อนรูปที่ 1 ไปทีหลัง' }).focus();
+  await page.keyboard.press('Enter');
   await expect(page.getByLabel('คำบรรยายรูปที่ 2')).toHaveValue('ทะเลยามเช้า');
+  // keyboard focus follows the moved photo
+  await expect(page.getByRole('button', { name: 'เลื่อนรูปที่ 2 ไปทีหลัง' })).toBeFocused();
 
   // delete the cover: the first photo becomes the cover, blobs go too
   await page.getByRole('button', { name: 'ลบรูปที่ 1' }).click(); // photo that was #2 (the cover)
   await page.getByRole('dialog').getByRole('button', { name: 'ลบ', exact: true }).click();
   await expect(cards(page)).toHaveCount(3);
+  await expect(page.getByRole('button', { name: 'ดูรูปที่ 1' })).toBeFocused();
   await expect(cards(page).nth(0).locator('.badge')).toHaveText('ปก');
   expect(await counts(page)).toEqual({ photos: 3, blobs: 6 });
 
@@ -93,6 +99,12 @@ test('upload, failures, duplicates, caption, cover, order, delete, lightbox (AC-
   await expect(box).toContainText('1 / 3');
   await expect(box).toContainText('ทะเลยามเช้า');
   await expect(box).toContainText('ถ่ายเมื่อ 10 มีนาคม 2567'); // EXIF date, BE
+  // the photo fits inside the dialog, above the control bar
+  const img = (await box.locator('img').boundingBox())!;
+  const bar = (await box.locator('.bar').boundingBox())!;
+  const dlg = (await box.boundingBox())!;
+  expect(img.y).toBeGreaterThanOrEqual(dlg.y);
+  expect(img.y + img.height).toBeLessThanOrEqual(bar.y);
   await page.keyboard.press('ArrowLeft');
   await expect(box).toContainText('3 / 3');
   await page.keyboard.press('ArrowRight');

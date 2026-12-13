@@ -32,8 +32,12 @@ export function release(id: string, variant: Variant) {
   const k = key(id, variant);
   const hit = cache.get(k);
   if (!hit || --hit.users > 0) return;
-  URL.revokeObjectURL(hit.url);
-  cache.delete(k);
+  // later, not now: a re-render releases and re-acquires at once, and should keep the decoded image
+  setTimeout(() => {
+    if (hit.users > 0 || cache.get(k) !== hit) return;
+    URL.revokeObjectURL(hit.url);
+    cache.delete(k);
+  });
 }
 
 /** Number of live URLs (for tests). */

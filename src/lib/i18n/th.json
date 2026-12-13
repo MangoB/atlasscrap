@@ -116,5 +116,7 @@
   "photos.prev": "รูปก่อนหน้า",
   "photos.next": "รูปถัดไป",
   "photos.position": "{i} / {n}",
-  "photos.taken": "ถ่ายเมื่อ {date}"
+  "photos.taken": "ถ่ายเมื่อ {date}",
+  "photos.summary": "เสร็จแล้ว: บันทึก {saved} รูป",
+  "photos.summaryFailed": "เสร็จแล้ว: บันทึก {saved} รูป, รอจัดการ {failed} รูป"
 }

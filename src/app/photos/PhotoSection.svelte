@@ -34,12 +34,51 @@
   );
   const mine = $derived(uploads.items.filter((u) => u.tripId === tripId));
   const left = $derived(mine.filter((u) => u.state === 'queued' || u.state === 'working').length);
+  // one line for screen readers: progress while working, then a summary (failures included)
+  const status = $derived.by(() => {
+    if (left) return t('photos.progress', { n: left });
+    const saved = uploads.saved[tripId] ?? 0;
+    const failed = mine.length;
+    if (failed) return t('photos.summaryFailed', { saved, failed });
+    return saved ? t('photos.summary', { saved }) : '';
+  });
 
   let lightbox: Lightbox;
   let confirm: HTMLDialogElement;
   let toDelete = $state<string | null>(null);
   let dragging = $state<string | null>(null);
   let over = $state(false);
+  let section: HTMLElement;
+  // keyboard focus to restore once the list re-renders after a move or delete (the old element is gone)
+  let refocus = $state<
+    { id: string; act: 'earlier' | 'later'; to: number } | { deleted: string; index: number } | null
+  >(null);
+  $effect(() => {
+    const r = refocus;
+    if (!r) return;
+    const q = (sel: string) => section.querySelector<HTMLElement>(sel);
+    if ('act' in r) {
+      const at = photos.findIndex((p) => p.id === r.id);
+      if (at === -1) return void (refocus = null);
+      if (at !== r.to) return; // the new order has not arrived yet
+      const li = q(`li[data-photo="${r.id}"]`);
+      if (!li) return;
+      const btn = li.querySelector<HTMLButtonElement>(`[data-act="${r.act}"]`);
+      // at either end of the list that arrow is disabled: use the other one
+      (btn && !btn.disabled
+        ? btn
+        : li.querySelector<HTMLButtonElement>(
+            `[data-act="${r.act === 'earlier' ? 'later' : 'earlier'}"]`,
+          )
+      )?.focus();
+    } else {
+      if (photos.some((p) => p.id === r.deleted)) return; // not re-rendered yet
+      const next =
+        section.querySelectorAll<HTMLElement>('.thumb')[Math.min(r.index, photos.length - 1)];
+      (next ?? q('input[type=file]'))?.focus();
+    }
+    refocus = null;
+  });
 
   function pick(list: FileList | null | undefined) {
     if (!enabled || !list?.length) return;
@@ -47,25 +86,32 @@
   }
   const fail = (p: Promise<unknown>) => p.catch(() => showToast(t('photos.saveFailed')));
 
-  function move(id: string, to: number) {
+  function move(id: string, to: number, act?: 'earlier' | 'later') {
     const ids = photos.map((p) => p.id).filter((x) => x !== id);
-    ids.splice(Math.max(0, Math.min(ids.length, to)), 0, id);
-    fail(reorderPhotos(tripId, ids));
+    const at = Math.max(0, Math.min(ids.length, to));
+    ids.splice(at, 0, id);
+    if (act) refocus = { id, act, to: at };
+    reorderPhotos(tripId, ids).catch(() => {
+      refocus = null;
+      showToast(t('photos.saveFailed'));
+    });
   }
   function askDelete(id: string) {
     toDelete = id;
     confirm.showModal();
   }
   function confirmDelete() {
+    const id = toDelete;
     confirm.close();
-    if (toDelete) fail(deletePhoto(toDelete));
-    toDelete = null;
+    if (!id) return;
+    refocus = { deleted: id, index: photos.findIndex((p) => p.id === id) };
+    fail(deletePhoto(id));
   }
 
   const mb = (n = 0) => (n / 1024 / 1024).toLocaleString(undefined, { maximumFractionDigits: 0 });
 </script>
 
-<section class="photos" aria-labelledby="photos-title">
+<section class="photos" aria-labelledby="photos-title" bind:this={section}>
   <h2 id="photos-title">{t('photos.title', { n: photos.length })}</h2>
 
   {#if !enabled}
@@ -113,7 +159,8 @@
     </div>
   {/if}
 
-  <p class="progress" role="status">{left ? t('photos.progress', { n: left }) : ''}</p>
+  <!-- always rendered: a live region added together with its text is often not announced -->
+  <p class="progress" class:visually-hidden={!status} role="status">{status}</p>
 
   {#if mine.length}
     <ul class="uploads">
@@ -148,13 +195,8 @@
     <ol class="grid">
       {#each photos as p, i (p.id)}
         <li
-          draggable="true"
+          data-photo={p.id}
           class:dragging={dragging === p.id}
-          ondragstart={(e) => {
-            dragging = p.id;
-            e.dataTransfer?.setData('text/plain', p.id);
-          }}
-          ondragend={() => (dragging = null)}
           ondragover={(e) => dragging && e.preventDefault()}
           ondrop={(e) => {
             if (!dragging) return;
@@ -163,11 +205,18 @@
             dragging = null;
           }}
         >
+          <!-- only the photo drags, so caption text can still be selected with the mouse -->
           <button
             type="button"
             class="thumb"
+            draggable="true"
             aria-label={t('photos.open', { n: i + 1 })}
             onclick={() => lightbox.open(i)}
+            ondragstart={(e) => {
+              dragging = p.id;
+              e.dataTransfer?.setData('text/plain', p.id);
+            }}
+            ondragend={() => (dragging = null)}
           >
             <img {@attach photoSrc(p.id, 'thumb')} alt={p.caption} draggable="false" />
           </button>
@@ -194,8 +243,9 @@
               class="btn btn-icon"
               aria-label={t('photos.earlier', { n: i + 1 })}
               title={t('photos.earlier', { n: i + 1 })}
+              data-act="earlier"
               disabled={i === 0}
-              onclick={() => move(p.id, i - 1)}
+              onclick={() => move(p.id, i - 1, 'earlier')}
             >
               <ArrowUp size={18} aria-hidden="true" />
             </button>
@@ -204,8 +254,9 @@
               class="btn btn-icon"
               aria-label={t('photos.later', { n: i + 1 })}
               title={t('photos.later', { n: i + 1 })}
+              data-act="later"
               disabled={i === photos.length - 1}
-              onclick={() => move(p.id, i + 1)}
+              onclick={() => move(p.id, i + 1, 'later')}
             >
               <ArrowDown size={18} aria-hidden="true" />
             </button>
@@ -273,9 +324,6 @@
     outline: 2px solid var(--primary);
     outline-offset: 2px;
   }
-  .progress:empty {
-    display: none;
-  }
   .progress {
     margin: 0;
   }
@@ -321,7 +369,7 @@
     padding: 0;
     list-style: none;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
     gap: var(--space-3);
   }
   .grid li {

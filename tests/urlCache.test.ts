@@ -29,9 +29,21 @@ it('shares one URL between users and revokes it after the last release', async (
   release('p1', 'thumb');
   expect(revoked).toEqual([]);
   release('p1', 'thumb');
+  expect(revoked).toEqual([]); // revoked on the next task, not at once
+  await new Promise((r) => setTimeout(r));
   expect(revoked).toEqual([a]);
   expect(cachedUrls()).toBe(0);
   release('p1', 'thumb'); // extra release is harmless
+});
+
+it('a release followed at once by an acquire keeps the same URL (re-render)', async () => {
+  const a = await acquire('p1', 'thumb', db);
+  release('p1', 'thumb');
+  expect(await acquire('p1', 'thumb', db)).toBe(a);
+  await new Promise((r) => setTimeout(r));
+  expect(revoked).toEqual([]);
+  expect(created).toHaveLength(1);
+  release('p1', 'thumb');
 });
 
 it('returns null for a missing blob', async () => {

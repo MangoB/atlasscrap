@@ -116,5 +116,7 @@
   "photos.prev": "Previous photo",
   "photos.next": "Next photo",
   "photos.position": "{i} / {n}",
-  "photos.taken": "Taken {date}"
+  "photos.taken": "Taken {date}",
+  "photos.summary": "Done: {saved} saved",
+  "photos.summaryFailed": "Done: {saved} saved, {failed} need attention"
 }

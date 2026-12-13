@@ -5,6 +5,7 @@ import type { ProcessedPhoto } from '../src/lib/photos/process';
 import {
   addPhoto,
   companionNames,
+  DuplicateError,
   deletePhoto,
   deleteTrip,
   getEra,
@@ -245,10 +246,11 @@ const processed = (sha = 'b'.repeat(64), extra: Partial<ProcessedPhoto> = {}): P
 describe('photos (AC-P3, AC-P5)', () => {
   it('addPhoto appends with blobs, byte count and capture date', async () => {
     await saveTrip(trip(U('t1'), ['JPN']), db);
-    const a = await addPhoto(U('t1'), processed('1'.repeat(64)), db);
+    const a = await addPhoto(U('t1'), processed('1'.repeat(64)), {}, db);
     const b = await addPhoto(
       U('t1'),
       processed('2'.repeat(64), { takenAt: '2019:05:01 10:00:00', takenOffset: '+07:00' }),
+      {},
       db,
     );
     const rows = (await db.photos.where('tripId').equals(U('t1')).sortBy('order')) as Photo[];
@@ -264,9 +266,9 @@ describe('photos (AC-P3, AC-P5)', () => {
   });
 
   it('addPhoto refuses a deleted trip and rejects invalid rows', async () => {
-    await expect(addPhoto(U('t9'), processed(), db)).rejects.toBeInstanceOf(TripGoneError);
+    await expect(addPhoto(U('t9'), processed(), {}, db)).rejects.toBeInstanceOf(TripGoneError);
     await saveTrip(trip(U('t1'), ['JPN']), db);
-    await expect(addPhoto(U('t1'), processed('nothex'), db)).rejects.toThrow(/invalid photo/);
+    await expect(addPhoto(U('t1'), processed('nothex'), {}, db)).rejects.toThrow(/invalid photo/);
     expect(await db.photos.count()).toBe(0);
     expect(await db.photoBlobs.count()).toBe(0); // the transaction rolled back
   });
@@ -276,16 +278,20 @@ describe('photos (AC-P3, AC-P5)', () => {
     await db.photos.bulkPut(
       Array.from({ length: 10_000 }, (_, i) => photo(crypto.randomUUID(), U('t2'), i)),
     );
-    await expect(addPhoto(U('t1'), processed(), db)).rejects.toBeInstanceOf(PhotoLimitError);
+    await expect(addPhoto(U('t1'), processed(), {}, db)).rejects.toBeInstanceOf(PhotoLimitError);
   });
 
   it('duplicates are per trip and ignore deleted photos', async () => {
     await saveTrip(trip(U('t1'), ['JPN']), db);
     await saveTrip(trip(U('t2'), ['JPN']), db);
-    const id = await addPhoto(U('t1'), processed(), db);
+    await addPhoto(U('t1'), processed(), {}, db);
     expect(await hasDuplicate(U('t1'), 'b'.repeat(64), db)).toBe(true);
+    await expect(addPhoto(U('t1'), processed(), {}, db)).rejects.toBeInstanceOf(DuplicateError);
+    await addPhoto(U('t1'), processed(), { allowDuplicate: true }, db); // "add anyway"
     expect(await hasDuplicate(U('t2'), 'b'.repeat(64), db)).toBe(false);
-    await deletePhoto(id, db);
+    await addPhoto(U('t2'), processed(), {}, db); // another trip is no duplicate
+    for (const r of (await db.photos.where('tripId').equals(U('t1')).toArray()) as Photo[])
+      await deletePhoto(r.id, db);
     expect(await hasDuplicate(U('t1'), 'b'.repeat(64), db)).toBe(false);
   });
 
@@ -293,11 +299,11 @@ describe('photos (AC-P3, AC-P5)', () => {
     await saveTrip(trip(U('t1'), ['JPN']), db);
     await saveTrip(trip(U('t2'), ['JPN']), db);
     const [a, b, c] = [
-      await addPhoto(U('t1'), processed('1'.repeat(64)), db),
-      await addPhoto(U('t1'), processed('2'.repeat(64)), db),
-      await addPhoto(U('t1'), processed('3'.repeat(64)), db),
+      await addPhoto(U('t1'), processed('1'.repeat(64)), {}, db),
+      await addPhoto(U('t1'), processed('2'.repeat(64)), {}, db),
+      await addPhoto(U('t1'), processed('3'.repeat(64)), {}, db),
     ];
-    const other = await addPhoto(U('t2'), processed('4'.repeat(64)), db);
+    const other = await addPhoto(U('t2'), processed('4'.repeat(64)), {}, db);
     tick();
     await setCaption(a, 'ทะเล 🌊', db);
     expect(((await db.photos.get(a)) as Photo).caption).toBe('ทะเล 🌊');

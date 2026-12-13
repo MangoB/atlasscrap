@@ -56,7 +56,8 @@
       {#key photo.id}
         <img
           {@attach photoSrc(photo.id, 'display')}
-          alt={photo.caption}
+          alt={photo.caption ||
+            t('photos.position', { i: photos.indexOf(photo) + 1, n: photos.length })}
           width={photo.width}
           height={photo.height}
         />
@@ -104,16 +105,19 @@
     background: rgb(0 0 0 / 0.75);
   }
   .frame {
+    position: relative;
     min-height: 0;
-    display: grid;
-    place-items: center;
   }
+  /* absolute: max-height on a grid item in an auto row resolves to nothing and the photo overflows */
   img {
-    max-width: 100%;
-    max-height: 100%;
-    width: auto;
-    height: auto;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
     object-fit: contain;
+  }
+  .lightbox :focus-visible {
+    outline-color: #fff; /* --primary on #111 is 2.74:1, under AC-Q2's 3:1 */
   }
   .bar {
     display: flex;

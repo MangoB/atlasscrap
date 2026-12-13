@@ -170,6 +170,8 @@ export async function setEra(era: Era, db: AtlasDb = defaultDb) {
 export class PhotoLimitError extends Error {}
 /** Thrown when the trip was deleted while its photo was being processed. */
 export class TripGoneError extends Error {}
+/** Thrown when the trip already has a photo from the same original file (AC-P3). */
+export class DuplicateError extends Error {}
 
 /** True when the trip already has a photo made from the same original file. */
 export async function hasDuplicate(tripId: string, sha256: string, db: AtlasDb = defaultDb) {
@@ -178,7 +180,12 @@ export async function hasDuplicate(tripId: string, sha256: string, db: AtlasDb =
 }
 
 /** Stores a processed photo at the end of its trip. Returns the new photo id. */
-export async function addPhoto(tripId: string, p: ProcessedPhoto, db: AtlasDb = defaultDb) {
+export async function addPhoto(
+  tripId: string,
+  p: ProcessedPhoto,
+  { allowDuplicate = false } = {},
+  db: AtlasDb = defaultDb,
+) {
   const t = now();
   const id = crypto.randomUUID();
   return db.transaction('rw', db.trips, db.photos, db.photoBlobs, async () => {
@@ -186,6 +193,8 @@ export async function addPhoto(tripId: string, p: ProcessedPhoto, db: AtlasDb = 
     // shortcut: counts live photos by a full scan; fine at 10k rows, index a flag if it gets slow
     const total = await db.photos.filter((r) => !('deleted' in r)).count();
     if (total >= LIMITS_ROWS.photos) throw new PhotoLimitError();
+    // inside the transaction: two copies processed at once cannot both pass
+    if (!allowDuplicate && (await hasDuplicate(tripId, p.sha256, db))) throw new DuplicateError();
     const siblings = (await db.photos.where('tripId').equals(tripId).toArray()) as Photo[];
     const row: Photo = {
       id,
