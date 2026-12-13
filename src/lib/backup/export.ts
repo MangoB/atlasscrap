@@ -3,7 +3,7 @@ import { BlobReader, BlobWriter, TextReader, ZipWriter, configure } from '@zip.j
 import * as v from 'valibot';
 import { version as APP_VERSION } from '../../../package.json';
 import { db as defaultDb, isLive, type AtlasDb, type Photo } from '../db/schema';
-import { rowSchemas } from '../db/validate';
+import { LIMITS_ROWS, rowSchemas, TOMBSTONE_LIMIT } from '../db/validate';
 import {
   BACKUP_APP,
   DATA,
@@ -40,20 +40,39 @@ export async function exportBackup(
   out?: WritableStream<Uint8Array>,
   { db = defaultDb, signal, onProgress }: ExportOptions = {},
 ): Promise<Blob | undefined> {
-  // one read transaction: a consistent snapshot of the rows
-  const [regions, trips, photos] = await db.transaction('r', db.regions, db.trips, db.photos, () =>
-    Promise.all([db.regions.toArray(), db.trips.toArray(), db.photos.toArray()]),
+  // one read transaction: rows and photo files from the same moment (blobs are handles, not bytes)
+  const [regions, trips, photos, files] = await db.transaction(
+    'r',
+    [db.regions, db.trips, db.photos, db.photoBlobs],
+    () =>
+      Promise.all([
+        db.regions.toArray(),
+        db.trips.toArray(),
+        db.photos.toArray(),
+        db.photoBlobs.toArray(),
+      ]),
   );
-  // the same rules as import, so an export is always importable
-  const s = rowSchemas();
+  const live = photos.filter(isLive<Photo>);
+  if (
+    live.length > LIMITS_ROWS.photos ||
+    trips.filter(isLive).length > LIMITS_ROWS.trips ||
+    regions.filter(isLive).length > LIMITS_ROWS.regions ||
+    [regions, trips, photos].some((t) => t.filter((r) => !isLive(r)).length > TOMBSTONE_LIMIT)
+  )
+    throw new BackupLimitError('rows');
+  // the same rules as import, so an export is always importable; "now" is at least the newest row,
+  // so a device clock that went back does not block backups
+  const newest = Math.max(0, ...[regions, trips, photos].flat().map((r) => r.updatedAt));
+  const s = rowSchemas(Math.max(Date.now(), newest));
   for (const [schema, rows] of [
     [s.regions, regions],
     [s.trips, trips],
     [s.photos, photos],
   ] as const) {
-    if (!v.safeParse(schema, rows).success) throw new BackupLimitError('rows');
+    const r = v.safeParse(schema, rows);
+    if (!r.success) throw new Error(`invalid data: ${r.issues[0].message}`);
   }
-  const live = photos.filter(isLive<Photo>);
+  const blobOf = new Map(files.map((f) => [`${f.photoId}/${f.variant}`, f.blob]));
   const json = {
     [DATA.regions]: JSON.stringify(regions),
     [DATA.trips]: JSON.stringify(trips),
@@ -83,9 +102,9 @@ export async function exportBackup(
         ['display', displayPath(p)],
         ['thumb', thumbPath(p)],
       ] as const) {
-        const row = await db.photoBlobs.get([p.id, variant]);
-        if (!row) throw new Error(`missing ${variant} for photo ${p.id}`);
-        await zip.add(path, new BlobReader(row.blob));
+        const blob = blobOf.get(`${p.id}/${variant}`);
+        if (!blob) throw new Error(`missing ${variant} for photo ${p.id}`);
+        await zip.add(path, new BlobReader(blob));
       }
       onProgress?.(i + 1, live.length);
     }

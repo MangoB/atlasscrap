@@ -29,9 +29,11 @@
   );
   const photos = $derived(rows.current ?? []);
   // unset cover = first photo (schema)
-  const cover = $derived(
-    (isLive<Trip>(trip.current) && trip.current.coverPhotoId) || photos[0]?.id,
-  );
+  // a merged backup can point the cover at a photo deleted here: fall back to the first then too
+  const cover = $derived.by(() => {
+    const id = isLive<Trip>(trip.current) ? trip.current.coverPhotoId : undefined;
+    return photos.some((p) => p.id === id) ? id : photos[0]?.id;
+  });
   const mine = $derived(uploads.items.filter((u) => u.tripId === tripId));
   const left = $derived(mine.filter((u) => u.state === 'queued' || u.state === 'working').length);
   // one line for screen readers: progress while working, then a summary (failures included)

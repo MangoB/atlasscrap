@@ -2,6 +2,7 @@
   import MapPage from './map/MapPage.svelte';
   import TripPage from './trip/TripPage.svelte';
   import { t } from '../lib/i18n/index.svelte';
+  import TopBar from './components/TopBar.svelte';
   // settings carries the zip library: loaded only when opened
   const settingsPage = () => import('./settings/SettingsPage.svelte');
   import Toasts from './components/Toasts.svelte';
@@ -20,6 +21,7 @@
     {#await settingsPage() then { default: SettingsPage }}
       <SettingsPage />
     {:catch}
+      <TopBar />
       <p class="load-failed" role="alert">{t('common.loadFailed')}</p>
     {/await}
   {/if}

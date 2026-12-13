@@ -9,8 +9,24 @@ import { addPhoto, deletePhoto, saveTrip, setRegionStatus } from '../src/lib/db/
 
 const U = (name: string) =>
   `00000000-0000-4000-8000-${Buffer.from(name).toString('hex').padStart(12, '0')}`;
-// minimal bytes that pass the WebP magic check (R4); thumbnails are not decoded in Node
-const webp = (tag: string) => new Blob(['RIFF\0\0\0\0WEBP' + tag], { type: 'image/webp' });
+// minimal WebP: RIFF header + a VP8X chunk saying w x h (R4 magic bytes and header size checks)
+const webpOf = (w: number, h: number, tag = '') => {
+  const b = new Uint8Array(30);
+  b.set([...'RIFF\0\0\0\0WEBPVP8X'].map((c) => c.charCodeAt(0)));
+  b.set(
+    [
+      (w - 1) & 255,
+      ((w - 1) >> 8) & 255,
+      (w - 1) >> 16,
+      (h - 1) & 255,
+      ((h - 1) >> 8) & 255,
+      (h - 1) >> 16,
+    ],
+    24,
+  );
+  return new Blob([b, tag], { type: 'image/webp' });
+};
+const webp = (tag: string) => webpOf(4, 3, tag);
 
 let n = 0;
 const dbs: AtlasDb[] = [];
@@ -301,4 +317,59 @@ describe('limits (AC-B1)', () => {
     await a.photos.put({ ...rows[0], id: crypto.randomUUID() });
     await expect(exportBackup(undefined, { db: a })).rejects.toBeInstanceOf(BackupLimitError);
   }, 60_000);
+});
+
+describe('QA 1G fixes', () => {
+  it('a newer backup with new manifest fields is "newer"; duplicate keys are invalid', async () => {
+    const z = await zipOf({ 'manifest.json': manifest({ schemaVersion: 2, extra: 1 }), ...empty });
+    expect(await code(readBackup(z, { db: fresh() }))).toBe('newer');
+    const trip = { id: U('t1'), updatedAt: 1, deleted: true };
+    const dup = await zipOf({
+      'manifest.json': manifest(),
+      ...empty,
+      'data/trips.json': JSON.stringify([trip, trip]),
+    });
+    expect(await code(readBackup(dup, { db: fresh() }))).toBe('invalid');
+  });
+
+  it('a thumbnail whose header claims a huge image is refused before decoding', async () => {
+    const photo = {
+      id: U('p1'),
+      caption: '',
+      width: 4,
+      height: 3,
+      mime: 'image/webp',
+      bytes: 10,
+      sha256: 'a'.repeat(64),
+      order: 0,
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    const z = await zipOf({
+      'manifest.json': manifest(),
+      ...empty,
+      'data/photos.json': JSON.stringify([photo]),
+      [`photos/${photo.id}.webp`]: webpOf(4, 3),
+      [`photos/thumb/${photo.id}.webp`]: webpOf(16000, 16000),
+    });
+    expect(await code(readBackup(z, { db: fresh() }))).toBe('unsafe');
+  });
+
+  it('commit refuses photos whose staged files vanished (another tab cleared staging)', async () => {
+    const a = fresh();
+    await seed(a, 'a');
+    const b = fresh();
+    const staged = await readBackup((await exportBackup(undefined, { db: a }))!, { db: b });
+    await b.importStaging.clear();
+    expect(await code(commitBackup(staged, 'merge', b))).toBe('missing-file');
+    expect(await b.photos.count()).toBe(0);
+  });
+
+  it('export works after the device clock went back', async () => {
+    const a = fresh();
+    vi.setSystemTime(Date.UTC(2027, 5, 1));
+    await seed(a, 'a');
+    vi.setSystemTime(Date.UTC(2026, 11, 13));
+    expect(await exportBackup(undefined, { db: a })).toBeInstanceOf(Blob);
+  });
 });

@@ -55,7 +55,7 @@ test('export, then replace-import on a fresh browser (AC-B1, AC-B3)', async ({
   const { violations } = await new AxeBuilder({ page: p2 as unknown as AxePage }).analyze();
   expect(violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? ''))).toEqual([]);
   await dialog.getByRole('button', { name: 'แทนที่' }).click();
-  await expect(p2.getByText('นำเข้าแล้ว: ทริป 1, รูป 1, สถานะพื้นที่ 1 รายการ')).toBeVisible();
+  await expect(p2.getByText('นำเข้าเสร็จแล้ว อัปเดตทริป 1, รูป 1, สถานะพื้นที่ 1 รายการ')).toBeVisible();
 
   await p2.goto('/#/map?r=JPN');
   const trips = p2.getByRole('complementary').getByRole('region', { name: 'ทริปที่นี่' });
@@ -85,8 +85,36 @@ test('merge keeps local trips; bad files are refused with a message (AC-B2)', as
 
   await input.setInputFiles(zip);
   await page.getByRole('button', { name: 'นำเข้า', exact: true }).click();
-  await expect(page.getByText(/^นำเข้าแล้ว/)).toBeVisible();
+  await expect(page.getByText(/^นำเข้าเสร็จแล้ว/)).toBeVisible();
   await page.goto('/#/map?r=JPN');
   const trips = page.getByRole('complementary').getByRole('region', { name: 'ทริปที่นี่' });
   await expect(trips.getByRole('link')).toHaveCount(2);
+});
+
+test('export-first closes the replace dialog; a second tab cannot import at the same time', async ({
+  page,
+  context,
+}, info) => {
+  await tripWithPhoto(page, '2562');
+  const zip = await exportZip(page, info.outputDir);
+  const input = page.locator('input[type=file][accept*=zip]');
+  await input.setInputFiles(zip);
+  await expect(page.getByText(/ไฟล์นี้มีทริป/)).toBeFocused(); // the next step gets focus
+  await page.getByLabel('แทนที่ข้อมูลทั้งหมดในเครื่อง').check();
+  await page.getByRole('button', { name: 'นำเข้า', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'แทนที่ข้อมูลทั้งหมด?' });
+  const download = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Export ข้อมูลปัจจุบันเก็บไว้ก่อน' }).click();
+  await expect(dialog).toBeHidden(); // replace cannot race the export
+  await download;
+  await expect(page.getByText(/^บันทึก atlasscrap-backup-/)).toBeVisible();
+
+  // this tab still holds the staged import: another tab is told to wait
+  const other = await context.newPage();
+  await other.goto('/#/settings');
+  await other.locator('input[type=file][accept*=zip]').setInputFiles(zip);
+  await expect(other.getByRole('alert')).toHaveText(/กำลังนำเข้าอยู่ในแท็บอื่น/);
+  await page.getByRole('button', { name: 'นำเข้า', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'แทนที่', exact: true }).click();
+  await expect(page.getByText(/^นำเข้าเสร็จแล้ว/)).toBeVisible();
 });

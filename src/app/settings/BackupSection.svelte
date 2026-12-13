@@ -1,7 +1,8 @@
 <script lang="ts">
   import Download from '@lucide/svelte/icons/download';
   import Upload from '@lucide/svelte/icons/upload';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
+  import { discardStaged } from '../../lib/backup/import';
   import { BackupLimitError, exportBackup, LAST_BACKUP_KEY } from '../../lib/backup/export';
   import { backupFileName } from '../../lib/backup/format';
   import { db } from '../../lib/db/schema';
@@ -13,7 +14,7 @@
   type SavePicker = (o: {
     suggestedName: string;
     types: { description: string; accept: Record<string, string[]> }[];
-  }) => Promise<{ createWritable(): Promise<WritableStream<Uint8Array>> }>;
+  }) => Promise<{ name: string; createWritable(): Promise<WritableStream<Uint8Array>> }>;
 
   const last = live(
     () => 0,
@@ -33,8 +34,9 @@
   let exportErr = $state('');
 
   export async function runExport() {
+    if (exporting) return;
     exportMsg = exportErr = '';
-    const name = backupFileName();
+    let name = backupFileName();
     let out: WritableStream<Uint8Array> | undefined;
     const picker = (window as unknown as { showSaveFilePicker?: SavePicker }).showSaveFilePicker;
     if (picker) {
@@ -44,6 +46,7 @@
           types: [{ description: 'ZIP', accept: { 'application/zip': ['.zip'] } }],
         });
         out = await handle.createWritable();
+        name = handle.name; // what the user chose
       } catch (e) {
         if ((e as Error).name === 'AbortError') return; // the user closed the picker
         out = undefined;
@@ -99,6 +102,7 @@
     try {
       summary = await importer.read(file);
     } catch (err) {
+      importer.dispose();
       importer = undefined;
       const code = (err as Error).message;
       if (code !== 'cancelled') importErr = t(`backup.err.${errKey(code)}`);
@@ -116,6 +120,7 @@
     'missing-file',
     'too-many',
     'quota',
+    'busy',
   ] as const;
   const errKey = (code: string) =>
     (CODES as readonly string[]).includes(code) ? (code as (typeof CODES)[number]) : 'failed';
@@ -145,7 +150,12 @@
       summary = null;
     }
   }
-  onDestroy(() => void importer?.cancel());
+  // leaving mid-commit lets the worker finish (it is one transaction either way); otherwise stop it
+  onDestroy(() => void (importing ? undefined : importer?.cancel()));
+  // a reload during an earlier import can leave staged photos behind
+  onMount(() => void discardStaged().catch(() => {}));
+  let summaryEl: HTMLElement | undefined = $state();
+  $effect(() => summaryEl?.focus()); // the next step is here: move there (and screen readers read it)
 
   const pct = (p: { done: number; total: number }) => (p.total ? p.done / p.total : undefined);
 </script>
@@ -199,7 +209,7 @@
 
   {#if summary}
     <div class="summary">
-      <p>
+      <p tabindex="-1" bind:this={summaryEl}>
         {t('backup.contains', {
           trips: summary.trips,
           photos: summary.photos,
@@ -238,7 +248,17 @@
   <h2 id="replace-title">{t('backup.replaceTitle')}</h2>
   <p>{t('backup.replaceBody')}</p>
   <p>
-    <button type="button" class="link" onclick={runExport}>{t('backup.exportFirst')}</button>
+    <!-- closes the dialog: the user sees the export finish, then chooses to replace -->
+    <button
+      type="button"
+      class="link"
+      onclick={() => {
+        confirm.close();
+        void runExport();
+      }}
+    >
+      {t('backup.exportFirst')}
+    </button>
   </p>
   <div class="dialog-actions">
     <!-- autofocus: the safe choice is focused first -->

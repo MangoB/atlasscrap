@@ -36,8 +36,10 @@ const ok = (schema: v.GenericSchema, value: unknown) => v.safeParse(schema, valu
 
 describe('backup row validation (R3)', () => {
   it('accepts valid rows and tombstones', () => {
-    expect(ok(S.trips, [trip, { id: ID, updatedAt: 1, deleted: true }])).toBe(true);
-    expect(ok(S.photos, [photo, { id: ID, updatedAt: 1, deleted: true }])).toBe(true);
+    const other = ID.replace(/.$/, ID.endsWith('0') ? '1' : '0');
+    expect(ok(S.trips, [trip, { id: other, updatedAt: 1, deleted: true }])).toBe(true);
+    expect(ok(S.photos, [photo, { id: other, updatedAt: 1, deleted: true }])).toBe(true);
+    expect(ok(S.trips, [trip, { id: ID, updatedAt: 1, deleted: true }])).toBe(false); // same key twice
     expect(ok(S.regions, [region, { regionId: 'XYZ', updatedAt: 1, deleted: true }])).toBe(true);
   });
 

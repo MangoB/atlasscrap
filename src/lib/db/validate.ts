@@ -28,6 +28,7 @@ function table<L extends object, T extends { deleted: true }>(
   live: v.GenericSchema<L>,
   tomb: v.GenericSchema<T>,
   max: number,
+  key: (r: L | T) => string,
 ) {
   return v.pipe(
     v.array(v.union([live, tomb])),
@@ -37,6 +38,8 @@ function table<L extends object, T extends { deleted: true }>(
       (rows) => rows.filter((r) => 'deleted' in r).length <= TOMBSTONE_LIMIT,
       'too many tombstones',
     ),
+    // a repeated key would make replace keep whichever row came last, whatever its date
+    v.check((rows) => new Set(rows.map(key)).size === rows.length, 'duplicate key'),
   );
 }
 
@@ -124,8 +127,18 @@ export function rowSchemas(now = Date.now()) {
     region,
     trip,
     photo,
-    regions: table(region, tombstone('regionId', regionId), LIMITS_ROWS.regions),
-    trips: table(trip, tombstone('id', uuid), LIMITS_ROWS.trips),
-    photos: table(photo, tombstone('id', uuid), LIMITS_ROWS.photos),
+    regions: table(
+      region,
+      tombstone('regionId', regionId),
+      LIMITS_ROWS.regions,
+      (r) => (r as { regionId: string }).regionId,
+    ),
+    trips: table(trip, tombstone('id', uuid), LIMITS_ROWS.trips, (r) => (r as { id: string }).id),
+    photos: table(
+      photo,
+      tombstone('id', uuid),
+      LIMITS_ROWS.photos,
+      (r) => (r as { id: string }).id,
+    ),
   };
 }

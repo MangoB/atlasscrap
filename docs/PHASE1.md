@@ -121,6 +121,8 @@
 | อ่าน zip ใน transaction | `PrematureCommitError` และเขียนไม่ครบ [บันทึก] | ห้าม I/O อื่นใน transaction |
 | อ่านทั้งหมดก่อนแล้วเขียน transaction เดียว | atomic จริง (ล้มกลางทาง 1000 → 1000) แต่ RAM +378 MB [บันทึก] | |
 | Staging table | RAM +217 MB, ช้ากว่าเล็กน้อย 5.5 vs 4.7 วินาที [บันทึก] | ใช้ staging เพื่อประหยัด RAM (สำคัญบน iOS) |
+| Import ทั้งระบบ (QA 1G) | อ่าน zip 450 MB: +194 MB; commit transaction เดียว: +700 MB (Chromium desktop) [วัด] | ยังคง atomic; **ต้องวัดบนมือถือจริงใน 1I** ถ้าเกินให้ลดขีดจำกัดขนาด backup หรือ commit เป็นชุด |
+| Export ด้วย save picker | ยกเลิกกลางทางอาจเหลือไฟล์ 0 byte (Chromium สร้างไฟล์ตอนเลือก) [ยังไม่ได้ทดสอบกับ picker จริง] | ตรวจใน 1I |
 | liveQuery + Svelte 5 | `$derived(liveQuery(...))` ไม่ตาม state, `fromStore` crash [บันทึก] | `$derived.by` อ่าน dependency ก่อน, ห้าม `fromStore`, ใช้ `toSorted()` |
 | Merge | 12 test ผ่าน [บันทึก] | ใหม่กว่าชนะ, เท่ากัน tombstone ชนะ, merge ซ้ำไม่เขียน |
 | `persist()` | headless = `false` [บันทึก] | UI รองรับ `false` เสมอ |

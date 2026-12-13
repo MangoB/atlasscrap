@@ -1,6 +1,6 @@
 // Import runs here so unzipping, JSON parsing and validation never block the page (ARCHITECTURE §9).
 import { isLive } from '../db/schema';
-import { commitBackup, ImportError, readBackup, type Staged } from './import';
+import { commitBackup, IMPORT_LOCK, ImportError, readBackup, type Staged } from './import';
 
 export type BackupRequest =
   { type: 'read'; file: File } | { type: 'commit'; mode: 'merge' | 'replace' };
@@ -11,6 +11,25 @@ export type BackupResponse =
   | { type: 'error'; code: string };
 
 let staged: Staged | undefined;
+let unlock: (() => void) | undefined;
+
+/**
+ * importStaging is shared by all tabs: hold a Web Lock from read to commit so only one import uses it.
+ * The lock goes away by itself if this worker is terminated (cancel, tab closed).
+ */
+function lock(): Promise<boolean> {
+  if (!navigator.locks) return Promise.resolve(true); // shortcut: no Web Locks (old Safari): unguarded
+  return new Promise((resolve) => {
+    void navigator.locks.request(IMPORT_LOCK, { ifAvailable: true }, (l) => {
+      resolve(!!l);
+      return l ? new Promise<void>((release) => (unlock = release)) : undefined;
+    });
+  });
+}
+const release = () => {
+  unlock?.();
+  unlock = undefined;
+};
 const post = (m: BackupResponse) => self.postMessage(m);
 const fail = (e: unknown) => {
   if (!(e instanceof ImportError)) console.error(e);
@@ -19,6 +38,7 @@ const fail = (e: unknown) => {
 
 self.onmessage = async ({ data }: MessageEvent<BackupRequest>) => {
   if (data.type === 'read') {
+    if (!(await lock())) return fail(new ImportError('busy'));
     try {
       staged = await readBackup(data.file, {
         onProgress: (done, total) => post({ type: 'progress', done, total }),
@@ -32,6 +52,7 @@ self.onmessage = async ({ data }: MessageEvent<BackupRequest>) => {
         exportedAt: staged.exportedAt,
       });
     } catch (e) {
+      release();
       fail(e);
     }
   } else if (data.type === 'commit' && staged) {
@@ -41,6 +62,7 @@ self.onmessage = async ({ data }: MessageEvent<BackupRequest>) => {
       fail(e);
     } finally {
       staged = undefined;
+      release();
     }
   }
 };

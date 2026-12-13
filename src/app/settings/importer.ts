@@ -31,10 +31,12 @@ export function createImporter(onProgress: (done: number, total: number) => void
         worker.terminate();
       }
     },
+    /** Stops the worker; staging is left to the next import (or the settings page) to clear. */
+    dispose: () => worker.terminate(),
     cancel: async () => {
       worker.terminate();
       settle?.({ type: 'error', code: 'cancelled' });
-      await discardStaged().catch(() => {});
+      await discardStaged({ wait: true }).catch(() => {});
     },
   };
 }

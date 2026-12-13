@@ -3,7 +3,8 @@
 // transaction, the spike's PrematureCommitError), then commitBackup swaps them in with one transaction (AC-B4).
 import { BlobReader, ZipReader, configure, type Entry, type FileEntry } from '@zip.js/zip.js';
 import * as v from 'valibot';
-import { THUMB_EDGE } from '../photos/process';
+import { DISPLAY_EDGE, THUMB_EDGE } from '../photos/process';
+import { imageSize } from './imageSize';
 import { mergeTable, type Rec } from '../db/merge';
 import {
   db as defaultDb,
@@ -15,7 +16,7 @@ import {
   type TripRow,
   type PhotoRow,
 } from '../db/schema';
-import { LIMITS_ROWS, rowSchemas } from '../db/validate';
+import { LIMITS_ROWS, rowSchemas, TOMBSTONE_LIMIT } from '../db/validate';
 import {
   BACKUP_APP,
   DATA,
@@ -39,6 +40,7 @@ export type ImportErrorCode =
   | 'missing-file' // a photo listed in the data has no file
   | 'too-many' // merged result would exceed the row limits
   | 'quota'
+  | 'busy' // another tab is importing
   | 'cancelled';
 
 export class ImportError extends Error {
@@ -128,6 +130,12 @@ function checkMagic(bytes: Uint8Array, mime: Photo['mime']) {
   if (!ok) throw new ImportError('unsafe', 'photo is not the declared type');
 }
 
+function checkSize(bytes: Uint8Array, edge: number) {
+  const size = imageSize(bytes);
+  if (!size || size.width < 1 || size.height < 1 || Math.max(size.width, size.height) > edge)
+    throw new ImportError('unsafe', 'photo size');
+}
+
 /** Validates the whole backup and stages its photos. Nothing outside importStaging changes. */
 export async function readBackup(
   file: Blob,
@@ -150,18 +158,29 @@ export async function readBackup(
       );
     }
     if (entries.length > ZIP_LIMITS.entries) throw new ImportError('unsafe', 'too many entries');
+    // R2b: staging plus the final copy need about twice the file in free space
+    const est = await navigator.storage?.estimate?.().catch(() => undefined);
+    if (
+      est?.quota !== undefined &&
+      est.usage !== undefined &&
+      est.quota - est.usage < file.size * 2
+    )
+      throw new ImportError('quota');
     // only exact, expected names are ever read: "../x", "/x" or "\x" can never match one (R2)
     const byName = new Map(entries.filter(isFile).map((e) => [e.filename, e]));
 
     const manifestEntry = byName.get(MANIFEST);
     if (!manifestEntry) throw new ImportError('not-zip', 'no manifest');
-    const manifest = v.safeParse(
-      manifestSchema,
-      await readJson(manifestEntry, ZIP_LIMITS.manifestBytes, signal),
+    const rawManifest = await readJson(manifestEntry, ZIP_LIMITS.manifestBytes, signal);
+    // app and version first, loosely: a newer app may add manifest fields the strict schema refuses
+    const head = v.safeParse(
+      v.looseObject({ app: v.literal(BACKUP_APP), schemaVersion: v.number() }),
+      rawManifest,
     );
-    if (!manifest.success) throw new ImportError('wrong-app');
-    if (manifest.output.app !== BACKUP_APP) throw new ImportError('wrong-app');
-    if (manifest.output.schemaVersion > SCHEMA_VERSION) throw new ImportError('newer');
+    if (!head.success) throw new ImportError('wrong-app');
+    if (head.output.schemaVersion > SCHEMA_VERSION) throw new ImportError('newer');
+    const manifest = v.safeParse(manifestSchema, rawManifest);
+    if (!manifest.success) throw new ImportError('invalid', 'manifest');
 
     let data: Data = {
       regions: await readJson(byName.get(DATA.regions), ZIP_LIMITS.jsonBytes, signal),
@@ -204,6 +223,9 @@ export async function readBackup(
       const thumb = await read(byName.get(thumbPath(p))!, ZIP_LIMITS.thumbBytes, signal);
       checkMagic(display, p.mime);
       checkMagic(thumb, p.mime);
+      // from the header, before anything decodes it: a tiny file can claim a 1 GB bitmap
+      checkSize(display, DISPLAY_EDGE);
+      checkSize(thumb, THUMB_EDGE);
       const thumbBlob = new Blob([thumb as BlobPart], { type: p.mime });
       await checkThumb(thumbBlob);
       batch.push(
@@ -249,7 +271,10 @@ const isQuota = (e: unknown) =>
 const liveCount = <T extends Rec>(local: T[], writes: T[], key: (r: T) => string) => {
   const rows = new Map(local.map((r) => [key(r), r]));
   for (const w of writes) rows.set(key(w), w);
-  return [...rows.values()].filter((r) => !r.deleted).length;
+  const all = [...rows.values()];
+  const tombs = all.filter((r) => r.deleted).length;
+  // tombstones have their own cap; over it counts as too many as well
+  return tombs > TOMBSTONE_LIMIT ? Infinity : all.length - tombs;
 };
 
 /**
@@ -308,6 +333,8 @@ export async function commitBackup(
           .where('[photoId+variant]')
           .between([p.id, ''], [p.id, '￿'])
           .toArray();
+        // staging must still hold this import's files; never write a photo without them
+        if (blobs.length !== 2) throw new ImportError('missing-file', p.id);
         await db.photoBlobs.bulkPut(blobs);
       }
       await db.importStaging.clear();
@@ -320,5 +347,17 @@ export async function commitBackup(
   }
 }
 
-/** Abandons a staged import. */
-export const discardStaged = (db: AtlasDb = defaultDb) => db.importStaging.clear();
+export const IMPORT_LOCK = 'atlasscrap-import';
+
+/**
+ * Abandons a staged import, unless an import (in any tab) holds the staging table. `wait` gives a just
+ * terminated worker a moment to drop its lock.
+ */
+export async function discardStaged({ wait = false, db = defaultDb } = {}) {
+  if (!navigator.locks) return db.importStaging.clear();
+  await navigator.locks.request(
+    IMPORT_LOCK,
+    wait ? { signal: AbortSignal.timeout(3000) } : { ifAvailable: true },
+    (l) => (l ? db.importStaging.clear() : undefined),
+  );
+}
