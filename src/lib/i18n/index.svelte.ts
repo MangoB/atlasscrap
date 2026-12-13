@@ -7,18 +7,32 @@ export type MessageKey = keyof typeof th;
 const dictionaries: Record<Locale, Record<MessageKey, string>> = { th, en };
 const STORAGE_KEY = 'atlasscrap.locale';
 
+function readSavedLocale(): string | null {
+  try {
+    return localStorage.getItem(STORAGE_KEY);
+  } catch {
+    // storage blocked (cookies disabled, sandbox): even reading `localStorage` throws
+    return null;
+  }
+}
+
 function initialLocale(): Locale {
-  const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
+  const saved = readSavedLocale();
   if (saved === 'th' || saved === 'en') return saved;
   return typeof navigator !== 'undefined' && navigator.language.startsWith('th') ? 'th' : 'en';
 }
 
 export const i18n = $state({ locale: initialLocale() });
+if (typeof document !== 'undefined') document.documentElement.lang = i18n.locale;
 
 export function setLocale(locale: Locale) {
   i18n.locale = locale;
-  localStorage.setItem(STORAGE_KEY, locale);
   document.documentElement.lang = locale;
+  try {
+    localStorage.setItem(STORAGE_KEY, locale);
+  } catch {
+    // storage blocked: the choice lasts for this page view only
+  }
 }
 
 /** Translate a key; `{name}` placeholders are filled from params. */

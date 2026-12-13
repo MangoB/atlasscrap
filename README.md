@@ -12,6 +12,7 @@ Requires Node.js 22+.
 ```sh
 npm install
 npm run dev        # start the dev server
+npm run lint       # ESLint + Prettier check
 npm run check      # type-check (svelte-check)
 npm test           # unit tests (vitest)
 npm run build      # production build into dist/
@@ -30,4 +31,6 @@ To add a country with subdivisions: add an entry to `src/lib/geo/registry.json`,
 
 ## Deploy
 
-Every push to `main` builds and deploys to GitHub Pages (`.github/workflows/deploy.yml`). Repository setting: **Settings › Pages › Source = GitHub Actions**.
+Hosted on Cloudflare (Workers static assets, `wrangler.jsonc`), connected to this repository with Workers Builds: every push to `main` deploys production and other branches get preview URLs. Build command `npm run build`, deploy command `npx wrangler deploy`. Security headers live in `public/_headers`.
+
+CI (`.github/workflows/ci.yml`) runs lint, type-check, tests, geo verification and build on every pull request and push to `main`.

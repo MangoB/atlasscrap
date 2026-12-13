@@ -11,7 +11,7 @@
 |---|---|
 | แพลตฟอร์มหลัก | PC (Chrome / Edge / Firefox / Safari) ใช้บนมือถือได้เป็น bonus |
 | Backend | ไม่มี ข้อมูลทั้งหมดอยู่ในเบราว์เซอร์ของผู้ใช้ |
-| โฮสต์ | GitHub Pages (สำรอง: Cloudflare Pages) |
+| โฮสต์ | Cloudflare (Workers static assets, ฟรี) โดเมนแยกของตัวเอง `atlasscrap.<account>.workers.dev` |
 | ภาษา | UI และชื่อสถานที่ 2 ภาษา (ไทย / English) |
 | Cloud | Google Drive ของผู้ใช้เอง แบบกดแบ็กอัป/กู้คืนเอง |
 
@@ -79,8 +79,10 @@ atlasscrap/
 
 | ระดับ | รูปแบบ | ตัวอย่าง |
 |---|---|---|
-| ประเทศ / ดินแดน | ISO 3166-1 alpha-3 | `THA`, `CHN`, `TWN`, `HKG`, `MAC` |
+| ประเทศ / ดินแดน | ISO 3166-1 alpha-3 (ถ้าไม่มี ISO ใช้ `ADM0_A3` ของ Natural Earth เช่น `KOS`, `SOL`, `CYN`, `KAS`) | `THA`, `CHN`, `TWN`, `HKG`, `MAC` |
 | จังหวัด / มณฑล | ISO 3166-2 | `TH-10` (กรุงเทพฯ), `TH-50` (เชียงใหม่), `CN-GD` (กวางตุ้ง) |
+
+หมายเหตุ: ดินแดนออสเตรเลียที่ใช้รหัส `AUS` ร่วมกัน (เกาะคริสต์มาส, หมู่เกาะโคโคส, แอชมอร์และคาร์เทียร์) ถูกรวมเข้ากับ `AUS` ทำให้ข้อมูลต้นทาง 242 รายการเหลือ 240 พื้นที่
 
 ### 4.3 ขอบเขตและการนับ
 - ไทย: 77 พื้นที่ (76 จังหวัด + กรุงเทพมหานคร) ไม่รวมพัทยา (`TH-S`)
@@ -277,7 +279,7 @@ atlasscrap-backup-2026-12-14.zip
 - ขอ token ใหม่เฉพาะตอนผู้ใช้กดปุ่ม (popup ไม่โดนบล็อก)
 - **แบ็กอัป**: สร้าง zip ด้วยโมดูลเดียวกับข้อ 9 → resumable upload ไปโฟลเดอร์ `AtlasScrap` → เก็บล่าสุด 5 ไฟล์ ลบเก่ากว่านั้น
 - **กู้คืน**: แสดงรายการไฟล์แบ็กอัปใน Drive → ดาวน์โหลด → ใช้ pipeline import เดียวกับข้อ 9
-- Google Cloud project: OAuth consent แบบ External, scope `drive.file` (non-sensitive), Authorized JS origin = โดเมน GitHub Pages + `http://localhost:5173`
+- Google Cloud project: OAuth consent แบบ External, scope `drive.file` (non-sensitive), Authorized JS origin = โดเมน Cloudflare ของแอป (origin แยกเฉพาะแอปนี้) + `http://localhost:5173`
 - `client_id` เป็นข้อมูลสาธารณะ ใส่ใน build ได้ ไม่มี client secret ในระบบ
 
 ---
@@ -303,8 +305,10 @@ atlasscrap-backup-2026-12-14.zip
 
 ## 13. Routing และ Deploy
 
-- Hash router (`#/map/THA`, `#/trip/{id}`, `#/stats`, `#/settings`) เพราะ GitHub Pages ไม่รองรับ SPA fallback
-- GitHub Actions: `vite build` → deploy Pages, ตั้ง `base` ตามชื่อ repo
+- Hash router (`#/map/THA`, `#/trip/{id}`, `#/stats`, `#/settings`) ใช้ได้ทุกที่โดยไม่ต้องตั้งค่า server (Cloudflare มี SPA fallback ไว้สำรอง)
+- Deploy: Cloudflare Workers Builds เชื่อม GitHub repo, push `main` = deploy production, branch อื่นได้ preview URL, build `npm run build`, deploy `npx wrangler deploy` ตาม `wrangler.jsonc`
+- เหตุผลที่ไม่ใช้ GitHub Pages: ทุกเว็บ Pages ของบัญชีเดียวกันใช้ origin `<user>.github.io` ร่วมกัน จึงอ่าน/ลบ IndexedDB ของกันได้ และใช้ขอ Google token ในชื่อแอปได้
+- Security headers ใน `public/_headers`: CSP (`default-src 'none'`, `script-src 'self'`, `worker-src 'self' blob:`, `frame-ancestors 'none'` ฯลฯ), `X-Content-Type-Options`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `COOP: same-origin-allow-popups` (เผื่อ Google sign-in popup ใน Phase 4)
 - PWA: precache app shell + `geo/*.topo.json` ทั้งหมด ใช้ offline ได้เต็มรูปแบบ
 
 ---

@@ -11,8 +11,10 @@ const OUT = new URL('../../public/geo/', import.meta.url);
 const registry = JSON.parse(
   await readFile(new URL('../../src/lib/geo/registry.json', import.meta.url)),
 );
+// Thai names are a reviewed snapshot (not Intl.DisplayNames) so builds don't depend on Node's ICU.
 const namesTh = JSON.parse(await readFile(new URL('./names-th.json', import.meta.url)));
-const displayTh = new Intl.DisplayNames(['th'], { type: 'region', fallback: 'none' });
+// Shorter English names where Natural Earth's NAME_EN is the long official form.
+const NAMES_EN = { CHN: 'China', CYN: 'Northern Cyprus' };
 
 // Admin-1 features that are not province-level divisions.
 const EXCLUDE = new Set(['CN-X01~']);
@@ -32,9 +34,8 @@ async function source(name) {
 
 function countryProps(p) {
   const id = p.ISO_A3_EH !== '-99' ? p.ISO_A3_EH : p.ADM0_A3;
-  const a2 = p.ISO_A2_EH !== '-99' ? p.ISO_A2_EH : null;
-  const name_th = namesTh[id] ?? (a2 && displayTh.of(a2)) ?? p.NAME_EN;
-  return { id, name_en: p.NAME_EN, name_th };
+  const name_en = NAMES_EN[id] ?? p.NAME_EN;
+  return { id, name_en, name_th: namesTh[id] ?? name_en }; // missing Thai name fails geo:verify
 }
 
 function subdivisionProps(p) {
@@ -45,6 +46,7 @@ async function write(name, geojson, simplify) {
   const cmd =
     `-i in.json -simplify ${simplify} weighted keep-shapes -clean ` +
     `-dissolve id copy-fields=name_en,name_th ` +
+    `-rename-layers regions ` +
     `-o ${name}.topo.json format=topojson quantization=100000`;
   const out = await mapshaper.applyCommands(cmd, { 'in.json': geojson });
   const body = out[`${name}.topo.json`];

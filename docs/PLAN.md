@@ -26,9 +26,9 @@
 - [ ] `scripts/geo/`: สร้าง `world`, `THA`, `CHN` TopoJSON (ทั้ง normal และ `.hi`)
 - [ ] สคริปต์ตรวจข้อมูล: ไทย 77, จีน 31, id ตรง ISO 3166-2, มีชื่อไทย/อังกฤษครบ
 - [ ] i18n พื้นฐาน (`t()`, th/en)
-- [ ] GitHub Actions deploy ไป GitHub Pages
+- [ ] Deploy ไป Cloudflare (Workers Builds) + CI บน GitHub Actions + security headers
 
-**เสร็จเมื่อ:** เปิดเว็บบน GitHub Pages แล้วเห็นหน้าเปล่าพร้อมสลับภาษาได้, ข้อมูลแผนที่ผ่านสคริปต์ตรวจ
+**เสร็จเมื่อ:** เปิดเว็บบน Cloudflare แล้วเห็นหน้าเปล่าพร้อมสลับภาษาได้, ข้อมูลแผนที่ผ่านสคริปต์ตรวจ
 
 ---
 
@@ -123,7 +123,7 @@
 | 2026-12-13 | ใช้ `d3-geo` + SVG/Canvas แทน MapLibre/Leaflet |
 | 2026-12-14 | Svelte 5 (Mango โอเคทั้ง React/Svelte) |
 | 2026-12-14 | เน้น PC, มือถือเป็น bonus |
-| 2026-12-14 | โฮสต์ GitHub Pages |
+| 2026-12-14 | ~~โฮสต์ GitHub Pages~~ เปลี่ยนเป็น Cloudflare (origin แยก, ตั้ง security header ได้) ตามที่ Mango เลือก |
 | 2026-12-14 | แยก Trip ออกจาก Region |
 | 2026-12-14 | เคยไป + เคยอยู่ นับรวม, อยากไป แยก |
 | 2026-12-14 | สถิติแบบนับจำนวน (44/77) |

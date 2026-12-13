@@ -8,7 +8,7 @@ const errors = [];
 
 async function load(file) {
   const topo = JSON.parse(await readFile(new URL(`public/${file}`, root)));
-  return feature(topo, topo.objects[Object.keys(topo.objects)[0]]).features;
+  return feature(topo, topo.objects.regions).features;
 }
 
 function checkNames(file, features) {
@@ -17,7 +17,7 @@ function checkNames(file, features) {
     const { id, name_en, name_th } = f.properties;
     if (!id) errors.push(`${file}: feature without id`);
     if (ids.has(id)) errors.push(`${file}: duplicate id ${id}`);
-    ids.add(id);
+    if (id) ids.add(id);
     if (!name_en || !name_th) errors.push(`${file}: ${id} missing name`);
     if (name_th === name_en) errors.push(`${file}: ${id} has no Thai name`);
   }
