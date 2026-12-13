@@ -1,0 +1,87 @@
+import { expect, test } from './fixtures';
+
+const region = (page: import('@playwright/test').Page, id: string) =>
+  page.locator(`.map-pane path.region[data-id="${id}"], .stage path.region[data-id="${id}"]`);
+
+test('new trip: saved only when valid, BE year, auto-status with undo (AC-T1, AC-T3, AC-S4)', async ({
+  page,
+}) => {
+  await page.goto('/#/map/THA?r=TH-50');
+  await page.getByRole('link', { name: 'ทริปใหม่ที่นี่' }).click();
+  await expect(page).toHaveURL(/#\/trip\/new\?regions=TH-50$/);
+  await expect(page.getByRole('list', { name: 'พื้นที่' })).toContainText('เชียงใหม่');
+  await expect(page.getByRole('status').first()).toContainText('ยังไม่บันทึก: ใส่ปีที่เริ่มให้ถูกต้อง');
+  await expect(page.getByText('บันทึกทริปก่อน แล้วจึงเพิ่มรูปได้')).toBeVisible();
+
+  const year = page.getByLabel('ปี (พ.ศ.)').first();
+  await year.fill('2580');
+  await expect(page.locator('#date-error')).toContainText('วันที่เริ่มต้องไม่เกินวันนี้');
+  await year.fill('2562');
+  await expect(page.getByText('บันทึกแล้ว')).toBeVisible();
+  await expect(page).toHaveURL(/#\/trip\/[0-9a-f-]{36}$/);
+  await expect(page.getByText('ตั้ง เชียงใหม่ เป็น "เคยไป" แล้ว')).toBeVisible();
+  await page.getByRole('button', { name: 'เลิกทำ' }).click();
+
+  await page.getByRole('link', { name: 'กลับไปที่แผนที่' }).click();
+  await page.goto('/#/map/THA?r=TH-50');
+  await expect(region(page, 'TH-50')).toHaveClass(/none/);
+  const trips = page.getByRole('complementary').getByRole('region', { name: 'ทริปที่นี่' });
+  await expect(trips.getByRole('link')).toHaveText('เชียงใหม่ · 2562');
+});
+
+test('dates, companions, pick on map, autosave, reload (AC-T2, AC-T3, AC-T4, AC-T5)', async ({
+  page,
+}) => {
+  await page.goto('/#/trip/new');
+  await expect(page.getByRole('status').first()).toContainText('เลือกอย่างน้อย 1 พื้นที่');
+  await page.locator('.map-pane path.region').first().waitFor();
+  await region(page, 'JPN').dispatchEvent('click');
+  await expect(page.getByRole('list', { name: 'พื้นที่' })).toContainText('ญี่ปุ่น');
+  await region(page, 'THA').dispatchEvent('dblclick');
+  await expect(page.locator('.map-pane path.region')).toHaveCount(77);
+  await region(page, 'TH-10').dispatchEvent('click');
+  await expect(page.getByRole('list', { name: 'พื้นที่' })).toContainText('กรุงเทพมหานคร');
+
+  await page.getByLabel('ปี (พ.ศ.)').first().fill('2567');
+  await page.getByLabel('เดือน').first().selectOption({ label: 'มีนาคม' });
+  await page.getByLabel('วัน').first().selectOption('10');
+  await page.getByLabel('ปี (พ.ศ.)').nth(1).fill('2567');
+  await page.getByLabel('เดือน').nth(1).selectOption({ label: 'กุมภาพันธ์' });
+  await expect(page.locator('#date-error')).toHaveText('วันที่จบต้องไม่ก่อนวันที่เริ่ม');
+  await page.getByLabel('เดือน').nth(1).selectOption({ label: 'มีนาคม' });
+
+  const comp = page.getByRole('combobox', { name: 'ผู้ร่วมทาง' });
+  await comp.fill('Mai, ploy,');
+  await comp.fill(' mai ');
+  await comp.press('Enter');
+  await expect(page.getByRole('list', { name: 'ผู้ร่วมทาง' }).getByRole('listitem')).toHaveText([
+    'Mai',
+    'ploy',
+  ]);
+
+  await page.getByLabel('บันทึก', { exact: true }).fill('ทะเลสวย');
+  await expect(page.getByText('บันทึกแล้ว')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('บันทึก', { exact: true })).toHaveValue('ทะเลสวย');
+  await expect(page.getByLabel('ปี (พ.ศ.)').first()).toHaveValue('2567');
+  await expect(page.getByRole('list', { name: 'ผู้ร่วมทาง' }).getByRole('listitem')).toHaveText([
+    'Mai',
+    'ploy',
+  ]);
+  await expect(page.getByLabel('ชื่อทริป')).toHaveAttribute('placeholder', /ญี่ปุ่น, กรุงเทพมหานคร · 2567/);
+});
+
+test('delete asks first, focuses cancel, keeps statuses (AC-T5, AC-S5)', async ({ page }) => {
+  await page.goto('/#/trip/new?regions=JPN');
+  await page.getByLabel('ปี (พ.ศ.)').first().fill('2560');
+  await expect(page.getByText('บันทึกแล้ว')).toBeVisible();
+  await page.getByRole('button', { name: 'ลบทริป' }).click();
+  const dialog = page.getByRole('dialog', { name: 'ลบทริปนี้?' });
+  await expect(dialog).toContainText('รูป 0 รูป');
+  await expect(dialog.getByRole('button', { name: 'ยกเลิก' })).toBeFocused();
+  await dialog.getByRole('button', { name: 'ลบ', exact: true }).click();
+  await expect(page).toHaveURL(/#\/map$/);
+  await expect(page.locator('path.region[data-id="JPN"]')).toHaveClass(/visited/);
+  await page.goto('/#/map?r=JPN');
+  await expect(page.getByText('ยังไม่มีทริปที่นี่')).toBeVisible();
+});

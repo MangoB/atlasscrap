@@ -5,6 +5,10 @@
   import { countryEntry, type RegionProps } from '../../lib/geo/load';
   import { i18n, t } from '../../lib/i18n/index.svelte';
   import type { CountryCounts } from '../../lib/stats/status';
+  import type { Trip } from '../../lib/db/schema';
+  import { displayYear } from '../../lib/dates';
+  import { defaultTitle } from '../../lib/trips';
+  import { prefs } from '../prefs.svelte';
 
   interface Props {
     place: RegionProps;
@@ -12,11 +16,13 @@
     shown: Status; // effective status (country = max with its provinces)
     childCount: number; // provinces that raise `shown` above `own`
     explore?: CountryCounts; // set at world level for countries with province data
+    trips: Trip[]; // newest first
     onstatus: (s: Status) => void;
     onexplore: () => void;
     onclose: () => void;
   }
-  let { place, own, shown, childCount, explore, onstatus, onexplore, onclose }: Props = $props();
+  let { place, own, shown, childCount, explore, trips, onstatus, onexplore, onclose }: Props =
+    $props();
 
   const STATUSES: Status[] = ['visited', 'lived', 'want', 'none'];
   const unit = $derived(countryEntry(place.id)?.subdivisionLabel[i18n.locale] ?? '');
@@ -62,6 +68,23 @@
       {t('panel.derived', { status: t(`status.${shown}`), n: childCount, unit })}
     </p>
   {/if}
+
+  <section class="trips" aria-labelledby="panel-trips">
+    <h3 id="panel-trips">{t('panel.trips')}</h3>
+    {#if trips.length}
+      <ul>
+        {#each trips as trip (trip.id)}
+          {@const year = displayYear(trip.year, i18n.locale, prefs.era)}
+          <li>
+            <a href="#/trip/{trip.id}">{trip.title || defaultTitle([main], year)}</a>
+            <span class="year">{year}</span>
+          </li>
+        {/each}
+      </ul>
+    {:else}
+      <p class="none">{t('panel.noTrips')}</p>
+    {/if}
+  </section>
 
   <div class="actions">
     {#if explore}
@@ -149,6 +172,33 @@
     margin: var(--space-2) 0 0;
     color: var(--muted);
     font-size: 14px;
+  }
+  .trips h3 {
+    margin: var(--space-4) 0 var(--space-2);
+    font-size: 16px;
+  }
+  .trips ul {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .trips li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  .trips a {
+    color: var(--primary);
+  }
+  .year,
+  .none {
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .none {
+    margin: 0;
   }
   .actions {
     display: flex;

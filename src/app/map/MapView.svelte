@@ -13,9 +13,10 @@
     entry?: CountryEntry; // undefined = world
     label: string;
     statusOf: (id: string) => Status;
+    statusText?: (id: string) => string; // tooltip/label override, e.g. "in this trip" when picking
     selected: string | null;
     onselect: (id: string) => void;
-    onstatus: (id: string, status: Status) => void;
+    onstatus?: (id: string, status: Status) => void;
     ondrill?: (id: string) => void;
     onup?: () => void;
     onclose?: () => void;
@@ -25,6 +26,7 @@
     entry,
     label,
     statusOf,
+    statusText,
     selected,
     onselect,
     onstatus,
@@ -84,7 +86,7 @@
   const nameOf = (p: { name_th: string; name_en: string }) =>
     i18n.locale === 'th' ? `${p.name_th} (${p.name_en})` : `${p.name_en} (${p.name_th})`;
   const describe = (id: string, p: { name_th: string; name_en: string }) =>
-    `${nameOf(p)} · ${t(`status.${statusOf(id)}`)}`;
+    `${nameOf(p)} · ${statusText ? statusText(id) : t(`status.${statusOf(id)}`)}`;
 
   let tip = $state<{ text: string; x: number; y: number } | null>(null);
   let svg: SVGSVGElement;
@@ -181,6 +183,7 @@
       onselect(id);
     } else if (e.key in KEY_STATUS && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
+      if (!onstatus) return;
       onstatus(id, KEY_STATUS[e.key]);
       const p = propsOf(id);
       if (p && tip) tip = { ...tip, text: describe(id, p) };

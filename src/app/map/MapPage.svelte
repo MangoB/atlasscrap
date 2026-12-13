@@ -5,7 +5,8 @@
   import RegionPanel from './RegionPanel.svelte';
   import RegionSearch from './RegionSearch.svelte';
   import Legend from './Legend.svelte';
-  import { db, type Status } from '../../lib/db/schema';
+  import { db, isLive, type Status, type Trip } from '../../lib/db/schema';
+  import { compareTrips } from '../../lib/trips';
   import { live } from '../../lib/db/live.svelte';
   import { setRegionStatus } from '../../lib/db/services';
   import { countryEntry, loadLevel, WORLD_FILE, type Level } from '../../lib/geo/load';
@@ -45,6 +46,13 @@
     () => db.regions.toArray(),
   );
   const index = $derived(indexStatuses(rows.current ?? []));
+  const regionTrips = live(
+    () => region,
+    () => (region ? db.trips.where('regionIds').equals(region).toArray() : []),
+  );
+  const tripList = $derived(
+    (regionTrips.current ?? []).filter((r): r is Trip => isLive<Trip>(r)).toSorted(compareTrips),
+  );
   const statusOf = (id: string) => (entry ? index.own(id) : index.effective(id));
 
   const count = $derived.by(() => {
@@ -164,6 +172,7 @@
         explore={isCountry && countryEntry(selected.id)
           ? countCountry(index, selected.id)
           : undefined}
+        trips={tripList}
         onstatus={(s) => setStatus(selected.id, s)}
         onexplore={() => drill(selected.id)}
         onclose={close}
