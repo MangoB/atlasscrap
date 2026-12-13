@@ -1,14 +1,22 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openDb, type AtlasDb, type Photo, type Trip } from '../src/lib/db/schema';
+import type { ProcessedPhoto } from '../src/lib/photos/process';
 import {
+  addPhoto,
   companionNames,
   deletePhoto,
   deleteTrip,
   getEra,
+  hasDuplicate,
+  PhotoLimitError,
+  reorderPhotos,
   saveTrip,
+  setCaption,
+  setCover,
   setEra,
   setRegionStatus,
+  TripGoneError,
   undoAutoStatus,
   type TripInput,
 } from '../src/lib/db/services';
@@ -188,8 +196,9 @@ describe('deletes (tombstones)', () => {
   });
 
   it('deletePhoto clears the cover so the first photo shows', async () => {
-    await saveTrip(trip(U('t1'), ['JPN'], { coverPhotoId: U('p2') }), db);
+    await saveTrip(trip(U('t1'), ['JPN']), db);
     await db.photos.bulkPut([photo(U('p1'), U('t1'), 0), photo(U('p2'), U('t1'), 1)]);
+    await setCover(U('t1'), U('p2'), db);
     await db.photoBlobs.put({ photoId: U('p2'), variant: 'thumb', blob: new Blob(['t']) });
     tick();
     await deletePhoto(U('p2'), db);
@@ -220,5 +229,92 @@ describe('settings', () => {
     expect(await getEra(db)).toBe('be');
     await setEra('ce', db);
     expect(await getEra(db)).toBe('ce');
+  });
+});
+
+const processed = (sha = 'b'.repeat(64), extra: Partial<ProcessedPhoto> = {}): ProcessedPhoto => ({
+  sha256: sha,
+  width: 2048,
+  height: 1536,
+  mime: 'image/webp',
+  display: new Blob(['display']),
+  thumb: new Blob(['th']),
+  ...extra,
+});
+
+describe('photos (AC-P3, AC-P5)', () => {
+  it('addPhoto appends with blobs, byte count and capture date', async () => {
+    await saveTrip(trip(U('t1'), ['JPN']), db);
+    const a = await addPhoto(U('t1'), processed('1'.repeat(64)), db);
+    const b = await addPhoto(
+      U('t1'),
+      processed('2'.repeat(64), { takenAt: '2019:05:01 10:00:00', takenOffset: '+07:00' }),
+      db,
+    );
+    const rows = (await db.photos.where('tripId').equals(U('t1')).sortBy('order')) as Photo[];
+    expect(rows.map((r) => r.id)).toEqual([a, b]);
+    expect(rows.map((r) => r.order)).toEqual([0, 1]);
+    expect(rows[0]).not.toHaveProperty('takenAt');
+    expect(rows[1]).toMatchObject({
+      takenAt: '2019:05:01 10:00:00',
+      takenOffset: '+07:00',
+      bytes: 9,
+    });
+    expect(await db.photoBlobs.count()).toBe(4);
+  });
+
+  it('addPhoto refuses a deleted trip and rejects invalid rows', async () => {
+    await expect(addPhoto(U('t9'), processed(), db)).rejects.toBeInstanceOf(TripGoneError);
+    await saveTrip(trip(U('t1'), ['JPN']), db);
+    await expect(addPhoto(U('t1'), processed('nothex'), db)).rejects.toThrow(/invalid photo/);
+    expect(await db.photos.count()).toBe(0);
+    expect(await db.photoBlobs.count()).toBe(0); // the transaction rolled back
+  });
+
+  it('addPhoto stops at the app-wide limit', async () => {
+    await saveTrip(trip(U('t1'), ['JPN']), db);
+    await db.photos.bulkPut(
+      Array.from({ length: 10_000 }, (_, i) => photo(crypto.randomUUID(), U('t2'), i)),
+    );
+    await expect(addPhoto(U('t1'), processed(), db)).rejects.toBeInstanceOf(PhotoLimitError);
+  });
+
+  it('duplicates are per trip and ignore deleted photos', async () => {
+    await saveTrip(trip(U('t1'), ['JPN']), db);
+    await saveTrip(trip(U('t2'), ['JPN']), db);
+    const id = await addPhoto(U('t1'), processed(), db);
+    expect(await hasDuplicate(U('t1'), 'b'.repeat(64), db)).toBe(true);
+    expect(await hasDuplicate(U('t2'), 'b'.repeat(64), db)).toBe(false);
+    await deletePhoto(id, db);
+    expect(await hasDuplicate(U('t1'), 'b'.repeat(64), db)).toBe(false);
+  });
+
+  it('caption, cover and order', async () => {
+    await saveTrip(trip(U('t1'), ['JPN']), db);
+    await saveTrip(trip(U('t2'), ['JPN']), db);
+    const [a, b, c] = [
+      await addPhoto(U('t1'), processed('1'.repeat(64)), db),
+      await addPhoto(U('t1'), processed('2'.repeat(64)), db),
+      await addPhoto(U('t1'), processed('3'.repeat(64)), db),
+    ];
+    const other = await addPhoto(U('t2'), processed('4'.repeat(64)), db);
+    tick();
+    await setCaption(a, 'ทะเล 🌊', db);
+    expect(((await db.photos.get(a)) as Photo).caption).toBe('ทะเล 🌊');
+    await expect(setCaption(a, 'x'.repeat(2001), db)).rejects.toThrow(/invalid photo/);
+
+    await setCover(U('t1'), other, db); // another trip's photo: ignored
+    expect((await db.trips.get(U('t1'))) as Trip).not.toHaveProperty('coverPhotoId');
+    await setCover(U('t1'), b, db);
+    await saveTrip(trip(U('t1'), ['JPN'], { title: 'edited' }), db); // a form autosave keeps it
+    expect(((await db.trips.get(U('t1'))) as Trip).coverPhotoId).toBe(b);
+    await setCover(U('t1'), undefined, db);
+    expect((await db.trips.get(U('t1'))) as Trip).not.toHaveProperty('coverPhotoId');
+
+    tick();
+    await reorderPhotos(U('t1'), [c, a, b], db);
+    const rows = (await db.photos.where('tripId').equals(U('t1')).sortBy('order')) as Photo[];
+    expect(rows.map((r) => r.id)).toEqual([c, a, b]);
+    expect(((await db.photos.get(other)) as Photo).order).toBe(0);
   });
 });

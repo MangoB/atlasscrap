@@ -1,0 +1,169 @@
+// Upload queue for the whole app: it keeps running when the user leaves the trip page (AC-P1).
+import { addPhoto, hasDuplicate, PhotoLimitError, TripGoneError } from '../../lib/db/services';
+import type { ProcessedPhoto } from '../../lib/photos/process';
+import { createPhotoQueue } from '../../lib/photos/queue';
+
+export type UploadError =
+  | 'too-large'
+  | 'unsupported'
+  | 'unreadable'
+  | 'heic-failed'
+  | 'timeout'
+  | 'cancelled'
+  | 'quota'
+  | 'limit'
+  | 'save-failed';
+
+export interface Upload {
+  key: number;
+  tripId: string;
+  name: string; // shown while uploading only, never stored
+  state: 'queued' | 'working' | 'failed' | 'duplicate';
+  error?: UploadError;
+}
+
+const CONCURRENCY = 2;
+
+export const uploads = $state<{ items: Upload[]; paused: boolean; usage?: StorageEstimate }>({
+  items: [],
+  paused: false,
+});
+
+// files and results stay out of $state: no proxies around Blobs, nothing renders them
+// eslint-disable-next-line svelte/prefer-svelte-reactivity
+const files = new Map<number, File>();
+// eslint-disable-next-line svelte/prefer-svelte-reactivity
+const results = new Map<number, ProcessedPhoto>();
+let queue: ReturnType<typeof createPhotoQueue> | null = null;
+let running = 0;
+let nextKey = 0;
+
+const find = (key: number) => uploads.items.find((u) => u.key === key);
+
+export function addFiles(tripId: string, list: Iterable<File>) {
+  for (const file of list) {
+    const key = nextKey++;
+    files.set(key, file);
+    uploads.items.push({ key, tripId, name: file.name, state: 'queued' });
+  }
+  pump();
+}
+
+function pump() {
+  while (!uploads.paused && running < CONCURRENCY) {
+    const next = uploads.items.find((u) => u.state === 'queued');
+    if (!next) break;
+    void run(next.key);
+  }
+  if (running === 0 && !uploads.items.some((u) => u.state === 'queued')) {
+    queue?.dispose(); // frees the workers (and libheif's memory) until the next upload
+    queue = null;
+  }
+}
+
+async function run(key: number) {
+  const item = find(key);
+  const file = files.get(key);
+  if (!item || !file) return;
+  item.state = 'working';
+  running++;
+  try {
+    queue ??= createPhotoQueue();
+    const r = await queue.process(file);
+    if (!find(key)) return; // removed meanwhile
+    if (!r.ok) return fail(key, r.code);
+    results.set(key, r.photo);
+    if (await hasDuplicate(item.tripId, r.photo.sha256)) {
+      item.state = 'duplicate';
+      return;
+    }
+    await save(key);
+  } catch {
+    fail(key, 'save-failed');
+  } finally {
+    running--;
+    pump();
+  }
+}
+
+const isQuota = (e: unknown) =>
+  e instanceof Error &&
+  (e.name === 'QuotaExceededError' ||
+    (e as { inner?: Error }).inner?.name === 'QuotaExceededError');
+
+async function save(key: number) {
+  const item = find(key);
+  const photo = results.get(key);
+  if (!item || !photo) return;
+  try {
+    await addPhoto(item.tripId, photo);
+    drop(key);
+  } catch (e) {
+    if (e instanceof TripGoneError) return drop(key);
+    if (isQuota(e)) {
+      // stop the queue; what is saved stays (AC-P6)
+      uploads.paused = true;
+      uploads.usage = await navigator.storage?.estimate?.().catch(() => undefined);
+      return fail(key, 'quota');
+    }
+    fail(key, e instanceof PhotoLimitError ? 'limit' : 'save-failed');
+  }
+}
+
+function fail(key: number, error: UploadError) {
+  const item = find(key);
+  if (!item) return;
+  item.state = 'failed';
+  item.error = error;
+}
+
+function drop(key: number) {
+  files.delete(key);
+  results.delete(key);
+  uploads.items = uploads.items.filter((u) => u.key !== key);
+}
+
+/** Retries a failed upload (a processed photo is only saved again, not re-encoded). */
+export async function retry(key: number) {
+  const item = find(key);
+  if (!item || item.state !== 'failed') return;
+  item.error = undefined;
+  if (!results.has(key)) {
+    item.state = 'queued';
+    return pump();
+  }
+  item.state = 'working';
+  running++;
+  try {
+    await save(key);
+  } finally {
+    running--;
+    pump();
+  }
+}
+
+/** Saves a photo that was held back as a duplicate (AC-P3 "add anyway"). */
+export async function addAnyway(key: number) {
+  const item = find(key);
+  if (!item || item.state !== 'duplicate') return;
+  item.state = 'failed'; // retry() saves the kept result
+  await retry(key);
+}
+
+export const remove = (key: number) => drop(key);
+
+/** Continues after the user freed space. */
+export function resume() {
+  uploads.paused = false;
+  uploads.usage = undefined;
+  for (const u of uploads.items) if (u.state === 'failed' && u.error === 'quota') void retry(u.key);
+  pump();
+}
+
+export const pending = () =>
+  uploads.items.some((u) => u.state === 'queued' || u.state === 'working');
+
+// closing the tab loses unsaved photos: let the browser ask first
+addEventListener('beforeunload', (e) => {
+  if (pending()) e.preventDefault();
+});

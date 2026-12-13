@@ -8,6 +8,7 @@
   import RegionSearch from '../map/RegionSearch.svelte';
   import CompanionsInput from './CompanionsInput.svelte';
   import PartialDateInput from './PartialDateInput.svelte';
+  import PhotoSection from '../photos/PhotoSection.svelte';
   import { loadPlaces, type Place } from '../map/search-index';
   import { showToast } from '../components/toast.svelte';
   import { prefs } from '../prefs.svelte';
@@ -32,7 +33,6 @@
   let loadFailed = $state(false);
   let destroyed = false;
   let createdAt: number | undefined;
-  let coverPhotoId: string | undefined;
 
   let title = $state('');
   let regionIds = $state<string[]>([...initialRegions]);
@@ -60,7 +60,7 @@
           return;
         }
         if (destroyed) return;
-        ({ title, startDate, note, createdAt, coverPhotoId } = row);
+        ({ title, startDate, note, createdAt } = row);
         endDate = row.endDate ?? '';
         regionIds = [...row.regionIds];
         pickCountry = row.regionIds.map(parentOf).find(Boolean) ?? null;
@@ -131,7 +131,6 @@
       const changes = await saveTrip({
         id: tripId,
         ...JSON.parse(snap),
-        ...(coverPhotoId ? { coverPhotoId } : {}),
         ...(createdAt ? { createdAt } : {}),
       });
       lastSaved = snap;
@@ -350,9 +349,7 @@
         <p class="counter">{t('trip.count', { n: note.length, max: LIMITS.note })}</p>
       </div>
 
-      <div class="photos" aria-disabled={!exists}>
-        {#if !exists}{t('trip.photosLater')}{/if}
-      </div>
+      <PhotoSection {tripId} enabled={exists} />
 
       {#if exists}
         <button type="button" class="btn delete" onclick={askDelete}>
@@ -493,16 +490,6 @@
     margin: 0;
     color: var(--danger);
     font-size: 14px;
-  }
-  .photos {
-    padding: var(--space-5);
-    border: 2px dashed var(--control-border);
-    border-radius: var(--radius-lg);
-    color: var(--muted);
-    text-align: center;
-  }
-  .photos:empty {
-    display: none;
   }
   .delete {
     justify-self: start;
