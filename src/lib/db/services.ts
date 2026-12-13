@@ -1,0 +1,142 @@
+// All writes go through here: deletes leave tombstones, status rules live in one place.
+import type { Era } from '../dates';
+import { parsePartial } from '../dates';
+import { parentOf } from '../geo/regions';
+import { normalizeCompanions } from '../trips';
+import {
+  db as defaultDb,
+  isLive,
+  type AtlasDb,
+  type Photo,
+  type RegionState,
+  type Status,
+  type Trip,
+} from './schema';
+
+const now = () => Date.now();
+
+export async function setRegionStatus(regionId: string, status: Status, db: AtlasDb = defaultDb) {
+  const row: RegionState = { regionId, parentId: parentOf(regionId), status, updatedAt: now() };
+  const prev = await db.regions.get(regionId);
+  // keep fields set elsewhere (color, Phase 2 mask)
+  await db.regions.put(isLive<RegionState>(prev) ? { ...prev, ...row } : row);
+}
+
+/** What saveTrip changed automatically, so the "undo" toast can revert exactly that. */
+export interface AutoStatusChange {
+  regionId: string;
+  before: Status;
+  updatedAt: number; // the value written; undo only applies while the row still has it
+}
+
+export type TripInput = Omit<Trip, 'year' | 'createdAt' | 'updatedAt'> & { createdAt?: number };
+
+/**
+ * Creates or updates a trip. Regions newly added to the trip that are none/want become visited
+ * (lived never goes down). Removed regions keep their status.
+ */
+export async function saveTrip(
+  input: TripInput,
+  db: AtlasDb = defaultDb,
+): Promise<AutoStatusChange[]> {
+  const start = parsePartial(input.startDate);
+  if (!start) throw new Error('invalid startDate');
+  const t = now();
+  return db.transaction('rw', db.trips, db.regions, async () => {
+    const prev = await db.trips.get(input.id);
+    const before = new Set(isLive<Trip>(prev) ? prev.regionIds : []);
+    const trip: Trip = {
+      ...input,
+      regionIds: [...new Set(input.regionIds)],
+      companions: normalizeCompanions(input.companions),
+      year: start.year,
+      createdAt: isLive<Trip>(prev) ? prev.createdAt : (input.createdAt ?? t),
+      updatedAt: t,
+    };
+    await db.trips.put(trip);
+
+    const changes: AutoStatusChange[] = [];
+    for (const regionId of trip.regionIds) {
+      if (before.has(regionId)) continue;
+      const row = await db.regions.get(regionId);
+      const status = isLive<RegionState>(row) ? row.status : 'none';
+      if (status !== 'none' && status !== 'want') continue;
+      const next: RegionState = isLive<RegionState>(row)
+        ? { ...row, status: 'visited', updatedAt: t }
+        : { regionId, parentId: parentOf(regionId), status: 'visited', updatedAt: t };
+      await db.regions.put(next);
+      changes.push({ regionId, before: status, updatedAt: t });
+    }
+    return changes;
+  });
+}
+
+/** Reverts an auto-status change unless the user changed that region again since. */
+export async function undoAutoStatus(
+  changes: readonly AutoStatusChange[],
+  db: AtlasDb = defaultDb,
+) {
+  const t = now();
+  await db.transaction('rw', db.regions, async () => {
+    for (const c of changes) {
+      const row = await db.regions.get(c.regionId);
+      if (!isLive<RegionState>(row) || row.updatedAt !== c.updatedAt || row.status !== 'visited')
+        continue;
+      // written as a new change (not the old row) so a merge with an older backup cannot resurrect "visited"
+      await db.regions.put({ ...row, status: c.before, updatedAt: t });
+    }
+  });
+}
+
+/** Deletes a trip and its photos (tombstones + blobs). Region statuses do not change. */
+export async function deleteTrip(id: string, db: AtlasDb = defaultDb) {
+  const t = now();
+  await db.transaction('rw', db.trips, db.photos, db.photoBlobs, async () => {
+    const photoIds = (await db.photos.where('tripId').equals(id).primaryKeys()) as string[];
+    await db.photos.bulkPut(
+      photoIds.map((pid) => ({ id: pid, updatedAt: t, deleted: true as const })),
+    );
+    await deleteBlobs(db, photoIds);
+    await db.trips.put({ id, updatedAt: t, deleted: true });
+  });
+}
+
+/** Deletes one photo. If it was its trip's cover, the cover falls back to the first photo. */
+export async function deletePhoto(id: string, db: AtlasDb = defaultDb) {
+  const t = now();
+  await db.transaction('rw', db.trips, db.photos, db.photoBlobs, async () => {
+    const photo = await db.photos.get(id);
+    if (isLive<Photo>(photo) && photo.tripId) {
+      const trip = await db.trips.get(photo.tripId);
+      if (isLive<Trip>(trip) && trip.coverPhotoId === id) {
+        await db.trips.put({ ...trip, coverPhotoId: undefined, updatedAt: t });
+      }
+    }
+    await db.photos.put({ id, updatedAt: t, deleted: true });
+    await deleteBlobs(db, [id]);
+  });
+}
+
+function deleteBlobs(db: AtlasDb, photoIds: readonly string[]) {
+  return db.photoBlobs.bulkDelete(
+    photoIds.flatMap((pid) => [
+      [pid, 'display'],
+      [pid, 'thumb'],
+    ]) as [string, 'display' | 'thumb'][],
+  );
+}
+
+/** Companion names for autocomplete (tombstoned trips have no companions index entry). */
+export async function companionNames(db: AtlasDb = defaultDb): Promise<string[]> {
+  return (await db.trips.orderBy('companions').uniqueKeys()) as string[];
+}
+
+// Device-only settings
+export async function getEra(db: AtlasDb = defaultDb): Promise<Era> {
+  const v = (await db.settings.get('eraDisplay'))?.value;
+  return v === 'ce' ? 'ce' : 'be';
+}
+
+export async function setEra(era: Era, db: AtlasDb = defaultDb) {
+  await db.settings.put({ key: 'eraDisplay', value: era });
+}

@@ -163,7 +163,8 @@ interface Photo {
   id: string;
   tripId?: string;               // optional: Phase 2 อัปโหลดรูปให้พื้นที่โดยไม่มีทริปได้
   caption: string;
-  takenAt?: string;              // จาก EXIF
+  takenAt?: string;              // จาก EXIF "YYYY:MM:DD hh:mm:ss" เวลาท้องถิ่นของกล้อง
+  takenOffset?: string;          // "+07:00" ถ้ากล้องบันทึกไว้
   width: number;
   height: number;
   mime: 'image/webp' | 'image/jpeg';

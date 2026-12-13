@@ -144,7 +144,7 @@
 | R1 | origin ของแอปเอง (Cloudflare) ✓ | header test |
 | R2 | Import ใน Worker: `ZipReader(new BlobReader(file), { checkAmbiguity: true, checkSignature: true })`, อ่านเฉพาะ path ที่คาด (id จาก `photos.json` ที่ validate แล้ว), ปฏิเสธชื่อ `..` `\` `/`นำหน้า, นับขนาดจริงระหว่าง stream | fixture ต่อกรณี |
 | R2b | zip ≤ 4 GiB และ ≤ พื้นที่ว่าง, entries ≤ 20,050, manifest ≤ 64 KiB, JSON ≤ 32 MiB, display ≤ 8 MiB, thumb ≤ 1 MiB, ratio ≤ 100:1, trips ≤ 10k, photos ≤ 10k, regions ≤ 5k | fixture ต่อ limit |
-| R3 | valibot `strictObject`, `updatedAt` ≤ ตอนนี้ + 1 วัน, id ต้องอยู่ใน `ids.ts`, ห้ามคัดลอก object ก่อน validate | unit ต่อ field, `__proto__` |
+| R3 | valibot `strictObject`, `updatedAt` ≤ ตอนนี้ + 1 วัน, region id ต้องเป็นรูปแบบ ISO (id ที่ไม่อยู่ใน `ids.ts` เก็บไว้แต่ไม่นับ ตาม §2.1), ห้ามคัดลอก object ก่อน validate | unit ต่อ field, `__proto__` |
 | R4 | magic bytes JPEG/WebP เท่านั้น, Blob type จาก metadata, decode thumb ได้และขนาดตรง | fixture |
 | R5 | ห้าม `{@html}` ✓ (ESLint), ห้าม `innerHTML` | lint + XSS fixture |
 | R6 | blob URL จาก `urlCache` เท่านั้นและ revoke เมื่อเลิกใช้, ไม่ navigate blob URL, ไม่รับ SVG | unit + e2e |

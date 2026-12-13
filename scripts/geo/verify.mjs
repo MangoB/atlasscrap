@@ -64,6 +64,11 @@ for (const c of registry.countries) {
   }
 }
 
+const { idsSource, IDS_FILE } = await import('./ids.mjs');
+const committed = await readFile(IDS_FILE, 'utf8').catch(() => '');
+if (committed !== (await idsSource()))
+  errors.push('src/lib/geo/ids.ts is out of date: run npm run geo:build');
+
 if (errors.length) {
   console.error(errors.join('\n'));
   process.exit(1);

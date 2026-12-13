@@ -4,3 +4,4 @@ docs
 .wrangler
 test-results
 playwright-report
+src/lib/geo/ids.ts
