@@ -149,7 +149,7 @@
 | R5 | ห้าม `{@html}` ✓ (ESLint), ห้าม `innerHTML` | lint + XSS fixture |
 | R6 | blob URL จาก `urlCache` เท่านั้นและ revoke เมื่อเลิกใช้, ไม่ navigate blob URL, ไม่รับ SVG | unit + e2e |
 | R7 | id ใน `clip-path` จาก registry, ชื่อไฟล์ export sanitize | unit |
-| R8 | CSP ใน `_headers` ✓, เพิ่ม `'wasm-unsafe-eval'` ใน `script-src` และลบ `blob:` จาก `worker-src` ถ้า 1A ยืนยันว่าไม่ต้องใช้ | e2e ไม่มี violation |
+| R8 | CSP ใน `_headers` ✓, `'wasm-unsafe-eval'` ใน `script-src` ✓, ลบ `blob:` จาก `worker-src` แล้ว (1A ยืนยัน), worker รายงาน CSP violation ออก console ให้ e2e จับได้ | e2e ไม่มี violation |
 | R9 | กันฝังใน iframe ด้วย `frame-ancestors 'none'` ✓ | header test |
 | R10 | เก็บเฉพาะผล re-encode, ไม่เก็บชื่อไฟล์ | รูปสังเคราะห์มี GPS → ไม่มีใน output |
 | R11 | ไม่มี request ออกนอก origin (ฟอนต์ self-host) | e2e network log |

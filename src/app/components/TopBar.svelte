@@ -2,13 +2,14 @@
   import type { Snippet } from 'svelte';
   import Settings from '@lucide/svelte/icons/settings';
   import { i18n, setLocale, t } from '../../lib/i18n/index.svelte';
+  import { router } from '../router.svelte';
 
   let { breadcrumb, search }: { breadcrumb?: Snippet; search?: Snippet } = $props();
 </script>
 
 <header>
   <a class="logo" href="#/map">AtlasScrap</a>
-  <nav aria-label={t('nav.breadcrumb')}>{@render breadcrumb?.()}</nav>
+  {#if breadcrumb}<nav aria-label={t('nav.breadcrumb')}>{@render breadcrumb()}</nav>{/if}
   <div class="search">{@render search?.()}</div>
   <div class="lang" role="group" aria-label={t('lang.label')}>
     <button
@@ -31,6 +32,7 @@
   <a
     class="btn btn-icon"
     href="#/settings"
+    aria-current={router.route.name === 'settings' ? 'page' : undefined}
     aria-label={t('nav.settings')}
     title={t('nav.settings')}
   >

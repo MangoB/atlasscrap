@@ -20,9 +20,9 @@ export default defineConfig({
   ],
   webServer: {
     // Serves dist/ exactly like production, including public/_headers (CSP).
-    command: 'npm run build && npx wrangler dev --ip 127.0.0.1 --port 8787',
+    command: 'E2E=1 npm run build && npx wrangler dev --ip 127.0.0.1 --port 8787',
     url: 'http://127.0.0.1:8787',
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false, // a stale server on 8787 would test an old dist/
     timeout: 120_000,
     env: { WRANGLER_SEND_METRICS: 'false' },
   },

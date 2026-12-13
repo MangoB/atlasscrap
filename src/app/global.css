@@ -16,7 +16,8 @@
   --surface: #ffffff;
   --primary: #1f5c99;
   --danger: #b42318;
-  --line: #e3ded3;
+  --line: #e3ded3; /* dividers only (decorative) */
+  --control-border: #8a8478; /* 3.7:1 on white, AC-Q2 UI ≥ 3:1 */
 
   --space-1: 4px;
   --space-2: 8px;
@@ -82,7 +83,7 @@ textarea {
   gap: var(--space-2);
   min-height: 36px;
   padding: 0 var(--space-3);
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius);
   background: var(--surface);
   cursor: pointer;

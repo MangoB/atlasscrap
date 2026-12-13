@@ -2,12 +2,31 @@ import { expect, test } from './fixtures';
 
 test('serves security headers', async ({ request }) => {
   const res = await request.get('/');
-  const csp = res.headers()['content-security-policy'];
-  expect(csp).toContain("default-src 'none'");
-  expect(csp).toContain("frame-ancestors 'none'");
-  expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval'");
-  expect(res.headers()['x-content-type-options']).toBe('nosniff');
-  expect(res.headers()['referrer-policy']).toBe('no-referrer');
+  const h = res.headers();
+  const csp = Object.fromEntries(
+    h['content-security-policy'].split(';').map((d) => {
+      const [name, ...values] = d.trim().split(/\s+/);
+      return [name, values.join(' ')];
+    }),
+  );
+  expect(csp).toEqual({
+    'default-src': "'none'",
+    'script-src': "'self' 'wasm-unsafe-eval'",
+    'style-src': "'self'",
+    'img-src': "'self' blob: data:",
+    'font-src': "'self'",
+    'connect-src': "'self'",
+    'worker-src': "'self'",
+    'manifest-src': "'self'",
+    'base-uri': "'none'",
+    'form-action': "'none'",
+    'object-src': "'none'",
+    'frame-ancestors': "'none'",
+  });
+  expect(h['x-content-type-options']).toBe('nosniff');
+  expect(h['referrer-policy']).toBe('no-referrer');
+  expect(h['permissions-policy']).toBe('camera=(), microphone=(), geolocation=()');
+  expect(h['cross-origin-opener-policy']).toBe('same-origin-allow-popups');
 });
 
 test('switches language and keeps <html lang> in sync', async ({ page }) => {

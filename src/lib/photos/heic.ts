@@ -19,11 +19,12 @@ function load(): Promise<LibHeif> {
   return lib;
 }
 
-export async function decodeHeic(file: Blob): Promise<ImageBitmap> {
+export async function decodeHeic(buffer: ArrayBuffer): Promise<ImageBitmap> {
   const heif = await load();
   const decoder = new heif.HeifDecoder();
-  const images = decoder.decode(await file.arrayBuffer());
+  let images: ReturnType<typeof decoder.decode> = [];
   try {
+    images = decoder.decode(buffer);
     const image = images.find((i) => i.is_primary()) ?? images[0];
     if (!image) throw new Error('HEIF: no image found');
     const pixels = await new Promise<ImageData>((resolve, reject) =>

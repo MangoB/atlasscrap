@@ -4,7 +4,9 @@ import { readCaptureDate } from './exif';
 export const DISPLAY_EDGE = 2048;
 export const THUMB_EDGE = 512;
 export const MAX_INPUT_BYTES = 50 * 1024 * 1024;
-const ACCEPTED = /^(image\/(jpeg|png|webp|heic|heif)|)$/;
+export const MAX_PIXELS = 100_000_000; // ~100 MP: larger images are rejected (decompression bombs)
+const ACCEPTED = /^image\/(jpeg|png|webp|heic|heif)$/;
+const ACCEPTED_NAME = /\.(jpe?g|png|webp|heic|heif)$/i; // for files the OS gives no type
 const HEIC_NAME = /\.(heic|heif)$/i;
 
 export interface ProcessedPhoto {
@@ -34,7 +36,10 @@ function canEncodeWebp(): Promise<boolean> {
     const probe = new OffscreenCanvas(1, 1);
     probe.getContext('2d'); // convertToBlob throws on a canvas without a context
     return (await probe.convertToBlob({ type: 'image/webp' })).type === 'image/webp';
-  })();
+  })().catch((e) => {
+    webpSupported = undefined; // do not cache a failure
+    throw e;
+  });
   return webpSupported;
 }
 
@@ -58,7 +63,7 @@ function hex(buffer: ArrayBuffer): string {
   return [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-async function decode(file: File): Promise<ImageBitmap> {
+async function decode(file: File, buffer: ArrayBuffer): Promise<ImageBitmap> {
   try {
     // Browsers apply EXIF orientation here; Safari also decodes HEIC natively.
     return await createImageBitmap(file, { imageOrientation: 'from-image' });
@@ -68,22 +73,29 @@ async function decode(file: File): Promise<ImageBitmap> {
   }
   try {
     const { decodeHeic } = await import('./heic');
-    return await decodeHeic(file);
+    return await decodeHeic(buffer);
   } catch {
     throw new PhotoError('heic-failed');
   }
 }
 
-export async function processPhoto(file: File): Promise<ProcessedPhoto> {
-  if (file.size > MAX_INPUT_BYTES) throw new PhotoError('too-large');
-  if (!ACCEPTED.test(file.type) && !HEIC_NAME.test(file.name)) throw new PhotoError('unsupported');
-
+// Own function so the input buffer (up to 50 MB) is unreachable while encoding.
+async function read(file: File) {
   const buffer = await file.arrayBuffer();
   const sha256 = hex(await crypto.subtle.digest('SHA-256', buffer));
   const date = await readCaptureDate(buffer);
+  return { sha256, date, bitmap: await decode(file, buffer) };
+}
 
-  const bitmap = await decode(file);
+export async function processPhoto(file: File): Promise<ProcessedPhoto> {
+  if (file.size > MAX_INPUT_BYTES) throw new PhotoError('too-large');
+  const typeOk = file.type ? ACCEPTED.test(file.type) : ACCEPTED_NAME.test(file.name);
+  if (!typeOk && !HEIC_NAME.test(file.name)) throw new PhotoError('unsupported');
+
+  const { sha256, date, bitmap } = await read(file);
   try {
+    // shortcut: checked after decoding, so a bomb still costs one decode; read header sizes first if this bites
+    if (bitmap.width * bitmap.height > MAX_PIXELS) throw new PhotoError('unsupported');
     const display = await encode(bitmap, DISPLAY_EDGE, 0.8);
     const thumb = await encode(bitmap, THUMB_EDGE, 0.75);
     return {

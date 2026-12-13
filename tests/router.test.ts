@@ -27,4 +27,20 @@ describe('parseHash', () => {
       region: 'CN-GD',
     });
   });
+  it('rejects hostile or malformed input', () => {
+    const world = { name: 'map', country: null, region: null };
+    expect(parseHash('#/map/__proto__')).toEqual(world);
+    expect(parseHash('#/map/%3Cimg%3E')).toEqual(world);
+    expect(parseHash('#/map/THA#r')).toEqual(world);
+    expect(parseHash('#/map/JPN')).toEqual(world); // no province data: world level
+    expect(parseHash('#/map/%E0%A4%A')).toEqual(world); // bad escape
+    expect(parseHash('#/map/THA?r=')).toEqual({ name: 'map', country: 'THA', region: null });
+    expect(parseHash('#/map?r=<b>')).toEqual(world);
+    expect(parseHash('#/trip/a%20b')).toEqual({ name: 'trip', id: null, regions: [] });
+    expect(parseHash('#/trip/new?regions=TH-50,TH-50,,x')).toEqual({
+      name: 'trip',
+      id: null,
+      regions: ['TH-50'],
+    });
+  });
 });
