@@ -4,6 +4,8 @@ export const REMIND_AFTER = 14 * DAY;
 export const SNOOZE = 3 * DAY;
 export const SNOOZE_KEY = 'backupSnoozedUntil';
 export const LAST_BACKUP_KEY = 'lastBackupAt';
+/** A merge import keeps the rows' old dates: this marks it as a change for the reminder. */
+export const LAST_IMPORT_KEY = 'lastImportAt';
 
 export interface ReminderInput {
   now: number;

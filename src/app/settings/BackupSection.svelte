@@ -10,6 +10,8 @@
   import { i18n, t } from '../../lib/i18n/index.svelte';
   import { prefs } from '../prefs.svelte';
   import { createImporter } from './importer';
+  import { ensurePersisted } from '../storage';
+  import { LAST_IMPORT_KEY } from '../../lib/backup/reminder';
 
   type SavePicker = (o: {
     suggestedName: string;
@@ -142,6 +144,15 @@
     try {
       const r = await importer.commit(mode);
       importMsg = t('backup.imported', r);
+      ensurePersisted();
+      // the reminder (§2.5): replace = this device now equals a backup file; merge = new, unbacked data
+      await db.settings
+        .put(
+          mode === 'replace'
+            ? { key: LAST_BACKUP_KEY, value: Date.now() }
+            : { key: LAST_IMPORT_KEY, value: Date.now() },
+        )
+        .catch(() => {});
     } catch (err) {
       importErr = t(`backup.err.${errKey((err as Error).message)}`);
     } finally {

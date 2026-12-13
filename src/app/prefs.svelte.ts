@@ -13,5 +13,5 @@ if (typeof indexedDB !== 'undefined') {
 
 export async function setEra(era: Era) {
   prefs.era = era;
-  await saveEra(era);
+  await saveEra(era).catch(() => {}); // the choice still applies to this page view
 }

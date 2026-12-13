@@ -2,10 +2,16 @@
   import { i18n, setLocale, t } from '../../lib/i18n/index.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
+  let heading: HTMLElement;
+  // the map does not autofocus while this card may show, so focus is still on the page: take it
+  // (never from something the user reached first)
+  $effect(() => {
+    if (!document.activeElement || document.activeElement === document.body) heading.focus();
+  });
 </script>
 
 <section class="welcome" aria-labelledby="welcome-title">
-  <h2 id="welcome-title">{t('welcome.title')}</h2>
+  <h2 id="welcome-title" tabindex="-1" bind:this={heading}>{t('welcome.title')}</h2>
   <div class="lang" role="group" aria-label={t('lang.label')}>
     <button
       class="btn"

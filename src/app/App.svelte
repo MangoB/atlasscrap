@@ -3,6 +3,18 @@
   import TripPage from './trip/TripPage.svelte';
   import { t } from '../lib/i18n/index.svelte';
   import TopBar from './components/TopBar.svelte';
+  import { db } from '../lib/db/schema';
+  import { showToast } from './components/toast.svelte';
+
+  // another tab cleared the data (or a newer version upgraded it): Dexie closes this connection
+  db.on('versionchange', () => {
+    showToast(
+      t('common.dataChanged'),
+      { label: t('common.reload'), run: () => location.reload() },
+      24 * 3_600_000,
+      'versionchange',
+    );
+  });
   // settings carries the zip library: loaded only when opened
   const settingsPage = () => import('./settings/SettingsPage.svelte');
   import Toasts from './components/Toasts.svelte';

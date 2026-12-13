@@ -21,7 +21,13 @@
   import { mapHash, navigate, parseHash } from '../router.svelte';
   import { showToast } from '../components/toast.svelte';
   import { ensurePersisted } from '../storage';
-  import { LAST_BACKUP_KEY, shouldRemind, SNOOZE, SNOOZE_KEY } from '../../lib/backup/reminder';
+  import {
+    LAST_BACKUP_KEY,
+    LAST_IMPORT_KEY,
+    shouldRemind,
+    SNOOZE,
+    SNOOZE_KEY,
+  } from '../../lib/backup/reminder';
   import BackupReminder from './BackupReminder.svelte';
   import Welcome from './Welcome.svelte';
 
@@ -138,7 +144,9 @@
               ?.updatedAt,
         ),
       );
-      const changes = newest.filter((n): n is number => n !== undefined);
+      const changes = [...newest, await get(LAST_IMPORT_KEY)].filter(
+        (n): n is number => n !== undefined,
+      );
       return {
         welcome: !(await db.settings.get(WELCOME_KEY)),
         lastBackupAt: await get(LAST_BACKUP_KEY),
@@ -153,7 +161,11 @@
       !notices.current.welcome &&
       shouldRemind({ now: Date.now(), ...notices.current }),
   );
-  const dismissWelcome = () => db.settings.put({ key: WELCOME_KEY, value: Date.now() });
+  async function dismissWelcome() {
+    await db.settings.put({ key: WELCOME_KEY, value: Date.now() });
+    // the card's button is gone: continue on the map
+    document.querySelector<SVGPathElement>('.stage path.region[tabindex="0"]')?.focus();
+  }
   const snooze = () => db.settings.put({ key: SNOOZE_KEY, value: Date.now() + SNOOZE });
 
   function pick(p: Place) {
@@ -209,8 +221,6 @@
     <p class="state" role="status">{t('map.loading')}</p>
   {:else}
     <div class="stage">
-      <!-- first in the stage, so Tab reaches it before the map; it never takes focus by itself
-           (it appears only once the settings are read, and the user may already be elsewhere) -->
       {#if notices.current?.welcome}<Welcome onclose={dismissWelcome} />{/if}
       <MapView
         bind:this={view}
@@ -225,6 +235,7 @@
         onstatus={setStatus}
         ondrill={drill}
         onup={up}
+        autofocus={notices.current?.welcome === false}
       />
       <button
         class="btn btn-icon reset"

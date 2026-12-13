@@ -25,6 +25,7 @@
     onstatus?: (id: string, status: Status) => void;
     ondrill?: (id: string) => void;
     onup?: () => void;
+    autofocus?: boolean; // false: a new level does not pull focus from the page (e.g. the welcome card)
   }
   let {
     level,
@@ -37,6 +38,7 @@
     onstatus,
     ondrill,
     onup,
+    autofocus = true,
   }: Props = $props();
 
   const WIDTH = 1000;
@@ -161,7 +163,8 @@
     void scene;
     untrack(() => {
       const hadFocus =
-        document.activeElement === document.body || svg.contains(document.activeElement);
+        svg.contains(document.activeElement) ||
+        (document.activeElement === document.body && (inMap || autofocus));
       // panning stops with the map's edge at the middle of the view (never dragged fully away)
       z?.translateExtent([
         [-WIDTH / 2, -scene.height / 2],
@@ -331,7 +334,9 @@
   function onpointermove(e: PointerEvent) {
     if (tip) tip = { ...tip, x: e.clientX, y: e.clientY };
   }
+  let inMap = false; // keyboard focus was in the map when it last moved
   function onfocusin(e: FocusEvent) {
+    inMap = true;
     const id = regionId(e);
     const p = id && propsOf(id);
     if (!id || !p) return;
@@ -398,7 +403,11 @@
     {onclick}
     {onkeydown}
     {onfocusin}
-    onfocusout={() => (tip = null)}
+    onfocusout={(e) => {
+      tip = null;
+      // focus moving to another element leaves the map; a removed path (level change) does not
+      if (e.relatedTarget) inMap = svg.contains(e.relatedTarget as Node);
+    }}
   >
     <defs>
       <pattern

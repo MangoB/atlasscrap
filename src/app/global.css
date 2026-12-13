@@ -88,6 +88,15 @@ textarea {
   background: var(--surface);
   cursor: pointer;
 }
+a.btn {
+  color: inherit;
+  text-decoration: none;
+}
+.btn[aria-pressed='true'] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
 .btn:hover {
   border-color: var(--muted);
 }

@@ -15,8 +15,10 @@ test('world map: 240 areas, tooltip, select, status, counter, persists (AC-M1, A
   // first run: the welcome card comes first and does not come back (AC-F1)
   const welcome = page.getByRole('region', { name: 'ยินดีต้อนรับสู่ AtlasScrap' });
   await expect(welcome).toContainText('ข้อมูลทั้งหมดอยู่ในเบราว์เซอร์นี้เท่านั้น');
+  await expect(welcome.getByRole('heading')).toBeFocused(); // keyboard and screen readers start here
   await welcome.getByRole('button', { name: 'เริ่มเลย' }).click();
   await expect(page.getByText('คลิกประเทศเพื่อเริ่ม')).toBeVisible();
+  await expect(page.locator('path.region[tabindex="0"]')).toBeFocused(); // then the map
   await expect(page.getByText('0/195 ประเทศ · ดินแดนอื่นๆ 0 · อยากไป 0')).toBeVisible();
 
   await region(page, 'BRA').hover();

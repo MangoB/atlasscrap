@@ -28,11 +28,18 @@
   // ---- clear everything (settings too: the app starts fresh, with the welcome card)
   let confirm: HTMLDialogElement;
   let clearing = $state(false);
+  let clearFailed = $state(false);
   async function clearAll() {
     clearing = true;
     confirm.close();
     db.close();
-    await db.delete().catch(() => {});
+    try {
+      await db.delete();
+    } catch {
+      clearing = false;
+      clearFailed = true;
+      return;
+    }
     location.replace('#/map');
     location.reload();
   }
@@ -103,6 +110,7 @@
         {t('settings.clearButton')}
       </button>
     </div>
+    {#if clearFailed}<p role="alert" class="error">{t('settings.clearFailed')}</p>{/if}
   </section>
 
   <section class="card" aria-labelledby="about-title">
@@ -113,7 +121,8 @@
         {t('settings.creditMap')}
         <a href="https://www.naturalearthdata.com/" rel="noopener noreferrer" target="_blank">
           Natural Earth
-        </a> (public domain)
+        </a>
+        ({t('settings.publicDomain')})
       </li>
       <li>libheif-js (LGPL-3.0), {t('settings.creditHeic')}</li>
       <li>Noto Sans Thai (SIL OFL 1.1), Lucide icons (ISC)</li>
@@ -191,6 +200,9 @@
   legend {
     font-weight: 600;
     margin-bottom: var(--space-1);
+  }
+  .error {
+    color: var(--danger);
   }
   .ids {
     margin: 0;

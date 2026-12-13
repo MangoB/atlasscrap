@@ -79,11 +79,6 @@
     border-radius: 0 var(--radius) var(--radius) 0;
     margin-left: -1px;
   }
-  .lang .btn[aria-pressed='true'] {
-    background: var(--primary);
-    border-color: var(--primary);
-    color: #fff;
-  }
   /* narrow screens: search gets its own full-width row under the logo and buttons */
   @media (max-width: 700px) {
     header {

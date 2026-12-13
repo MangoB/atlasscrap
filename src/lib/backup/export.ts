@@ -41,6 +41,7 @@ export async function exportBackup(
   out?: WritableStream<Uint8Array>,
   { db = defaultDb, signal, onProgress }: ExportOptions = {},
 ): Promise<Blob | undefined> {
+  const startedAt = Date.now(); // before the read: later edits are not in this backup
   // one read transaction: rows and photo files from the same moment (blobs are handles, not bytes)
   const [regions, trips, photos, files] = await db.transaction(
     'r',
@@ -88,7 +89,7 @@ export async function exportBackup(
   const manifest: Manifest = {
     app: BACKUP_APP,
     schemaVersion: SCHEMA_VERSION,
-    exportedAt: Date.now(),
+    exportedAt: startedAt,
     appVersion: APP_VERSION,
     counts: { regions: regions.length, trips: trips.length, photos: photos.length },
   };
@@ -110,7 +111,8 @@ export async function exportBackup(
       onProgress?.(i + 1, live.length);
     }
     const result = await zip.close();
-    await db.settings.put({ key: LAST_BACKUP_KEY, value: manifest.exportedAt });
+    // newest row at least: with a clock set back, rows can be "newer" than the export
+    await db.settings.put({ key: LAST_BACKUP_KEY, value: Math.max(startedAt, newest) });
     return out ? undefined : (result as Blob);
   } catch (e) {
     if (out) await out.abort(e).catch(() => {});

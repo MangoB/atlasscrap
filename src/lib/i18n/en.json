@@ -174,7 +174,7 @@
   "settings.unknown": "Places the app doesn't know",
   "settings.unknownHint": "These codes came from a backup or another map version. They are kept, but not counted or shown on the map.",
   "settings.clear": "Clear data",
-  "settings.clearHint": "Deletes all trips, photos, place statuses and settings in this browser.",
+  "settings.clearHint": "Deletes trips, photos, place statuses and settings in this browser (your language choice stays).",
   "settings.clearButton": "Clear all data",
   "settings.clearTitle": "Clear all data?",
   "settings.clearBody": "Everything in this browser will be deleted. It can't be recovered without a backup file.",
@@ -189,5 +189,9 @@
   "storage.almostFull": "Storage is over 80% full. Back up, then delete photos you don't need.",
   "storage.persisted": "The browser will keep this data.",
   "storage.notPersisted": "The browser may delete this data when the device runs low on space or the site isn't opened for a while (especially Safari on iPhone). Keep a backup.",
-  "storage.ask": "Ask to keep it"
+  "storage.ask": "Ask to keep it",
+  "settings.clearFailed": "Couldn't clear the data. Close other AtlasScrap tabs and try again.",
+  "settings.publicDomain": "public domain",
+  "common.dataChanged": "The data was cleared or updated in another tab. Reload this page to continue.",
+  "common.reload": "Reload"
 }
