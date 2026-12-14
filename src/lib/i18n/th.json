@@ -193,5 +193,6 @@
   "settings.clearFailed": "ล้างข้อมูลไม่สำเร็จ ปิดแท็บอื่นของ AtlasScrap แล้วลองอีกครั้ง",
   "settings.publicDomain": "สาธารณสมบัติ",
   "common.dataChanged": "ข้อมูลถูกล้างหรืออัปเดตในแท็บอื่น รีโหลดหน้านี้เพื่อใช้ต่อ",
-  "common.reload": "รีโหลด"
+  "common.reload": "รีโหลด",
+  "settings.licenses": "ข้อความสัญญาอนุญาตทั้งหมด"
 }

@@ -8,6 +8,8 @@
 
   // another tab cleared the data (or a newer version upgraded it): Dexie closes this connection
   db.on('versionchange', () => {
+    // and stays closed: a stale tab must not reopen (and so recreate) a database cleared elsewhere
+    db.close({ disableAutoOpen: true });
     showToast(
       t('common.dataChanged'),
       { label: t('common.reload'), run: () => location.reload() },

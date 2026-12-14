@@ -17,7 +17,13 @@
   import { mapHash } from '../router.svelte';
   import { checkTripDates, displayYear, parsePartial } from '../../lib/dates';
   import { db, isLive, type Trip } from '../../lib/db/schema';
-  import { companionNames, deleteTrip, saveTrip, undoAutoStatus } from '../../lib/db/services';
+  import {
+    companionNames,
+    deleteTrip,
+    saveTrip,
+    TripGoneError,
+    undoAutoStatus,
+  } from '../../lib/db/services';
   import { countryEntry, loadLevel, WORLD_FILE, type Level } from '../../lib/geo/load';
   import { parentOf } from '../../lib/geo/regions';
   import { i18n, t, type MessageKey } from '../../lib/i18n/index.svelte';
@@ -130,11 +136,15 @@
     const seq = ++saveSeq;
     saveState = 'saving';
     try {
-      const changes = await saveTrip({
-        id: tripId,
-        ...JSON.parse(snap),
-        ...(createdAt ? { createdAt } : {}),
-      });
+      const changes = await saveTrip(
+        {
+          id: tripId,
+          ...JSON.parse(snap),
+          ...(createdAt ? { createdAt } : {}),
+        },
+        undefined,
+        { existing: exists },
+      );
       lastSaved = snap;
       ensurePersisted();
       if (seq === saveSeq) saveState = 'saved'; // an older save never hides a newer one's state
@@ -153,8 +163,10 @@
           'auto-status',
         );
       }
-    } catch {
-      if (seq === saveSeq) saveState = 'failed';
+    } catch (e) {
+      if (e instanceof TripGoneError)
+        notFound = true; // deleted in another tab
+      else if (seq === saveSeq) saveState = 'failed';
     }
   }
 

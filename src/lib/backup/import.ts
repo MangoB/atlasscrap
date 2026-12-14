@@ -158,14 +158,6 @@ export async function readBackup(
       );
     }
     if (entries.length > ZIP_LIMITS.entries) throw new ImportError('unsafe', 'too many entries');
-    // R2b: staging plus the final copy need about twice the file in free space
-    const est = await navigator.storage?.estimate?.().catch(() => undefined);
-    if (
-      est?.quota !== undefined &&
-      est.usage !== undefined &&
-      est.quota - est.usage < file.size * 2
-    )
-      throw new ImportError('quota');
     // only exact, expected names are ever read: "../x", "/x" or "\x" can never match one (R2)
     const byName = new Map(entries.filter(isFile).map((e) => [e.filename, e]));
 
@@ -206,6 +198,19 @@ export async function readBackup(
     for (const p of live)
       if (!byName.has(displayPath(p)) || !byName.has(thumbPath(p)))
         throw new ImportError('missing-file', p.id);
+    // R2b: what staging will really write (entries may be deflated up to 100:1), checked up front;
+    // staging plus the final copy need about twice that in free space
+    const unpacked = live.reduce(
+      (n, p) =>
+        n +
+        byName.get(displayPath(p))!.uncompressedSize +
+        byName.get(thumbPath(p))!.uncompressedSize,
+      0,
+    );
+    if (unpacked > ZIP_LIMITS.zipBytes) throw new ImportError('too-large');
+    const est = await navigator.storage?.estimate?.().catch(() => undefined);
+    if (est?.quota !== undefined && est.usage !== undefined && est.quota - est.usage < unpacked * 2)
+      throw new ImportError('quota');
 
     await db.importStaging.clear(); // leftovers of an earlier, abandoned import
     let batch: PhotoBlob[] = [];

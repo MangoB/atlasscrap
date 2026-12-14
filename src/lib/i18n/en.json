@@ -193,5 +193,6 @@
   "settings.clearFailed": "Couldn't clear the data. Close other AtlasScrap tabs and try again.",
   "settings.publicDomain": "public domain",
   "common.dataChanged": "The data was cleared or updated in another tab. Reload this page to continue.",
-  "common.reload": "Reload"
+  "common.reload": "Reload",
+  "settings.licenses": "Full licence texts"
 }

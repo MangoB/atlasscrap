@@ -131,6 +131,7 @@
         BSD-3-Clause)
       </li>
     </ul>
+    <p><a href="/THIRD_PARTY_LICENSES.txt" target="_blank">{t('settings.licenses')}</a></p>
   </section>
 </main>
 

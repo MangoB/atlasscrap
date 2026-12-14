@@ -324,3 +324,17 @@ describe('photos (AC-P3, AC-P5)', () => {
     expect(((await db.photos.get(other)) as Photo).order).toBe(0);
   });
 });
+
+describe('stale forms (cross-tab)', () => {
+  it('saveTrip never brings back a deleted or vanished trip', async () => {
+    await saveTrip(trip(U('t1'), ['JPN']), db);
+    await deleteTrip(U('t1'), db);
+    await expect(saveTrip(trip(U('t1'), ['JPN'], { note: 'x' }), db)).rejects.toBeInstanceOf(
+      TripGoneError,
+    );
+    await expect(saveTrip(trip(U('t2'), ['JPN']), db, { existing: true })).rejects.toBeInstanceOf(
+      TripGoneError,
+    );
+    expect(await db.trips.get(U('t2'))).toBeUndefined();
+  });
+});

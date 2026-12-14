@@ -53,12 +53,16 @@ function assertValid<T>(schema: v.GenericSchema<T>, value: unknown, what: string
 export async function saveTrip(
   input: TripInput,
   db: AtlasDb = defaultDb,
+  { existing = false } = {}, // the caller knows the trip was saved before
 ): Promise<AutoStatusChange[]> {
   const start = parsePartial(input.startDate);
   if (!start) throw new Error('invalid startDate');
   const t = now();
   return db.transaction('rw', db.trips, db.regions, async () => {
     const prev = await db.trips.get(input.id);
+    // deleted (maybe in another tab): a stale form must never bring it back
+    // (or gone: another tab replaced all data with a backup without it)
+    if ((prev && !isLive<Trip>(prev)) || (existing && !prev)) throw new TripGoneError();
     const before = new Set(isLive<Trip>(prev) ? prev.regionIds : []);
     // explicit fields only: unknown input keys never reach the database
     const trip: Trip = {

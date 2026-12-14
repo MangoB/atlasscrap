@@ -13,7 +13,7 @@ test('serves security headers', async ({ request }) => {
     'default-src': "'none'",
     'script-src': "'self' 'wasm-unsafe-eval'",
     'style-src': "'self'",
-    'img-src': "'self' blob: data:",
+    'img-src': "'self' blob:",
     'font-src': "'self'",
     'connect-src': "'self'",
     'worker-src': "'self'",
