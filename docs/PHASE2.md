@@ -94,6 +94,14 @@
 - **Performance:** 77 รูป p95 < 20 ms, ไม่มี long task > 200 ms, URL/heap คงที่หลัง drill 10 รอบ
 - **ทดสอบมือ:** Safari (gesture), iOS (touch, memory), Firefox
 
+## 6.1 ผลทดสอบ (ก่อน merge)
+
+- unit 132 test, e2e 54 test ผ่าน (Chromium headless) · lint/check สะอาด · axe ไม่พบ serious/critical ในตัวเลือกรูปและ editor
+- THA 77 + CHN 31 รูป: pan/zoom p95 16.8 ms, drill p95 16.8 ms, long task สูงสุด < 200 ms, object URL คงที่ 77 หลัง drill 10 รอบ, heap ไม่โต
+- QA + UX review รอบ 2C–2F: แก้แล้ว (photo mode ไม่ค้างเมื่อไม่มีรูป, focus หลังเลือก/ลบรูป, อัปโหลดที่ไม่ได้ใช้ถูกลบ, เครื่องหมายรูปปก, ข้อความยืนยันการเปลี่ยนรูป, toast บันทึก, % ซูม)
+- ยังไม่ได้ทำ (รอบถัดไป): ปุ่มโหมดแสดงผลแบบย่อบนจอแคบ, เส้น hover เหนือรูปในกรอบกรุงเทพฯ, ชื่อทริปที่ไม่ได้ตั้งชื่อในตัวเลือกรูปใช้ชื่อพื้นที่นี้, roving tabindex ในตาราง
+- ต้องทดสอบมือ: Safari/iOS (pinch, memory), Firefox, GPU จริง
+
 ## 7. คำถามสำหรับ Mango (ใช้คำแนะนำไปก่อน)
 
 1. รูปที่อัปโหลดจากแผงพื้นที่ เป็นของพื้นที่ ไม่ผูกทริป? **แนะนำ: ใช่**
