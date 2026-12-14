@@ -1,3 +1,7 @@
 public/geo
 package-lock.json
 docs
+.wrangler
+test-results
+playwright-report
+src/lib/geo/ids.ts

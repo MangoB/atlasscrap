@@ -52,7 +52,7 @@ atlasscrap/
 │  │  ├─ db/               # Dexie schema, migrations, repositories (trips, regions, photos)
 │  │  ├─ geo/              # country registry, TopoJSON loader + cache, projections
 │  │  ├─ map/              # MapView, RegionLayer, MaskLayer, zoom/drill-down
-│  │  ├─ photos/           # ingest pipeline, image.worker.ts, object URL cache
+│  │  ├─ photos/           # ingest pipeline, photo.worker.ts, object URL cache
 │  │  ├─ trips/            # trip editor, companions autocomplete
 │  │  ├─ mask/             # mask editor (pan/zoom ภายในรูปทรง) + mask math
 │  │  ├─ stats/            # ฟังก์ชันคำนวณสถิติ (pure)
@@ -110,7 +110,7 @@ type CountryGeo = {
   hiFile?: string;
   projection: 'mercator' | 'conicEqualArea';
   projectionParams?: Record<string, number[]>;
-  subdivisionLabel: { th: string; en: string }; // 'จังหวัด' / 'Province'
+  subdivisionLabel: { th: string; en: string }; // 'จังหวัด' / 'provinces' (ใช้ในประโยค)
   total: number;           // 77
 };
 ```
@@ -163,7 +163,8 @@ interface Photo {
   id: string;
   tripId?: string;               // optional: Phase 2 อัปโหลดรูปให้พื้นที่โดยไม่มีทริปได้
   caption: string;
-  takenAt?: string;              // จาก EXIF
+  takenAt?: string;              // จาก EXIF "YYYY:MM:DD hh:mm:ss" เวลาท้องถิ่นของกล้อง
+  takenOffset?: string;          // "+07:00" ถ้ากล้องบันทึกไว้
   width: number;
   height: number;
   mime: 'image/webp' | 'image/jpeg';
@@ -322,7 +323,7 @@ atlasscrap-backup-2026-12-14.zip
 
 - `lib/i18n/th.json`, `en.json` + `t(key, params)` + store ภาษาปัจจุบัน (เก็บใน settings)
 - ชื่อสถานที่มาจาก property `name_th` / `name_en` ใน TopoJSON
-- วันที่แสดงด้วย `Intl.DateTimeFormat` (ภาษาไทยแสดง พ.ศ. ได้ด้วย `th-TH-u-ca-buddhist`)
+- วันที่แสดงด้วย `Intl.DateTimeFormat` (ค่าเริ่มต้น ค.ศ.; เลือกแสดง พ.ศ. ได้ด้วย `th-TH` ปฏิทินพุทธ)
 
 ---
 
@@ -331,7 +332,7 @@ atlasscrap-backup-2026-12-14.zip
 - Hash router (`#/map/THA`, `#/trip/{id}`, `#/stats`, `#/settings`) ใช้ได้ทุกที่โดยไม่ต้องตั้งค่า server (Cloudflare มี SPA fallback ไว้สำรอง)
 - Deploy: Cloudflare Workers Builds เชื่อม GitHub repo, push `main` = deploy production, branch อื่นได้ preview URL, build `npm run build`, deploy `npx wrangler deploy` ตาม `wrangler.jsonc`
 - เหตุผลที่ไม่ใช้ GitHub Pages: ทุกเว็บ Pages ของบัญชีเดียวกันใช้ origin `<user>.github.io` ร่วมกัน จึงอ่าน/ลบ IndexedDB ของกันได้ และใช้ขอ Google token ในชื่อแอปได้
-- Security headers ใน `public/_headers`: CSP (`default-src 'none'`, `script-src 'self'`, `worker-src 'self' blob:`, `frame-ancestors 'none'` ฯลฯ), `X-Content-Type-Options`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `COOP: same-origin-allow-popups` (เผื่อ Google sign-in popup ใน Phase 4)
+- Security headers ใน `public/_headers`: CSP (`default-src 'none'`, `script-src 'self' 'wasm-unsafe-eval'` (libheif), `worker-src 'self'` (ตรวจใน 1A ว่าไม่ต้องใช้ `blob:`), `frame-ancestors 'none'` ฯลฯ), `X-Content-Type-Options`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `COOP: same-origin-allow-popups` (เผื่อ Google sign-in popup ใน Phase 4)
 - PWA: precache app shell + `geo/*.topo.json` ทั้งหมด ใช้ offline ได้เต็มรูปแบบ
 
 ---

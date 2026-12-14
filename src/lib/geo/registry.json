@@ -10,8 +10,19 @@
       "file": "geo/THA.topo.json",
       "hiFile": "geo/THA.hi.topo.json",
       "projection": "mercator",
-      "subdivisionLabel": { "th": "จังหวัด", "en": "Province" },
-      "total": 77
+      "subdivisionLabel": {
+        "th": "จังหวัด",
+        "en": "provinces"
+      },
+      "total": 77,
+      "inset": {
+        "ids": ["TH-10", "TH-11", "TH-12", "TH-13", "TH-73", "TH-74"],
+        "label": {
+          "th": "กรุงเทพฯ และปริมณฑล",
+          "en": "Bangkok and vicinity"
+        },
+        "box": [0.62, 0.64, 0.36]
+      }
     },
     {
       "iso3": "CHN",
@@ -19,8 +30,14 @@
       "file": "geo/CHN.topo.json",
       "hiFile": "geo/CHN.hi.topo.json",
       "projection": "conicEqualArea",
-      "projectionParams": { "parallels": [25, 47], "rotate": [-105, 0] },
-      "subdivisionLabel": { "th": "มณฑล", "en": "Province" },
+      "projectionParams": {
+        "parallels": [25, 47],
+        "rotate": [-105, 0]
+      },
+      "subdivisionLabel": {
+        "th": "มณฑล",
+        "en": "provinces"
+      },
       "total": 31
     }
   ]

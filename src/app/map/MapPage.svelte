@@ -1,0 +1,329 @@
+<script lang="ts">
+  import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+  import TopBar from '../components/TopBar.svelte';
+  import MapView from './MapView.svelte';
+  import RegionPanel from './RegionPanel.svelte';
+  import RegionSearch from './RegionSearch.svelte';
+  import Legend from './Legend.svelte';
+  import { db, isLive, type Status, type Trip } from '../../lib/db/schema';
+  import { compareTrips } from '../../lib/trips';
+  import { live } from '../../lib/db/live.svelte';
+  import { setRegionStatus } from '../../lib/db/services';
+  import {
+    countryEntry,
+    loadLevel,
+    WORLD_FILE,
+    type CountryEntry,
+    type Level,
+  } from '../../lib/geo/load';
+  import { i18n, t } from '../../lib/i18n/index.svelte';
+  import { countCountry, countWorld, indexStatuses } from '../../lib/stats/status';
+  import { mapHash, navigate, parseHash } from '../router.svelte';
+  import { showToast } from '../components/toast.svelte';
+  import { ensurePersisted } from '../storage';
+  import {
+    LAST_BACKUP_KEY,
+    LAST_IMPORT_KEY,
+    shouldRemind,
+    SNOOZE,
+    SNOOZE_KEY,
+  } from '../../lib/backup/reminder';
+  import BackupReminder from './BackupReminder.svelte';
+  import Welcome from './Welcome.svelte';
+
+  const WELCOME_KEY = 'welcomeDismissed';
+  import type { Place } from './search-index';
+
+  let { country, region }: { country: string | null; region: string | null } = $props();
+
+  const entry = $derived(countryEntry(country));
+  const file = $derived(entry?.file ?? WORLD_FILE);
+
+  // the level and the entry it was loaded for change together (never old shapes in a new projection)
+  let loaded = $state.raw<{ file: string; entry: CountryEntry | undefined; level: Level } | null>(
+    null,
+  );
+  const level = $derived(loaded?.file === file ? loaded.level : null);
+  let world = $state.raw<Level | null>(null); // country names for the breadcrumb and labels
+  let failed = $state(false);
+  let attempt = $state(0);
+
+  $effect(() => {
+    const f = file;
+    void attempt;
+    failed = false;
+    let stale = false;
+    const e = entry;
+    loadLevel(f).then(
+      (l) => !stale && (loaded = { file: f, entry: e, level: l }),
+      () => !stale && (failed = true),
+    );
+    loadLevel(WORLD_FILE).then(
+      (w) => (world = w),
+      () => {},
+    );
+    return () => (stale = true);
+  });
+
+  const rows = live(
+    () => null,
+    () => db.regions.toArray(),
+  );
+  const index = $derived(indexStatuses(rows.current ?? []));
+  const regionTrips = live(
+    () => region,
+    () => (region ? db.trips.where('regionIds').equals(region).toArray() : []),
+  );
+  const tripList = $derived(
+    (regionTrips.current ?? []).filter((r): r is Trip => isLive<Trip>(r)).toSorted(compareTrips),
+  );
+  // follows the level on screen (which can lag the route while the next level loads)
+  const statusOf = (id: string) => (loaded?.entry ? index.own(id) : index.effective(id));
+
+  const count = $derived.by(() => {
+    if (entry) {
+      const c = countCountry(index, entry.iso3);
+      return t('count.country', {
+        x: c.been,
+        total: c.total,
+        unit: entry.subdivisionLabel[i18n.locale],
+        want: c.want,
+      });
+    }
+    const c = countWorld(index);
+    return t('count.world', { x: c.countries, other: c.otherTerritories, want: c.want });
+  });
+  const empty = $derived(
+    !entry &&
+      rows.current !== undefined &&
+      !rows.current.some((r) => 'status' in r && r.status !== 'none'),
+  );
+
+  const name = (p: { name_th: string; name_en: string }) =>
+    i18n.locale === 'th' ? p.name_th : p.name_en;
+  const countryProps = $derived(
+    entry && world?.features.find((f) => f.properties.id === entry.iso3)?.properties,
+  );
+  const selected = $derived(
+    level?.features.find((f) => f.properties.id === region)?.properties ?? null,
+  );
+
+  let view: MapView | undefined = $state();
+  let searchBox: RegionSearch | undefined = $state();
+
+  const select = (id: string) => navigate(mapHash(country, id));
+  async function drill(id: string) {
+    const target = countryEntry(id);
+    if (!target || entry) return;
+    // prefetch during the flight; not awaited: the old level stays up with a loading hint until it lands
+    loadLevel(target.file).catch(() => {});
+    const from = location.hash;
+    await view?.flyTo(id);
+    // the user went elsewhere (Esc, Back, another link) during the flight: don't yank them
+    if (location.hash !== from) return view?.cancelTransition();
+    navigate(mapHash(id));
+  }
+  function up() {
+    if (!entry) return;
+    view?.zoomOutNext(entry.iso3);
+    navigate(mapHash(null, entry.iso3));
+  }
+  const close = () => navigate(mapHash(country));
+  const setStatus = (id: string, s: Status) =>
+    setRegionStatus(id, s).then(ensurePersisted, () => showToast(t('map.statusFailed')));
+
+  // ---- first run (AC-F1) and backup reminder (AC-B5); both read device-only settings
+  const notices = live(
+    () => 0,
+    async () => {
+      const get = async (key: string) => (await db.settings.get(key))?.value as number | undefined;
+      const newest = await Promise.all(
+        [db.regions, db.trips, db.photos].map(
+          async (tb) =>
+            ((await tb.orderBy('updatedAt').last()) as { updatedAt: number } | undefined)
+              ?.updatedAt,
+        ),
+      );
+      const changes = [...newest, await get(LAST_IMPORT_KEY)].filter(
+        (n): n is number => n !== undefined,
+      );
+      return {
+        welcome: !(await db.settings.get(WELCOME_KEY)),
+        lastBackupAt: await get(LAST_BACKUP_KEY),
+        snoozedUntil: await get(SNOOZE_KEY),
+        lastChangeAt: changes.length ? Math.max(...changes) : undefined,
+        liveTrips: await db.trips.filter((r) => isLive(r)).count(),
+      };
+    },
+  );
+  const remind = $derived(
+    notices.current !== undefined &&
+      !notices.current.welcome &&
+      shouldRemind({ now: Date.now(), ...notices.current }),
+  );
+  async function dismissWelcome() {
+    await db.settings.put({ key: WELCOME_KEY, value: Date.now() });
+    // the card's button is gone: continue on the map
+    document.querySelector<SVGPathElement>('.stage path.region[tabindex="0"]')?.focus();
+  }
+  const snooze = () => db.settings.put({ key: SNOOZE_KEY, value: Date.now() + SNOOZE });
+
+  function pick(p: Place) {
+    navigate(mapHash(p.parent, p.id));
+  }
+
+  function onkeydown(e: KeyboardEvent) {
+    const el = e.target as HTMLElement;
+    const typing = el.closest(
+      'input:not([type=radio], [type=checkbox]), textarea, select, [contenteditable]',
+    );
+    if (e.key === '/' && !typing) {
+      e.preventDefault();
+      searchBox?.focus();
+    } else if (e.key === 'Escape' && !typing && !document.querySelector('dialog[open]')) {
+      // close the panel first, then go up a level (AC-M2)
+      // read the URL, not props: the hashchange that updates them may still be queued
+      const r = parseHash(location.hash);
+      if (r.name === 'map' && r.region) close();
+      else up();
+    }
+  }
+</script>
+
+<svelte:window {onkeydown} />
+
+<TopBar>
+  {#snippet breadcrumb()}
+    <ol class="crumbs">
+      {#if entry}
+        <li><a href={mapHash(null, entry.iso3)}>{t('nav.world')}</a></li>
+        <li aria-current="page">{countryProps ? name(countryProps) : entry.iso3}</li>
+      {:else}
+        <li aria-current="page">{t('nav.world')}</li>
+      {/if}
+    </ol>
+  {/snippet}
+  {#snippet search()}
+    <RegionSearch bind:this={searchBox} onpick={pick} />
+  {/snippet}
+</TopBar>
+
+<main class="page">
+  <h1 class="visually-hidden">
+    {entry && countryProps ? t('map.country', { name: name(countryProps) }) : t('map.world')}
+  </h1>
+  {#if failed}
+    <div class="state" role="alert">
+      <p>{t('map.loadError')}</p>
+      <button class="btn btn-primary" onclick={() => attempt++}>{t('common.retry')}</button>
+    </div>
+  {:else if !loaded}
+    <p class="state" role="status">{t('map.loading')}</p>
+  {:else}
+    <div class="stage">
+      {#if notices.current?.welcome}<Welcome onclose={dismissWelcome} />{/if}
+      <MapView
+        bind:this={view}
+        level={loaded.level}
+        entry={loaded.entry}
+        label={entry && countryProps
+          ? t('map.country', { name: name(countryProps) })
+          : t('map.world')}
+        {statusOf}
+        selected={region}
+        onselect={select}
+        onstatus={setStatus}
+        ondrill={drill}
+        onup={up}
+        autofocus={notices.current?.welcome === false}
+      />
+      <button
+        class="btn btn-icon reset"
+        onclick={() => view?.resetView()}
+        aria-label={t('map.reset')}
+        title={t('map.reset')}
+      >
+        <RotateCcw size={20} aria-hidden="true" />
+      </button>
+      {#if remind}
+        <BackupReminder never={notices.current?.lastBackupAt === undefined} onlater={snooze} />
+      {:else if empty && !notices.current?.welcome}<p class="hint">{t('map.empty')}</p>{/if}
+      <!-- the previous level stays on screen (and mounted, for the transition) while the next one loads -->
+      {#if !level}<p class="hint" role="status">{t('map.loading')}</p>{/if}
+      <Legend {count} hint={t('map.keys')} />
+    </div>
+    {#if selected}
+      {@const isCountry = !entry}
+      <RegionPanel
+        place={selected}
+        own={index.own(selected.id)}
+        shown={statusOf(selected.id)}
+        childCount={isCountry ? index.childCounts(selected.id)[statusOf(selected.id)] : 0}
+        explore={isCountry && countryEntry(selected.id)
+          ? countCountry(index, selected.id)
+          : undefined}
+        trips={tripList}
+        onstatus={(s) => setStatus(selected.id, s)}
+        onexplore={() => drill(selected.id)}
+        onclose={close}
+      />
+    {/if}
+  {/if}
+</main>
+
+<style>
+  .page {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .stage {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+  }
+  .state {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    gap: var(--space-3);
+    height: 100%;
+    margin: 0;
+    color: var(--muted);
+  }
+  .reset {
+    position: absolute;
+    top: var(--space-4);
+    left: var(--space-4);
+    background: var(--surface);
+  }
+  .hint {
+    position: absolute;
+    top: var(--space-4);
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+    padding: var(--space-2) var(--space-4);
+    background: var(--surface);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-1);
+    pointer-events: none;
+  }
+  .crumbs {
+    display: flex;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .crumbs li + li::before {
+    content: '›';
+    margin-right: var(--space-2);
+    color: var(--muted);
+  }
+  .crumbs a {
+    color: var(--primary);
+  }
+</style>

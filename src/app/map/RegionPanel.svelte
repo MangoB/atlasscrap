@@ -1,0 +1,245 @@
+<script lang="ts">
+  import X from '@lucide/svelte/icons/x';
+  import Plus from '@lucide/svelte/icons/plus';
+  import type { Status } from '../../lib/db/schema';
+  import { countryEntry, type RegionProps } from '../../lib/geo/load';
+  import { i18n, t } from '../../lib/i18n/index.svelte';
+  import type { CountryCounts } from '../../lib/stats/status';
+  import type { Trip } from '../../lib/db/schema';
+  import { displayYear } from '../../lib/dates';
+  import { defaultTitle } from '../../lib/trips';
+  import { prefs } from '../prefs.svelte';
+  import { loadPlaces, type Place } from './search-index';
+
+  interface Props {
+    place: RegionProps;
+    own: Status;
+    shown: Status; // effective status (country = max with its provinces)
+    childCount: number; // provinces that raise `shown` above `own`
+    explore?: CountryCounts; // set at world level for countries with province data
+    trips: Trip[]; // newest first
+    onstatus: (s: Status) => void;
+    onexplore: () => void;
+    onclose: () => void;
+  }
+  let { place, own, shown, childCount, explore, trips, onstatus, onexplore, onclose }: Props =
+    $props();
+
+  const STATUSES: Status[] = ['visited', 'lived', 'want', 'none'];
+  const unit = $derived(countryEntry(place.id)?.subdivisionLabel[i18n.locale] ?? '');
+  const [main, other] = $derived(
+    i18n.locale === 'th' ? [place.name_th, place.name_en] : [place.name_en, place.name_th],
+  );
+  // untitled trips use the same suggested name as the trip editor (all of the trip's places)
+  let places = $state.raw<Map<string, Place>>(new Map());
+  loadPlaces().then(
+    (list) => (places = new Map(list.map((p) => [p.id, p]))),
+    () => {},
+  );
+  const tripName = (trip: Trip, year: number) =>
+    trip.title ||
+    defaultTitle(
+      (places.size ? trip.regionIds : [place.id]).map((id) => {
+        const p = id === place.id ? place : places.get(id);
+        return p ? (i18n.locale === 'th' ? p.name_th : p.name_en) : main;
+      }),
+      year,
+    );
+</script>
+
+<aside aria-labelledby="panel-title">
+  <header>
+    <div>
+      <h2 id="panel-title">{main}</h2>
+      <p class="other" lang={i18n.locale === 'th' ? 'en' : 'th'}>{other}</p>
+    </div>
+    <button
+      class="btn btn-icon"
+      onclick={onclose}
+      aria-label={t('common.close')}
+      title={t('common.close')}
+    >
+      <X size={20} aria-hidden="true" />
+    </button>
+  </header>
+
+  <fieldset>
+    <legend>{t('panel.status')}</legend>
+    {#each STATUSES as s (s)}
+      <label class="status {s}">
+        <input
+          type="radio"
+          name="status"
+          value={s}
+          checked={own === s}
+          onchange={() => onstatus(s)}
+        />
+        <span class="swatch" aria-hidden="true"></span>
+        {t(`status.${s}`)}
+      </label>
+    {/each}
+  </fieldset>
+  {#if shown !== own && childCount}
+    <p class="derived">
+      {t('panel.derived', { status: t(`status.${shown}`), n: childCount, unit })}
+    </p>
+  {/if}
+
+  <section class="trips" aria-labelledby="panel-trips">
+    <h3 id="panel-trips">{t('panel.trips')}</h3>
+    {#if trips.length}
+      <ul>
+        {#each trips as trip (trip.id)}
+          {@const year = displayYear(trip.year, i18n.locale, prefs.era)}
+          <li>
+            <a href="#/trip/{trip.id}">{tripName(trip, year)}</a>
+            <span class="year">{year}</span>
+          </li>
+        {/each}
+      </ul>
+    {:else}
+      <p class="none">{t('panel.noTrips')}</p>
+    {/if}
+  </section>
+
+  <div class="actions">
+    {#if explore}
+      <button class="btn" onclick={onexplore}>
+        {t('panel.explore', { unit, x: explore.been, total: explore.total })}
+      </button>
+    {/if}
+    <a class="btn" href="#/trip/new?regions={encodeURIComponent(place.id)}">
+      <Plus size={18} aria-hidden="true" />
+      {t('panel.newTrip')}
+    </a>
+  </div>
+</aside>
+
+<style>
+  /* beside the map, not over it: the selected region always stays visible */
+  aside {
+    flex: none;
+    width: 340px;
+    overflow: auto;
+    padding: var(--space-4);
+    background: var(--surface);
+    border-left: 1px solid var(--line);
+  }
+  /* narrow screens: a bottom sheet over the lower half, the map keeps its full width */
+  @media (max-width: 700px) {
+    aside {
+      position: absolute;
+      inset: auto 0 0;
+      width: auto;
+      max-height: 50%;
+      border-left: 0;
+      border-top: 1px solid var(--line);
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+      box-shadow: var(--shadow-2);
+      z-index: 5;
+    }
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+    gap: var(--space-2);
+  }
+  h2 {
+    margin: 0;
+    font-size: 20px;
+  }
+  .other {
+    margin: 0;
+    color: var(--muted);
+  }
+  fieldset {
+    margin: var(--space-4) 0 0;
+    padding: 0;
+    border: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-2);
+  }
+  legend {
+    margin-bottom: var(--space-2);
+    font-weight: 600;
+  }
+  .status {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2);
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius);
+    cursor: pointer;
+  }
+  .status:has(input:checked) {
+    border-color: var(--primary);
+    box-shadow: inset 0 0 0 1px var(--primary);
+  }
+  .swatch {
+    width: 16px;
+    height: 16px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--map-country-border);
+    background: var(--map-none);
+  }
+  .visited .swatch {
+    background: var(--map-visited);
+  }
+  .lived .swatch {
+    background: var(--map-lived);
+  }
+  .want .swatch {
+    background: repeating-linear-gradient(
+      45deg,
+      var(--map-want) 0 3px,
+      var(--map-want-stripe) 3px 4.5px
+    );
+  }
+  .derived {
+    margin: var(--space-2) 0 0;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .trips h3 {
+    margin: var(--space-4) 0 var(--space-2);
+    font-size: 16px;
+  }
+  .trips ul {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .trips li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  .trips a {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--primary);
+  }
+  .year,
+  .none {
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .none {
+    margin: 0;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+  }
+  a.btn {
+    color: var(--ink);
+    text-decoration: none;
+  }
+</style>

@@ -1,0 +1,242 @@
+<script lang="ts">
+  import TopBar from '../components/TopBar.svelte';
+  import { db, isLive, type RegionState, type Trip } from '../../lib/db/schema';
+  import { live } from '../../lib/db/live.svelte';
+  import { isKnownRegion } from '../../lib/geo/regions';
+  import { i18n, setLocale, t } from '../../lib/i18n/index.svelte';
+  import { prefs, setEra } from '../prefs.svelte';
+  import BackupSection from './BackupSection.svelte';
+  import StorageSection from './StorageSection.svelte';
+
+  let backup: BackupSection;
+
+  // ids kept from a backup or another map version: stored, never counted (§2.1)
+  const unknown = live(
+    () => 0,
+    async () => {
+      // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local, returned as an array
+      const ids = new Set<string>();
+      for (const r of await db.regions.toArray())
+        if (isLive<RegionState>(r) && r.status !== 'none' && !isKnownRegion(r.regionId))
+          ids.add(r.regionId);
+      for (const tr of await db.trips.toArray())
+        if (isLive<Trip>(tr)) for (const id of tr.regionIds) if (!isKnownRegion(id)) ids.add(id);
+      return [...ids].sort();
+    },
+  );
+
+  // ---- clear everything (settings too: the app starts fresh, with the welcome card)
+  let confirm: HTMLDialogElement;
+  let clearing = $state(false);
+  let clearFailed = $state(false);
+  async function clearAll() {
+    clearing = true;
+    confirm.close();
+    db.close();
+    try {
+      await db.delete();
+    } catch {
+      clearing = false;
+      clearFailed = true;
+      return;
+    }
+    location.replace('#/map');
+    location.reload();
+  }
+</script>
+
+<TopBar />
+<main class="settings">
+  <h1>{t('nav.settings')}</h1>
+
+  <section class="card" aria-labelledby="general-title">
+    <h2 id="general-title">{t('settings.general')}</h2>
+    <fieldset>
+      <legend>{t('lang.label')}</legend>
+      <label>
+        <input
+          type="radio"
+          name="lang"
+          checked={i18n.locale === 'th'}
+          onchange={() => setLocale('th')}
+        /> ไทย
+      </label>
+      <label>
+        <input
+          type="radio"
+          name="lang"
+          checked={i18n.locale === 'en'}
+          onchange={() => setLocale('en')}
+        /> English
+      </label>
+    </fieldset>
+    <fieldset>
+      <legend>{t('settings.era')}</legend>
+      <label>
+        <input type="radio" name="era" checked={prefs.era === 'be'} onchange={() => setEra('be')} />
+        {t('settings.eraBe')}
+      </label>
+      <label>
+        <input type="radio" name="era" checked={prefs.era === 'ce'} onchange={() => setEra('ce')} />
+        {t('settings.eraCe')}
+      </label>
+      <p class="hint">{t('settings.eraHint')}</p>
+    </fieldset>
+  </section>
+
+  <BackupSection bind:this={backup} />
+  <StorageSection />
+
+  {#if unknown.current?.length}
+    <section class="card" aria-labelledby="unknown-title">
+      <h2 id="unknown-title">{t('settings.unknown')}</h2>
+      <p class="hint">{t('settings.unknownHint')}</p>
+      <ul class="ids">
+        {#each unknown.current as id (id)}<li><code>{id}</code></li>{/each}
+      </ul>
+    </section>
+  {/if}
+
+  <section class="card" aria-labelledby="danger-title">
+    <h2 id="danger-title">{t('settings.clear')}</h2>
+    <p class="hint">{t('settings.clearHint')}</p>
+    <div>
+      <button
+        type="button"
+        class="btn btn-danger"
+        disabled={clearing}
+        onclick={() => confirm.showModal()}
+      >
+        {t('settings.clearButton')}
+      </button>
+    </div>
+    {#if clearFailed}<p role="alert" class="error">{t('settings.clearFailed')}</p>{/if}
+  </section>
+
+  <section class="card" aria-labelledby="about-title">
+    <h2 id="about-title">{t('settings.about')}</h2>
+    <p>{t('settings.privacy')}</p>
+    <ul class="credits">
+      <li>
+        {t('settings.creditMap')}
+        <a href="https://www.naturalearthdata.com/" rel="noopener noreferrer" target="_blank">
+          Natural Earth
+        </a>
+        ({t('settings.publicDomain')})
+      </li>
+      <li>libheif-js (LGPL-3.0), {t('settings.creditHeic')}</li>
+      <li>Noto Sans Thai (SIL OFL 1.1), Lucide icons (ISC)</li>
+      <li>
+        Svelte, d3, topojson-client, Dexie, valibot, zip.js, exifr (MIT / ISC / Apache-2.0 /
+        BSD-3-Clause)
+      </li>
+    </ul>
+    <p><a href="/THIRD_PARTY_LICENSES.txt" target="_blank">{t('settings.licenses')}</a></p>
+  </section>
+</main>
+
+<dialog bind:this={confirm} aria-labelledby="clear-title">
+  <h2 id="clear-title">{t('settings.clearTitle')}</h2>
+  <p>{t('settings.clearBody')}</p>
+  <p>
+    <button
+      type="button"
+      class="link"
+      onclick={() => {
+        confirm.close();
+        void backup.runExport();
+      }}
+    >
+      {t('backup.exportFirst')}
+    </button>
+  </p>
+  <div class="dialog-actions">
+    <!-- autofocus: the safe choice is focused first -->
+    <!-- svelte-ignore a11y_autofocus -->
+    <button type="button" class="btn" autofocus onclick={() => confirm.close()}>
+      {t('common.cancel')}
+    </button>
+    <button type="button" class="btn btn-danger" onclick={clearAll}>
+      {t('settings.clearConfirm')}
+    </button>
+  </div>
+</dialog>
+
+<style>
+  .settings {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    display: grid;
+    align-content: start;
+    gap: var(--space-5);
+    padding: var(--space-4);
+  }
+  h1 {
+    margin: 0;
+  }
+  .card {
+    display: grid;
+    gap: var(--space-2);
+    max-width: 720px;
+  }
+  h2 {
+    margin: 0;
+    font-size: 20px;
+  }
+  p {
+    margin: 0;
+  }
+  .hint {
+    color: var(--muted);
+    font-size: 14px;
+  }
+  fieldset {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  legend {
+    font-weight: 600;
+    margin-bottom: var(--space-1);
+  }
+  .error {
+    color: var(--danger);
+  }
+  .ids {
+    margin: 0;
+    padding-left: 1.2em;
+  }
+  .credits {
+    margin: 0;
+    padding-left: 1.2em;
+    display: grid;
+    gap: var(--space-1);
+    font-size: 14px;
+  }
+  .link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--primary);
+    text-decoration: underline;
+    font: inherit;
+    cursor: pointer;
+  }
+  dialog {
+    max-width: 440px;
+    border: 0;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-2);
+  }
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.4);
+  }
+  .dialog-actions {
+    display: flex;
+    justify-content: end;
+    gap: var(--space-2);
+  }
+</style>

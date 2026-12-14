@@ -1,21 +1,54 @@
 <script lang="ts">
-  import { i18n, setLocale, t } from '../lib/i18n/index.svelte';
+  import MapPage from './map/MapPage.svelte';
+  import TripPage from './trip/TripPage.svelte';
+  import { t } from '../lib/i18n/index.svelte';
+  import TopBar from './components/TopBar.svelte';
+  import { db } from '../lib/db/schema';
+  import { showToast } from './components/toast.svelte';
+
+  // another tab cleared the data (or a newer version upgraded it): Dexie closes this connection
+  db.on('versionchange', () => {
+    // and stays closed: a stale tab must not reopen (and so recreate) a database cleared elsewhere
+    db.close({ disableAutoOpen: true });
+    showToast(
+      t('common.dataChanged'),
+      { label: t('common.reload'), run: () => location.reload() },
+      24 * 3_600_000,
+      'versionchange',
+    );
+  });
+  // settings carries the zip library: loaded only when opened
+  const settingsPage = () => import('./settings/SettingsPage.svelte');
+  import Toasts from './components/Toasts.svelte';
+  import { router } from './router.svelte';
 </script>
 
-<main>
-  <h1>AtlasScrap</h1>
-  <p>{t('app.tagline')}</p>
-  <p class="muted">{t('app.comingSoon')}</p>
-  <button onclick={() => setLocale(i18n.locale === 'th' ? 'en' : 'th')}>{t('lang.switch')}</button>
-</main>
+<div class="app">
+  {#if router.route.name === 'map'}
+    <MapPage country={router.route.country} region={router.route.region} />
+  {:else if router.route.name === 'trip'}
+    <!-- keyed: a different trip is a fresh page (no state carried over) -->
+    {#key router.route.id ?? `new:${router.visit}`}
+      <TripPage id={router.route.id} regions={router.route.regions} />
+    {/key}
+  {:else}
+    {#await settingsPage() then { default: SettingsPage }}
+      <SettingsPage />
+    {:catch}
+      <TopBar />
+      <p class="load-failed" role="alert">{t('common.loadFailed')}</p>
+    {/await}
+  {/if}
+  <Toasts />
+</div>
 
 <style>
-  main {
-    max-width: 40rem;
-    margin: 4rem auto;
-    padding: 0 1rem;
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
   }
-  .muted {
-    color: #6b7280;
+  .load-failed {
+    padding: var(--space-4);
   }
 </style>

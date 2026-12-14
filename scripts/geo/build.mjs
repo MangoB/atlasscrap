@@ -74,3 +74,7 @@ for (const c of registry.countries) {
   await write(c.iso3, collection(features), '20%');
   await write(`${c.iso3}.hi`, collection(features), '40%');
 }
+
+const { idsSource, IDS_FILE } = await import('./ids.mjs');
+await writeFile(IDS_FILE, await idsSource());
+console.log('src/lib/geo/ids.ts');

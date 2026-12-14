@@ -1,0 +1,587 @@
+<script lang="ts">
+  import { geoPath, geoTransform, type GeoProjection } from 'd3-geo';
+  import { select } from 'd3-selection';
+  import 'd3-transition';
+  import {
+    zoom,
+    zoomIdentity,
+    zoomTransform,
+    type ZoomBehavior,
+    type ZoomTransform,
+  } from 'd3-zoom';
+  import { untrack } from 'svelte';
+  import type { Status } from '../../lib/db/schema';
+  import { makeProjection, type CountryEntry, type Level } from '../../lib/geo/load';
+  import { i18n, t } from '../../lib/i18n/index.svelte';
+
+  interface Props {
+    level: Level;
+    entry?: CountryEntry; // undefined = world
+    label: string;
+    statusOf: (id: string) => Status;
+    statusText?: (id: string) => string; // tooltip/label override, e.g. "in this trip" when picking
+    selected: string | null;
+    onselect: (id: string) => void;
+    onstatus?: (id: string, status: Status) => void;
+    ondrill?: (id: string) => void;
+    onup?: () => void;
+    autofocus?: boolean; // false: a new level does not pull focus from the page (e.g. the welcome card)
+  }
+  let {
+    level,
+    entry,
+    label,
+    statusOf,
+    statusText,
+    selected,
+    onselect,
+    onstatus,
+    ondrill,
+    onup,
+    autofocus = true,
+  }: Props = $props();
+
+  const WIDTH = 1000;
+  const PAD = 16;
+  const MIN_HIT = 6; // regions smaller than this (viewBox units) get an invisible hit circle
+  const HIT_PX = 16; // its diameter on screen, whatever the zoom or window size
+  const KEY_STATUS: Record<string, Status> = {
+    '1': 'visited',
+    '2': 'lived',
+    '3': 'want',
+    '0': 'none',
+  };
+
+  // Project once per level; zoom only moves the camera <g> (no re-projection, no state per frame).
+  const scene = $derived.by(() => {
+    const projection = makeProjection(entry);
+    const subject = entry
+      ? { type: 'FeatureCollection' as const, features: level.features }
+      : { type: 'Sphere' as const };
+    projection.fitWidth(WIDTH - 2 * PAD, subject);
+    const path = geoPath(projection);
+    const [[, y0], [, y1]] = path.bounds(subject);
+    projection.translate([projection.translate()[0] + PAD, projection.translate()[1] - y0 + PAD]);
+    const regions = level.features.map((f) => {
+      const [[bx0, by0], [bx1, by1]] = path.bounds(f);
+      const small = Math.max(bx1 - bx0, by1 - by0) < MIN_HIT;
+      return { id: f.properties.id, p: f.properties, d: path(f) ?? '', small, c: path.centroid(f) };
+    });
+    const height = y1 - y0 + 2 * PAD;
+    return {
+      entry,
+      projection,
+      path,
+      height,
+      inset: makeInset(height),
+      sphere: entry ? null : path({ type: 'Sphere' }),
+      regions,
+      borders: path(level.borders) ?? '',
+      outline: path(level.outline) ?? '',
+    };
+  });
+
+  // Enlarged copy of tiny neighbouring regions (Bangkok and vicinity) drawn in an empty corner.
+  // The copies are click targets only: keyboard and screen readers use the real paths (counted once).
+  function makeInset(height: number) {
+    const spec = entry?.inset;
+    if (!spec) return null;
+    const features = level.features.filter((f) => spec.ids.includes(f.properties.id));
+    const [fx, fy, fw] = spec.box;
+    const box = { x: fx * WIDTH, y: fy * height, size: fw * WIDTH };
+    const proj = makeProjection(entry).fitExtent(
+      [
+        [box.x + box.size * 0.05, box.y + box.size * 0.15],
+        [box.x + box.size * 0.95, box.y + box.size * 0.95],
+      ],
+      { type: 'FeatureCollection', features },
+    );
+    const path = geoPath(proj);
+    return {
+      ...box,
+      label: spec.label,
+      regions: features.map((f) => ({ id: f.properties.id, d: path(f) ?? '' })),
+    };
+  }
+
+  // Keyboard order: names sorted for the current language.
+  const order = $derived.by(() => {
+    const collator = new Intl.Collator(i18n.locale);
+    const key = i18n.locale === 'th' ? 'name_th' : 'name_en';
+    return scene.regions.map((r) => r.p).toSorted((a, b) => collator.compare(a[key], b[key]));
+  });
+
+  let focusId = $state<string | null>(null);
+  const tabStop = $derived(
+    focusId && scene.regions.some((r) => r.id === focusId)
+      ? focusId
+      : selected && scene.regions.some((r) => r.id === selected)
+        ? selected
+        : (order[0]?.id ?? null),
+  );
+
+  const nameOf = (p: { name_th: string; name_en: string }) =>
+    i18n.locale === 'th' ? `${p.name_th} (${p.name_en})` : `${p.name_en} (${p.name_th})`;
+  const describe = (id: string, p: { name_th: string; name_en: string }) =>
+    `${nameOf(p)} · ${statusText ? statusText(id) : t(`status.${statusOf(id)}`)}`;
+
+  // text is derived, so it follows status and language changes while the tip is open
+  let tip = $state<{ id: string; x: number; y: number } | null>(null);
+  const tipText = $derived.by(() => {
+    const p = tip && propsOf(tip.id);
+    return p ? describe(tip!.id, p) : '';
+  });
+  let svg: SVGSVGElement;
+  let camera: SVGGElement;
+  let z: ZoomBehavior<SVGSVGElement, unknown>;
+  let hits: SVGCircleElement[] = [];
+  let k = 1;
+
+  function sizeHits() {
+    const unitsPerPx = WIDTH / (svg.clientWidth || WIDTH);
+    for (const h of hits) h.setAttribute('r', String(((HIT_PX / 2) * unitsPerPx) / k));
+  }
+
+  function zoomable(el: SVGSVGElement) {
+    z = zoom<SVGSVGElement, unknown>()
+      .scaleExtent([1, 40])
+      .on('zoom', (e) => {
+        if (!camera) return; // a transition can still tick after unmount
+        k = e.transform.k;
+        camera.setAttribute('transform', e.transform.toString());
+        sizeHits();
+        tip = null;
+      });
+    select(el).call(z).on('dblclick.zoom', null);
+    return () => {
+      select(el).interrupt().on('.zoom', null);
+    };
+  }
+
+  // New level: back to the full view, refresh the small-region hit list, keep keyboard focus in the map.
+  $effect(() => {
+    void scene;
+    untrack(() => {
+      const hadFocus =
+        svg.contains(document.activeElement) ||
+        (document.activeElement === document.body && (inMap || autofocus));
+      // panning stops with the map's edge at the middle of the view (never dragged fully away)
+      z?.translateExtent([
+        [-WIDTH / 2, -scene.height / 2],
+        [WIDTH * 1.5, scene.height * 1.5],
+      ]);
+      const from = transition;
+      transition = null;
+      cancelAnimationFrame(raf); // an unfinished morph or zoom-out belongs to the old level
+      morphing = false;
+      if (z) z.transform(select(svg).interrupt(), zoomIdentity);
+      if (from?.kind === 'morph' && entry && !from.entry) morph(from);
+      else if (from?.kind === 'out' && !entry) zoomOutFrom(from.id);
+      lastScene = scene;
+      hits = [...svg.querySelectorAll<SVGCircleElement>('circle.hit')];
+      sizeHits();
+      if (hadFocus) svg.querySelector<SVGPathElement>('path.region[tabindex="0"]')?.focus();
+    });
+  });
+  $effect(() => () => cancelAnimationFrame(raf));
+  $effect(() => {
+    const ro = new ResizeObserver(sizeHits);
+    ro.observe(svg);
+    return () => ro.disconnect();
+  });
+
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---- level transitions (§3.1: fly to the country, then morph projections; reduced motion = instant) ----
+  type Pending =
+    | {
+        kind: 'morph';
+        entry: CountryEntry | undefined;
+        projection: GeoProjection;
+        camera: ZoomTransform;
+        // stage size before the level change (the side panel closes with it and the stage widens)
+        cw: number;
+        ch: number;
+      }
+    | { kind: 'out'; id: string };
+  let transition: Pending | null = null;
+  let lastScene: typeof scene | null = null;
+  let morphing = $state(false);
+  let raf = 0;
+
+  const fitTransform = (id: string) => {
+    const f = level.features.find((x) => x.properties.id === id);
+    if (!f) return zoomIdentity;
+    const [[x0, y0], [x1, y1]] = scene.path.bounds(f);
+    const k = Math.min(40, 0.9 / Math.max((x1 - x0) / WIDTH, (y1 - y0) / scene.height));
+    return zoomIdentity
+      .translate(WIDTH / 2, scene.height / 2)
+      .scale(k)
+      .translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
+  };
+
+  /** Flies the camera onto a region, then the next level change morphs into it. */
+  export async function flyTo(id: string) {
+    if (reduced()) return;
+    const start = scene;
+    await select(svg)
+      .transition()
+      .duration(700)
+      .call(z.transform, fitTransform(id))
+      .end()
+      .catch(() => {});
+    // the level changed (or the map unmounted) during the flight: nothing to morph from
+    if (!camera || scene !== start) return;
+    transition = {
+      kind: 'morph',
+      entry,
+      projection: scene.projection,
+      camera: zoomTransform(svg), // where the camera really is (a wheel/drag may have moved it)
+      cw: svg.clientWidth,
+      ch: svg.clientHeight,
+    };
+  }
+
+  /** Drops a pending level transition (the drill was abandoned). */
+  export function cancelTransition() {
+    transition = null;
+  }
+
+  /** The next level change (to the world) starts zoomed on this country and zooms out. */
+  export function zoomOutNext(id: string) {
+    if (!reduced()) transition = { kind: 'out', id };
+  }
+
+  function zoomOutFrom(id: string) {
+    z.transform(select(svg), fitTransform(id));
+    // start after the new level's first paint, so its render does not eat the animation's frames
+    raf = requestAnimationFrame(() =>
+      select(svg).transition().duration(600).call(z.transform, zoomIdentity),
+    );
+  }
+
+  const ease = (u: number) => u * u * (3 - 2 * u);
+
+  // Paths are rewritten directly (not through state) each frame; the scene's own `d` is restored at the end.
+  function morph({
+    projection: fromProj,
+    camera,
+    cw: cw0,
+    ch: ch0,
+  }: Extract<Pending, { kind: 'morph' }>) {
+    const to = scene.projection;
+    const nodes = [...svg.querySelectorAll<SVGPathElement>('path.region')];
+    const features = nodes.map((n) => level.features.find((f) => f.properties.id === n.dataset.id));
+    const final = scene.regions.map((r) => r.d);
+    // the levels' viewBoxes differ in height; map old viewBox units to screen, then to new units
+    // (preserveAspectRatio xMidYMid meet)
+    const cw = svg.clientWidth;
+    const ch = svg.clientHeight;
+    const fit = (h: number, cw: number, ch: number) => {
+      const s = Math.min(cw / WIDTH, ch / h);
+      return { s, ox: (cw - WIDTH * s) / 2, oy: (ch - h * s) / 2 };
+    };
+    // the svg's left/top edge stays put when the panel closes, so only the size differs
+    const v0 = fit(lastScene?.height ?? scene.height, cw0, ch0);
+    const v1 = fit(scene.height, cw, ch);
+    const remap = (x: number, y: number) => [
+      (v0.ox + v0.s * x - v1.ox) / v1.s,
+      (v0.oy + v0.s * y - v1.oy) / v1.s,
+    ];
+    morphing = true;
+    const t0 = performance.now();
+    const frame = (now: number) => {
+      const a = ease(Math.min(1, (now - t0) / 450));
+      const path = geoPath(
+        geoTransform({
+          point(x, y) {
+            const p = fromProj([x, y])!;
+            const q = to([x, y])!;
+            const [cx, cy] = camera.apply(p);
+            const [sx, sy] = remap(cx, cy);
+            this.stream.point(sx * (1 - a) + q[0] * a, sy * (1 - a) + q[1] * a);
+          },
+        }),
+      );
+      nodes.forEach((n, i) => {
+        const f = features[i];
+        if (f) n.setAttribute('d', path(f) ?? '');
+      });
+      if (a < 1) raf = requestAnimationFrame(frame);
+      else {
+        nodes.forEach((n, i) => n.setAttribute('d', final[i]));
+        morphing = false;
+      }
+    };
+    frame(t0); // first frame now, before the browser paints the final `d`
+  }
+  export function resetView() {
+    select(svg)
+      .transition()
+      .duration(reduced() ? 0 : 400)
+      .call(z.transform, zoomIdentity);
+  }
+
+  const regionId = (e: Event) =>
+    (e.target as Element).closest?.<SVGElement>('[data-id]')?.dataset.id ?? null;
+  const propsOf = (id: string) => scene.regions.find((r) => r.id === id)?.p;
+
+  function onpointerover(e: PointerEvent) {
+    const id = regionId(e);
+    const p = id && propsOf(id);
+    tip = id && p ? { id, x: e.clientX, y: e.clientY } : null;
+  }
+  function onpointermove(e: PointerEvent) {
+    if (tip) tip = { ...tip, x: e.clientX, y: e.clientY };
+  }
+  let inMap = false; // keyboard focus was in the map when it last moved
+  function onfocusin(e: FocusEvent) {
+    inMap = true;
+    const id = regionId(e);
+    const p = id && propsOf(id);
+    if (!id || !p) return;
+    focusId = id;
+    const r = (e.target as Element).getBoundingClientRect();
+    tip = { id, x: r.left + r.width / 2, y: r.top };
+  }
+  // Double-click is read from the click count, with the id of the FIRST click: selecting can
+  // open the side panel and move the map, so the second click may land on another shape.
+  let firstClick: string | null = null;
+  function onclick(e: MouseEvent) {
+    const id = regionId(e);
+    if (e.detail === 2 && firstClick) return ondrill?.(firstClick);
+    firstClick = id;
+    if (id) onselect(id);
+  }
+
+  function move(step: number) {
+    const i = order.findIndex((p) => p.id === tabStop);
+    const next = order[(i + step + order.length) % order.length];
+    focusId = next.id;
+    svg.querySelector<SVGPathElement>(`path.region[data-id="${next.id}"]`)?.focus();
+  }
+
+  function onkeydown(e: KeyboardEvent) {
+    const id = regionId(e);
+    if (e.key === 'Backspace') {
+      e.preventDefault();
+      return onup?.();
+    }
+    if (!id) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      move(1);
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      move(-1);
+    } else if (e.key === 'Enter' && e.shiftKey) {
+      e.preventDefault();
+      ondrill?.(id);
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onselect(id);
+    } else if (e.key in KEY_STATUS && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      if (!onstatus) return;
+      onstatus(id, KEY_STATUS[e.key]);
+    }
+  }
+</script>
+
+<div class="map">
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions (events delegated from the focusable region paths) -->
+  <svg
+    bind:this={svg}
+    {@attach zoomable}
+    viewBox="0 0 {WIDTH} {scene.height}"
+    role="group"
+    aria-label={label}
+    class:morphing
+    {onpointerover}
+    {onpointermove}
+    onpointerleave={() => (tip = null)}
+    {onclick}
+    {onkeydown}
+    {onfocusin}
+    onfocusout={(e) => {
+      tip = null;
+      // focus moving to another element leaves the map; a removed path (level change) does not
+      if (e.relatedTarget) inMap = svg.contains(e.relatedTarget as Node);
+    }}
+  >
+    <defs>
+      <pattern
+        id="want-hatch"
+        patternUnits="userSpaceOnUse"
+        width="4"
+        height="4"
+        patternTransform="rotate(45)"
+      >
+        <rect width="4" height="4" fill="var(--map-want)" />
+        <line x1="0" y1="0" x2="0" y2="4" stroke="var(--map-want-stripe)" stroke-width="1.5" />
+      </pattern>
+    </defs>
+    <g bind:this={camera}>
+      {#if scene.sphere}<path class="sphere" d={scene.sphere} />{/if}
+      {#each scene.regions as r (r.id)}
+        {@const status = statusOf(r.id)}
+        <path
+          class="region {status}"
+          class:selected={r.id === selected}
+          d={r.d}
+          data-id={r.id}
+          role="button"
+          tabindex={r.id === tabStop ? 0 : -1}
+          aria-label={describe(r.id, r.p)}
+          aria-current={r.id === selected ? 'true' : undefined}
+        />
+      {/each}
+      <path class="borders" class:country={!entry} d={scene.borders} />
+      <path class="outline" d={scene.outline} />
+      {#each scene.regions as r (r.id)}
+        {#if r.small}
+          <circle class="hit" data-id={r.id} cx={r.c[0]} cy={r.c[1]} r="0" />
+        {/if}
+      {/each}
+      {#if scene.inset}
+        {@const inset = scene.inset}
+        <g class="inset" aria-hidden="true">
+          <rect x={inset.x} y={inset.y} width={inset.size} height={inset.size} rx="8" />
+          <text
+            x={inset.x + inset.size * 0.04}
+            y={inset.y + inset.size * 0.1}
+            font-size={inset.size * 0.075}
+          >
+            {inset.label[i18n.locale]}
+          </text>
+          {#each inset.regions as r (r.id)}
+            <path
+              class="copy {statusOf(r.id)}"
+              class:selected={r.id === selected}
+              d={r.d}
+              data-id={r.id}
+            />
+          {/each}
+        </g>
+      {/if}
+      {#each scene.regions as r (r.id)}
+        {#if r.id === selected}<path class="selection" d={r.d} />{/if}
+      {/each}
+    </g>
+  </svg>
+  {#if tip && !morphing}
+    <div class="tip" role="presentation" style:left="{tip.x}px" style:top="{tip.y}px">
+      {tipText}
+    </div>
+  {/if}
+</div>
+
+<style>
+  .map {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background: var(--map-water);
+  }
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+    touch-action: none;
+  }
+  .sphere {
+    fill: var(--map-water);
+  }
+  .region,
+  .copy {
+    fill: var(--map-none);
+    cursor: pointer;
+    outline: none;
+  }
+  .copy.visited,
+  .region.visited {
+    fill: var(--map-visited);
+  }
+  .copy.lived,
+  .region.lived {
+    fill: var(--map-lived);
+  }
+  .copy.want,
+  .region.want {
+    fill: url(#want-hatch);
+  }
+  .copy:hover,
+  .region:hover {
+    filter: brightness(0.92);
+  }
+  /* dashed so focus stays distinguishable from the (solid) selection outline */
+  .region:focus-visible {
+    stroke: var(--primary);
+    stroke-width: 3;
+    stroke-dasharray: 4 3;
+    vector-effect: non-scaling-stroke;
+  }
+  .borders,
+  .outline,
+  .selection {
+    fill: none;
+    pointer-events: none;
+    vector-effect: non-scaling-stroke;
+    stroke-linejoin: round;
+  }
+  .borders {
+    stroke: var(--map-border);
+    stroke-width: 0.75;
+  }
+  .borders.country,
+  .outline {
+    stroke: var(--map-country-border);
+    stroke-width: 0.5;
+  }
+  .selection {
+    stroke: var(--ink);
+    stroke-width: 2.5;
+  }
+  .morphing .borders,
+  .morphing .outline,
+  .morphing .hit,
+  .morphing .inset,
+  .morphing .selection {
+    visibility: hidden;
+  }
+  .inset rect {
+    fill: var(--map-water);
+    stroke: var(--map-country-border);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+  .inset text {
+    fill: var(--ink); /* --muted on water is 4.37:1, under AC-Q2's 4.5:1 */
+  }
+  .inset .copy {
+    stroke: var(--map-border);
+    stroke-width: 0.75;
+    vector-effect: non-scaling-stroke;
+  }
+  .inset .copy.selected {
+    stroke: var(--ink);
+    stroke-width: 2.5;
+  }
+  .hit {
+    fill: transparent;
+    cursor: pointer;
+  }
+  .tip {
+    position: fixed;
+    z-index: 10;
+    transform: translate(-50%, calc(-100% - 12px));
+    pointer-events: none;
+    background: var(--ink);
+    color: #fff;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    max-width: min(320px, 90vw);
+  }
+</style>

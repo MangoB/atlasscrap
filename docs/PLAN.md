@@ -21,12 +21,12 @@
 
 **ต้องการจาก Mango:** สร้าง GitHub repo และเชื่อมกับโปรเจ็คนี้
 
-- [ ] Scaffold: Vite 8 + Svelte 5 + TypeScript, ESLint/Prettier, Vitest
-- [ ] โครงโฟลเดอร์ตาม ARCHITECTURE §3
-- [ ] `scripts/geo/`: สร้าง `world`, `THA`, `CHN` TopoJSON (ทั้ง normal และ `.hi`)
-- [ ] สคริปต์ตรวจข้อมูล: ไทย 77, จีน 31, id ตรง ISO 3166-2, มีชื่อไทย/อังกฤษครบ
-- [ ] i18n พื้นฐาน (`t()`, th/en)
-- [ ] Deploy ไป Cloudflare (Workers Builds) + CI บน GitHub Actions + security headers
+- [x] Scaffold: Vite 8 + Svelte 5 + TypeScript, ESLint/Prettier, Vitest
+- [x] โครงโฟลเดอร์ตาม ARCHITECTURE §3
+- [x] `scripts/geo/`: สร้าง `world`, `THA`, `CHN` TopoJSON (ทั้ง normal และ `.hi`)
+- [x] สคริปต์ตรวจข้อมูล: ไทย 77, จีน 31, id ตรง ISO 3166-2, มีชื่อไทย/อังกฤษครบ
+- [x] i18n พื้นฐาน (`t()`, th/en)
+- [ ] Deploy ไป Cloudflare (Workers Builds) + CI บน GitHub Actions + security headers (ไฟล์พร้อม, รอ push เมื่อติดตั้ง GitHub App)
 
 **เสร็จเมื่อ:** เปิดเว็บบน Cloudflare แล้วเห็นหน้าเปล่าพร้อมสลับภาษาได้, ข้อมูลแผนที่ผ่านสคริปต์ตรวจ
 
@@ -35,26 +35,26 @@
 ## Phase 1: Map + Diary Core
 
 ### 1A. แผนที่
-- [ ] MapView: แผนที่โลก (Equal Earth), zoom/pan, hover แสดงชื่อ 2 ภาษา
-- [ ] Drill-down ไทยและจีน พร้อม breadcrumb และ animation
-- [ ] ระบายสีตาม status: เคยไป / เคยอยู่ / อยากไป (palette กลาง)
-- [ ] Legend + ตัวนับอย่างง่ายมุมจอ (เช่น `44/77 จังหวัด`)
+- [x] MapView: แผนที่โลก (Equal Earth), zoom/pan, hover แสดงชื่อ 2 ภาษา
+- [x] Drill-down ไทยและจีน พร้อม breadcrumb และ animation
+- [x] ระบายสีตาม status: เคยไป / เคยอยู่ / อยากไป (palette กลาง)
+- [x] Legend + ตัวนับอย่างง่ายมุมจอ (เช่น `44/77 จังหวัด`)
 
 ### 1B. ฐานข้อมูล
-- [ ] Dexie schema v1 (ARCHITECTURE §5) + repositories
-- [ ] `navigator.storage.persist()` + แสดงพื้นที่ที่ใช้ใน Settings
+- [x] Dexie schema v1 (ARCHITECTURE §5) + repositories
+- [x] `navigator.storage.persist()` + แสดงพื้นที่ที่ใช้ใน Settings
 
 ### 1C. ทริปและรูป
-- [ ] คลิกพื้นที่ → แผงข้อมูล: เปลี่ยน status, รายการทริปของพื้นที่นั้น, ปุ่มเพิ่มทริป
-- [ ] Trip editor: ชื่อ, วันที่ (ระบุแค่ปี/เดือนได้), เลือกหลายพื้นที่, บันทึกภาพรวม, companions (tag + autocomplete)
-- [ ] อัปโหลดหลายรูป: worker ย่อรูป, HEIC, EXIF date, กันรูปซ้ำ, progress
-- [ ] แคปชันรายรูป, เรียงลำดับรูป, ตั้งรูปปก, ลบรูป
-- [ ] Lightbox ดูรูปขนาด display
+- [x] คลิกพื้นที่ → แผงข้อมูล: เปลี่ยน status, รายการทริปของพื้นที่นั้น, ปุ่มเพิ่มทริป
+- [x] Trip editor: ชื่อ, วันที่ (ระบุแค่ปี/เดือนได้), เลือกหลายพื้นที่, บันทึกภาพรวม, companions (tag + autocomplete)
+- [x] อัปโหลดหลายรูป: worker ย่อรูป, HEIC, EXIF date, กันรูปซ้ำ, progress
+- [x] แคปชันรายรูป, เรียงลำดับรูป, ตั้งรูปปก, ลบรูป
+- [x] Lightbox ดูรูปขนาด display
 
 ### 1D. Backup
-- [ ] Export zip (streaming) ตาม ARCHITECTURE §9
-- [ ] Import zip: ตรวจ manifest, เลือก แทนที่ / รวม, transaction เดียว
-- [ ] เตือนให้แบ็กอัป
+- [x] Export zip (streaming) ตาม ARCHITECTURE §9
+- [x] Import zip: ตรวจ manifest, เลือก แทนที่ / รวม, transaction เดียว
+- [x] เตือนให้แบ็กอัป
 
 **เสร็จเมื่อ:** เพิ่ม 3 ทริปครอบหลายจังหวัดพร้อมรูป (รวม HEIC) → export zip → ล้างเบราว์เซอร์ → import กลับมาครบทุกอย่าง, test round-trip ผ่าน
 
@@ -135,3 +135,6 @@
 | 2026-12-14 | UI และชื่อสถานที่ 2 ภาษา |
 | 2026-12-14 | Companions เป็น tag อิสระ + autocomplete |
 | 2026-12-14 | ดีไซน์ภาพ export ตัดสินตอนทำ Phase 3 |
+| 2026-12-14 | Phase 1 คำถาม 6 ข้อ (Mango ให้ใช้คำแนะนำ): ลบทริปสุดท้ายสถานะยังอยู่, ไม่รองรับทริปอนาคต, โหมดไทยแสดง พ.ศ. (เปลี่ยนได้ เก็บ ค.ศ.), ทริประดับประเทศได้, มีกรอบขยายกรุงเทพฯ, ประเทศใช้สี "เคยอยู่" ถ้ามีจังหวัดที่เคยอยู่ |
+| 2026-12-14 | Mango ตอบคำถาม 6 ข้อ: ลบทริปแล้วสถานะที่ทริปตั้งให้กลับเป็นเดิม (ที่ตั้งเองคงไว้), ไม่รองรับทริปอนาคต, ค่าเริ่มต้นแสดง ค.ศ., ทริประดับประเทศได้, มีกรอบขยายกรุงเทพฯ, ประเทศใช้สี "เคยอยู่" |
+| 2026-12-14 | Import ตรวจ region id ด้วยรูปแบบ ISO (ไม่บังคับให้อยู่ใน `ids.ts`) เพื่อเก็บ id จากแผนที่เวอร์ชันอื่นไว้ตาม §2.1 ของ PHASE1, ความปลอดภัยของ id ใน markup มาจาก regex เดียวกัน |

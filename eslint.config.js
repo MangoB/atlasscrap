@@ -4,7 +4,17 @@ import svelte from 'eslint-plugin-svelte';
 import globals from 'globals';
 
 export default ts.config(
-  { ignores: ['dist', 'node_modules', '.cache', 'public/geo'] },
+  {
+    ignores: [
+      'dist',
+      'node_modules',
+      '.cache',
+      'public/geo',
+      '.wrangler',
+      'test-results',
+      'playwright-report',
+    ],
+  },
   js.configs.recommended,
   ...ts.configs.recommended,
   ...svelte.configs.recommended,
