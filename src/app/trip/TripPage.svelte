@@ -25,7 +25,7 @@
     undoAutoStatus,
   } from '../../lib/db/services';
   import { countryEntry, loadLevel, WORLD_FILE, type Level } from '../../lib/geo/load';
-  import { parentOf } from '../../lib/geo/regions';
+  import { isRegionId, parentOf } from '../../lib/geo/regions';
   import { i18n, t, type MessageKey } from '../../lib/i18n/index.svelte';
   import { defaultTitle, LIMITS } from '../../lib/trips';
 
@@ -74,6 +74,7 @@
         pickCountry = row.regionIds.map(parentOf).find(Boolean) ?? null;
         companions = [...row.companions];
         lastSaved = snapshot();
+        restoreDraft();
         loaded = true;
       },
       () => (loadFailed = true),
@@ -123,6 +124,73 @@
     if (!loaded || notFound || error || snap === lastSaved) return;
     timer = setTimeout(() => save(snap), 500);
   });
+  // reload/close within 500 ms: an async save may not finish before the page goes, so the pending
+  // edit is also kept in this tab's sessionStorage and applied when the trip opens again
+  const DRAFT_KEY = `atlasscrap.draft.${tripId}`;
+  function flush() {
+    if (!timer || !exists) return;
+    clearTimeout(timer);
+    const snap = snapshot();
+    try {
+      // `base` is what was saved when the edit was made: the draft is applied only if it is still so
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ base: lastSaved, snap }));
+    } catch {
+      // storage blocked or full: the save below is the only attempt
+    }
+    save(snap);
+  }
+  /** Removes the kept draft; with `saved`, only if that draft is the edit just saved. */
+  function dropDraft(saved?: string) {
+    try {
+      const raw = sessionStorage.getItem(DRAFT_KEY);
+      if (raw && (saved === undefined || JSON.parse(raw).snap === saved))
+        sessionStorage.removeItem(DRAFT_KEY);
+    } catch {
+      // storage blocked: nothing was kept
+    }
+  }
+  function restoreDraft() {
+    let raw: string | null;
+    try {
+      raw = sessionStorage.getItem(DRAFT_KEY);
+    } catch {
+      return;
+    }
+    dropDraft();
+    if (!raw) return;
+    try {
+      const { base, snap } = JSON.parse(raw) as { base?: string; snap?: string };
+      // saved again since (here or in another tab): the newer data wins, the draft is dropped
+      if (base !== lastSaved || typeof snap !== 'string' || snap === lastSaved) return;
+      const d = JSON.parse(snap) as Partial<
+        Record<'title' | 'startDate' | 'endDate' | 'note', string>
+      > & {
+        regionIds?: string[];
+        companions?: string[];
+      };
+      // only shapes the form already accepts; saveTrip validates again before writing
+      if (typeof d.title === 'string') title = d.title;
+      if (typeof d.startDate === 'string') startDate = d.startDate;
+      endDate = typeof d.endDate === 'string' ? d.endDate : '';
+      if (typeof d.note === 'string') note = d.note;
+      if (Array.isArray(d.regionIds) && d.regionIds.every(isRegionId)) regionIds = d.regionIds;
+      if (Array.isArray(d.companions) && d.companions.every((c) => typeof c === 'string'))
+        companions = d.companions;
+    } catch {
+      // a broken draft is dropped
+    }
+  }
+  function onVisibility() {
+    if (document.visibilityState === 'hidden') flush();
+  }
+  $effect(() => {
+    addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  });
   onDestroy(() => {
     destroyed = true;
     // leaving the page within 500 ms still saves the last valid edit
@@ -146,6 +214,7 @@
         { existing: exists },
       );
       lastSaved = snap;
+      dropDraft(snap); // saved: that draft is no longer needed (an older save keeps a newer draft)
       ensurePersisted();
       if (seq === saveSeq) saveState = 'saved'; // an older save never hides a newer one's state
       if (!exists && !destroyed) {
@@ -398,23 +467,6 @@
     position: relative;
     min-width: 0;
   }
-  /* narrow screens: map on top, form below, page scrolls */
-  @media (max-width: 720px) {
-    .trip {
-      grid-template-columns: 1fr;
-      grid-template-rows: 40vh auto;
-      overflow: auto;
-    }
-    .form {
-      border-left: 0;
-      border-top: 1px solid var(--line);
-      padding: var(--space-4);
-      overflow: visible;
-    }
-    .pick-hint {
-      font-size: 12px;
-    }
-  }
   .pick-hint {
     position: absolute;
     left: var(--space-3);
@@ -439,6 +491,23 @@
     overflow: auto;
     background: var(--surface);
     border-left: 1px solid var(--line);
+  }
+  /* narrow screens: map on top, form below, page scrolls */
+  @media (max-width: 720px) {
+    .trip {
+      grid-template-columns: 1fr;
+      grid-template-rows: 40vh auto;
+      overflow: auto;
+    }
+    .form {
+      border-left: 0;
+      border-top: 1px solid var(--line);
+      padding: var(--space-4);
+      overflow: visible;
+    }
+    .pick-hint {
+      font-size: 12px;
+    }
   }
   header {
     display: flex;

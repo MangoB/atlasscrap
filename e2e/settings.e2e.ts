@@ -14,6 +14,10 @@ test('backup reminder after the first trip, "later" hides it (AC-B5)', async ({ 
   await page.goto('/#/map');
   const reminder = page.getByRole('status').filter({ hasText: 'ยังไม่เคยแบ็กอัป' });
   await expect(reminder).toBeVisible();
+  const { violations } = await new AxeBuilder({ page: page as unknown as AxePage })
+    .withTags(['wcag2a', 'wcag2aa'])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]); // "back up now" link keeps white text (AC-Q2)
   await reminder.getByRole('button', { name: 'ภายหลัง' }).click();
   await expect(reminder).toHaveCount(0);
   await page.reload();

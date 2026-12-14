@@ -28,7 +28,7 @@
     <MapPage country={router.route.country} region={router.route.region} />
   {:else if router.route.name === 'trip'}
     <!-- keyed: a different trip is a fresh page (no state carried over) -->
-    {#key router.route.id ?? `new:${router.route.regions.join(',')}`}
+    {#key router.route.id ?? `new:${router.visit}`}
       <TripPage id={router.route.id} regions={router.route.regions} />
     {/key}
   {:else}

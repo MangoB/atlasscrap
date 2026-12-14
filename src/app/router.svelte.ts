@@ -45,11 +45,13 @@ export function mapHash(country: string | null, region: string | null = null): s
 
 export const router = $state({
   route: parseHash(typeof location === 'undefined' ? '' : location.hash),
+  visit: 0, // counts hash navigations, so the same "new trip" link opens a fresh page
 });
 
 if (typeof window !== 'undefined') {
   window.addEventListener('hashchange', () => {
     router.route = parseHash(location.hash);
+    router.visit++;
   });
 }
 

@@ -9,6 +9,7 @@
   import { displayYear } from '../../lib/dates';
   import { defaultTitle } from '../../lib/trips';
   import { prefs } from '../prefs.svelte';
+  import { loadPlaces, type Place } from './search-index';
 
   interface Props {
     place: RegionProps;
@@ -29,6 +30,21 @@
   const [main, other] = $derived(
     i18n.locale === 'th' ? [place.name_th, place.name_en] : [place.name_en, place.name_th],
   );
+  // untitled trips use the same suggested name as the trip editor (all of the trip's places)
+  let places = $state.raw<Map<string, Place>>(new Map());
+  loadPlaces().then(
+    (list) => (places = new Map(list.map((p) => [p.id, p]))),
+    () => {},
+  );
+  const tripName = (trip: Trip, year: number) =>
+    trip.title ||
+    defaultTitle(
+      (places.size ? trip.regionIds : [place.id]).map((id) => {
+        const p = id === place.id ? place : places.get(id);
+        return p ? (i18n.locale === 'th' ? p.name_th : p.name_en) : main;
+      }),
+      year,
+    );
 </script>
 
 <aside aria-labelledby="panel-title">
@@ -76,7 +92,7 @@
         {#each trips as trip (trip.id)}
           {@const year = displayYear(trip.year, i18n.locale, prefs.era)}
           <li>
-            <a href="#/trip/{trip.id}">{trip.title || defaultTitle([main], year)}</a>
+            <a href="#/trip/{trip.id}">{tripName(trip, year)}</a>
             <span class="year">{year}</span>
           </li>
         {/each}
@@ -204,6 +220,8 @@
     gap: var(--space-2);
   }
   .trips a {
+    min-width: 0;
+    overflow-wrap: anywhere;
     color: var(--primary);
   }
   .year,

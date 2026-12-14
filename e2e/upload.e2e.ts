@@ -205,3 +205,47 @@ test('10 photos of 12 MP in under 30 s without long main-thread tasks (AC-Q1)', 
   expect(ms).toBeLessThan(30_000);
   expect(long).toBeLessThan(200);
 });
+
+test('photos keep the order they were picked in, even when a later one finishes first', async ({
+  page,
+}) => {
+  await newTrip(page);
+  await upload(page, ['gps.heic', 'plain.png', 'gps-rotated.jpg']); // HEIC decodes slowest
+  await expect(cards(page)).toHaveCount(3, { timeout: 60_000 });
+  const sizes = await page.evaluate(
+    () =>
+      new Promise<string[]>((resolve, reject) => {
+        const req = indexedDB.open('atlasscrap');
+        req.onerror = reject;
+        req.onsuccess = () => {
+          const all = req.result.transaction('photos').objectStore('photos').getAll();
+          all.onsuccess = () => {
+            type Row = { order: number; width: number; height: number; takenAt?: string };
+            resolve(
+              (all.result as Row[])
+                .sort((a, b) => a.order - b.order)
+                .map((r) => `${r.width}x${r.height}${r.takenAt ? ' dated' : ''}`),
+            );
+            req.result.close();
+          };
+        };
+      }),
+  );
+  expect(sizes).toEqual(['2016x1512', '1200x900', '1536x2048 dated']); // heic, png, jpeg
+});
+
+test('a long unbroken caption keeps the lightbox controls on a phone screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await newTrip(page);
+  await upload(page, ['plain.png']);
+  await expect(cards(page)).toHaveCount(1, { timeout: 30_000 });
+  await page
+    .getByLabel('คำบรรยายรูปที่ 1')
+    .fill('ร้านนี้ https://maps.app.goo.gl/AbCdEfGhIjKlMnOpQrStUv123456 อร่อยมาก');
+  await page.getByRole('button', { name: 'ดูรูปที่ 1' }).click();
+  const box = page.getByRole('dialog', { name: 'ดูรูป' });
+  for (const btn of await box.getByRole('button').all()) {
+    const b = (await btn.boundingBox())!;
+    expect(b.x + b.width).toBeLessThanOrEqual(390);
+  }
+});

@@ -88,8 +88,8 @@ textarea {
   background: var(--surface);
   cursor: pointer;
 }
-a.btn {
-  color: inherit;
+a:where(.btn) {
+  color: inherit; /* :where keeps this below .btn-primary so its white text wins */
   text-decoration: none;
 }
 .btn[aria-pressed='true'] {

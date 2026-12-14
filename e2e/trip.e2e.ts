@@ -19,7 +19,7 @@ test('new trip: saved only when valid, BE year, auto-status with undo (AC-T1, AC
   await year.fill('2562');
   await expect(page.getByText('บันทึกแล้ว')).toBeVisible();
   await expect(page).toHaveURL(/#\/trip\/[0-9a-f-]{36}$/);
-  await expect(page.getByText('ตั้ง เชียงใหม่ เป็น "เคยไป" แล้ว')).toBeVisible();
+  await expect(page.getByText('ตั้ง เชียงใหม่ เป็น “เคยไป” แล้ว')).toBeVisible();
   await page.getByRole('button', { name: 'เลิกทำ' }).click();
 
   await page.getByRole('link', { name: 'กลับไปที่แผนที่' }).click();
@@ -138,4 +138,40 @@ test('real double-click with a delay drills without adding the country', async (
   await page.mouse.up({ clickCount: 2 });
   await expect(page.locator('.map-pane path.region')).toHaveCount(31);
   await expect(page.getByRole('list', { name: 'พื้นที่' }).getByRole('listitem')).toHaveCount(0);
+});
+
+test('reload right after typing keeps the edit; the same new-trip link opens a fresh page', async ({
+  page,
+}) => {
+  await page.goto('/#/trip/new?regions=TH-50');
+  await page.getByLabel('ปี (พ.ศ.)').first().fill('2566');
+  await expect(page.getByText('บันทึกแล้ว')).toBeVisible();
+  await page.getByLabel('ชื่อทริป').fill('เหนือ');
+  await page.reload(); // well inside the 500 ms autosave delay
+  await expect(page.getByLabel('ชื่อทริป')).toHaveValue('เหนือ');
+
+  await page.goto('/#/map');
+  await page.goto('/#/trip/new?regions=TH-50');
+  await expect(page.getByLabel('ชื่อทริป')).toHaveValue('');
+  await expect(page.getByLabel('ปี (พ.ศ.)').first()).toHaveValue('');
+});
+
+test('a tab switch mid-edit never brings back an older edit later', async ({ page }) => {
+  await page.goto('/#/trip/new?regions=TH-50');
+  await page.getByLabel('ปี (พ.ศ.)').first().fill('2566');
+  await expect(page.getByText('บันทึกแล้ว')).toBeVisible();
+  const name = page.getByLabel('ชื่อทริป');
+  await name.fill('A');
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+  });
+  await name.fill('B');
+  await expect(page.getByText('บันทึกแล้ว')).toBeVisible();
+  await page.waitForTimeout(800); // the autosave of B has run
+  const url = page.url();
+  await page.goto('/#/map');
+  await page.goto(url);
+  await expect(name).toHaveValue('B');
 });

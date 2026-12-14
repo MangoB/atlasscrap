@@ -73,7 +73,7 @@ test('DoD 3: 3 trips, 30 photos (2 HEIC), export, clear, import: everything back
 
   await page.goto('/#/settings');
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export แบ็กอัป (.zip)' }).click();
+  await page.getByRole('button', { name: 'ส่งออกแบ็กอัป (.zip)' }).click();
   const zip = `${info.outputDir}/dod.zip`;
   await (await download).saveAs(zip);
 

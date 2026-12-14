@@ -23,7 +23,7 @@ async function exportZip(page: Page, dir: string) {
   await page.goto('/#/settings');
   await expect(page.getByText('ยังไม่เคยแบ็กอัป')).toBeVisible();
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export แบ็กอัป (.zip)' }).click();
+  await page.getByRole('button', { name: 'ส่งออกแบ็กอัป (.zip)' }).click();
   const d = await download;
   expect(d.suggestedFilename()).toMatch(/^atlasscrap-backup-\d{4}-\d{2}-\d{2}\.zip$/);
   const path = `${dir}/${d.suggestedFilename()}`;
@@ -104,7 +104,7 @@ test('export-first closes the replace dialog; a second tab cannot import at the 
   await page.getByRole('button', { name: 'นำเข้า', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'แทนที่ข้อมูลทั้งหมด?' });
   const download = page.waitForEvent('download');
-  await dialog.getByRole('button', { name: 'Export ข้อมูลปัจจุบันเก็บไว้ก่อน' }).click();
+  await dialog.getByRole('button', { name: 'ส่งออกข้อมูลปัจจุบันเก็บไว้ก่อน' }).click();
   await expect(dialog).toBeHidden(); // replace cannot race the export
   await download;
   await expect(page.getByText(/^บันทึก atlasscrap-backup-/)).toBeVisible();

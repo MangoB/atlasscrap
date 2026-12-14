@@ -131,6 +131,7 @@
   }
   .meta {
     flex: 1;
+    min-width: 0;
     margin: 0;
     display: flex;
     flex-wrap: wrap;
@@ -139,6 +140,7 @@
   }
   .cap {
     font-weight: 600;
+    overflow-wrap: anywhere;
   }
   .date {
     color: #ccc;

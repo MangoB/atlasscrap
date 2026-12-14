@@ -45,6 +45,7 @@ const forced = new Set<number>(); // "add anyway" pressed
 let queue: ReturnType<typeof createPhotoQueue> | null = null;
 let running = 0;
 let nextKey = 0;
+let lastDone: Promise<void> = Promise.resolve(); // runs save in the order files were picked
 
 const find = (key: number) => uploads.items.find((u) => u.key === key);
 
@@ -76,9 +77,13 @@ async function run(key: number) {
   if (!item || !file) return;
   item.state = 'working';
   running++;
+  const before = lastDone;
+  let done!: () => void;
+  lastDone = new Promise((r) => (done = r));
   try {
     queue ??= createPhotoQueue();
     const r = await queue.process(file);
+    await before; // processing runs in parallel, saving keeps the picked order (photo order)
     if (!find(key)) return; // removed meanwhile
     if (!r.ok) return fail(key, r.code);
     results.set(key, r.photo);
@@ -86,6 +91,7 @@ async function run(key: number) {
   } catch {
     fail(key, 'save-failed');
   } finally {
+    done();
     running--;
     pump();
   }

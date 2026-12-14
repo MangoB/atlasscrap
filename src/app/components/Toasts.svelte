@@ -50,6 +50,7 @@
     box-shadow: var(--shadow-2);
   }
   .toast .btn {
+    white-space: nowrap;
     background: transparent;
     color: #fff;
     border-color: #fff;
