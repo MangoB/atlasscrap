@@ -259,6 +259,15 @@
     for (const id of [...sharp]) if (!want.includes(id)) sharp.delete(id);
     for (const id of want) sharp.add(id);
   }
+  // also after a display-mode or photo change while zoomed in, not only after a zoom
+  $effect(() => {
+    void display;
+    for (const r of scene.regions) maskOf(r.id);
+    untrack(() => {
+      clearTimeout(sharpTimer);
+      sharpTimer = setTimeout(sharpen, 200);
+    });
+  });
   $effect(() => {
     const ro = new ResizeObserver(sizeHits);
     ro.observe(svg);

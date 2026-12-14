@@ -51,9 +51,20 @@
     );
   }
 
+  // after removing, focus moves to "Choose photo" once it is drawn (the pressed button is gone)
+  let chooseBtn: HTMLButtonElement | undefined = $state();
+  let refocus = $state(false);
+  $effect(() => {
+    if (refocus && chooseBtn) {
+      chooseBtn.focus();
+      refocus = false;
+    }
+  });
+
   let confirm: HTMLDialogElement;
   async function remove() {
     if (photo && !photo.tripId) return confirm.showModal(); // deleted with it: ask first
+    refocus = true;
     const before = await clearMask(regionId).catch(() => undefined);
     if (!before || !photo) return; // a missing photo: nothing to undo
     showToast(t('mask.removed', { place }), {
@@ -67,6 +78,7 @@
   }
   async function removeConfirmed() {
     confirm.close();
+    refocus = true;
     await clearMask(regionId).catch(() => showToast(t('mask.failed')));
   }
 </script>
@@ -110,7 +122,10 @@
         <button class="btn" onclick={remove}>{t('mask.remove')}</button>
       </div>
     {:else}
-      <button class="btn" onclick={(e) => show('pick', e)}>{t('mask.choose')}</button>
+      <p class="none">{t('mask.chooseHint')}</p>
+      <button class="btn choose" bind:this={chooseBtn} onclick={(e) => show('pick', e)}>
+        {t('mask.choose')}
+      </button>
     {/if}
   {/if}
 </section>
@@ -143,8 +158,11 @@
     gap: var(--space-2);
   }
   h3 {
-    margin: 0;
+    margin: var(--space-3) 0 0;
     font-size: 15px;
+  }
+  .choose {
+    justify-self: start;
   }
   .preview {
     width: 112px;

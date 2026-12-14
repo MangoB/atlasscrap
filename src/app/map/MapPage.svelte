@@ -268,10 +268,10 @@
         onup={up}
         autofocus={notices.current?.welcome === false}
         maskOf={(id) => masks.get(id)}
-        display={prefs.mapDisplay}
+        display={masks.size ? prefs.mapDisplay : 'both'}
       />
       {#if masks.size}
-        <div class="display" role="group" aria-label={t('map.display')}>
+        <div class="display" role="group" aria-label={t('map.display')} title={t('map.display')}>
           {#each DISPLAYS as d (d)}
             <button
               class="btn"

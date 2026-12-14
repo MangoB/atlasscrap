@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures';
 import { seedMasks } from './masks';
 
@@ -19,18 +20,18 @@ test('photos fill their shapes on the map, inset included; display modes (AC-K11
   expect(new Set(clipIds).size).toBe(clipIds.length);
 
   const display = page.getByRole('group', { name: 'การแสดงผลแผนที่' });
-  await expect(display.getByRole('button', { name: 'ทั้งคู่' })).toHaveAttribute(
+  await expect(display.getByRole('button', { name: 'รูป+สี' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
-  await display.getByRole('button', { name: 'สี' }).click();
+  await display.getByRole('button', { name: 'สี', exact: true }).click();
   await expect(images).toHaveCount(0);
   await page.reload();
   await expect(page.locator('path.region')).toHaveCount(77);
   await expect(images).toHaveCount(0); // kept on this device
   await page
     .getByRole('group', { name: 'การแสดงผลแผนที่' })
-    .getByRole('button', { name: 'ทั้งคู่' })
+    .getByRole('button', { name: 'รูป+สี' })
     .click();
   await expect(images).toHaveCount(83);
 
@@ -78,7 +79,7 @@ test('photos mode greys places without a photo; world shows only country photos'
   await expect(page.locator('.masks image')).toHaveCount(1); // JPN only, not the province
   await page
     .getByRole('group', { name: 'การแสดงผลแผนที่' })
-    .getByRole('button', { name: 'รูป' })
+    .getByRole('button', { name: 'รูป', exact: true })
     .click();
   await expect(page.locator('path.region[data-id="KOR"]')).toHaveClass(/none/);
   await expect(page.locator('path.region[data-id="KOR"]')).toHaveAttribute('aria-label', /เคยไป/);
@@ -86,6 +87,11 @@ test('photos mode greys places without a photo; world shows only country photos'
 
 const FIX = 'tests/fixtures/';
 type Page = import('@playwright/test').Page;
+type AxePage = ConstructorParameters<typeof AxeBuilder>[0]['page'];
+const serious = async (page: Page) =>
+  (
+    await new AxeBuilder({ page: page as unknown as AxePage }).include('dialog[open]').analyze()
+  ).violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? ''));
 const maskOf = (page: Page, id: string) =>
   page.evaluate(
     (id) =>
@@ -116,9 +122,11 @@ test('choose a trip photo, position it, adjust, cancel, remove with undo (AC-K1,
   await panel.getByRole('button', { name: 'เลือกรูป' }).click();
   const dlg = page.getByRole('dialog', { name: 'เลือกรูปให้ เชียงใหม่' });
   await expect(dlg).toBeVisible();
-  await dlg.getByRole('button', { name: /รูปที่ 1 จาก/ }).click();
+  expect(await serious(page)).toEqual([]); // AC-K18
+  await dlg.getByRole('button', { name: /รูปที่ 1 จาก .* · รูปปก/ }).click(); // the trip's cover
   const stage = page.getByRole('application', { name: 'พื้นที่จัดตำแหน่งรูป' });
-  await expect(stage).toBeVisible();
+  await expect(stage).toBeFocused(); // the pressed photo is gone: focus starts on the stage
+  expect(await serious(page)).toEqual([]);
   // drag moves the photo; the slider zooms
   const b = (await stage.boundingBox())!;
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
@@ -130,6 +138,7 @@ test('choose a trip photo, position it, adjust, cancel, remove with undo (AC-K1,
   await expect(page.getByRole('slider', { name: 'ซูม' })).toHaveAttribute('aria-valuetext', '200%');
   await page.getByRole('button', { name: 'บันทึก', exact: true }).click();
   await expect(dlg).toBeHidden();
+  await expect(page.locator('.toast').filter({ hasText: 'บันทึกรูปของ เชียงใหม่ แล้ว' })).toBeVisible();
   const saved = (await maskOf(page, 'TH-50')) as {
     scale: number;
     offsetX: number;
@@ -158,6 +167,7 @@ test('choose a trip photo, position it, adjust, cancel, remove with undo (AC-K1,
   // remove a trip photo: at once, with undo
   await panel.getByRole('button', { name: 'เอารูปออก' }).click();
   await expect(page.locator('.masks image')).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'เลือกรูป' })).toBeFocused();
   await page
     .locator('.toast')
     .filter({ hasText: 'เอารูปออกจาก เชียงใหม่ แล้ว' })
@@ -194,6 +204,7 @@ test('a photo uploaded for a place only, removed after asking (AC-K3, K8)', asyn
   await expect(ask.getByRole('button', { name: 'ยกเลิก' })).toBeFocused();
   await ask.getByRole('button', { name: 'ลบรูป' }).click();
   await expect(page.locator('.masks image')).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'เลือกรูป' })).toBeFocused();
   const livePhotos = await page.evaluate(
     () =>
       new Promise<number>((res) => {
@@ -228,4 +239,47 @@ test('cancelling after an upload leaves no photo behind (AC-K7)', async ({ page 
       ),
     )
     .toBe(0);
+});
+
+test('a photo that is gone shows the colour; photos mode never strands the map (AC-K10, AC-K11)', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'เริ่มเลย' }).click();
+  await seedMasks(page, ['JPN', 'FRA'], 'visited');
+  await page.evaluate(async () => {
+    // FRA's photo is deleted (a tombstone), its mask stays
+    const db: IDBDatabase = await new Promise((res) => {
+      const r = indexedDB.open('atlasscrap');
+      r.onsuccess = () => res(r.result);
+    });
+    const tx = db.transaction(['photos', 'photoBlobs'], 'readwrite');
+    const id = '00000000-0000-4000-8000-000000000002';
+    tx.objectStore('photos').put({ id, deleted: true, updatedAt: Date.now() });
+    tx.objectStore('photoBlobs').delete([id, 'thumb']);
+    tx.objectStore('photoBlobs').delete([id, 'display']);
+    await new Promise((r) => (tx.oncomplete = r));
+    db.close();
+  });
+  await page.goto('/#/map?r=FRA');
+  await page.reload();
+  await expect(page.locator('.masks image')).toHaveCount(1); // JPN only
+  await expect(page.locator('path.region[data-id="FRA"]')).toHaveClass(/visited/);
+  const panel = page.getByRole('complementary');
+  await expect(panel).toContainText('ไม่พบรูปนี้แล้ว');
+  await expect(panel.getByRole('button', { name: 'เลือกรูปใหม่' })).toBeVisible();
+
+  // photos mode, then the last photo leaves: the map shows its colours again
+  await page
+    .getByRole('group', { name: 'การแสดงผลแผนที่' })
+    .getByRole('button', { name: 'รูป', exact: true })
+    .click();
+  await expect(page.locator('path.region[data-id="FRA"]')).toHaveClass(/none/);
+  await panel.getByRole('button', { name: 'เอารูปออก' }).click(); // FRA's dangling mask
+  await page.goto('/#/map?r=JPN');
+  await panel.getByRole('button', { name: 'เอารูปออก' }).click();
+  await page.getByRole('dialog', { name: 'ลบรูปนี้?' }).getByRole('button', { name: 'ลบรูป' }).click();
+  await expect(page.locator('.masks image')).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'การแสดงผลแผนที่' })).toBeHidden();
+  await expect(page.locator('path.region[data-id="FRA"]')).toHaveClass(/visited/);
 });

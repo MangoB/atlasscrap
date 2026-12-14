@@ -3,19 +3,19 @@ import { expect, test } from './fixtures';
 // Frame times while an action runs (rAF timestamps).
 async function framesDuring(page: import('@playwright/test').Page, action: () => Promise<void>) {
   await page.evaluate(() => {
-    const w = window as unknown as { __frames: number[]; __on: boolean };
+    const w = window as unknown as { __frames: number[]; __perfOn: boolean };
     w.__frames = [];
-    w.__on = true;
+    w.__perfOn = true;
     const f = (t: number) => {
       w.__frames.push(t);
-      if (w.__on) requestAnimationFrame(f);
+      if (w.__perfOn) requestAnimationFrame(f);
     };
     requestAnimationFrame(f);
   });
   await action();
   return page.evaluate(() => {
-    const w = window as unknown as { __frames: number[]; __on: boolean };
-    w.__on = false;
+    const w = window as unknown as { __frames: number[]; __perfOn: boolean };
+    w.__perfOn = false;
     const d = w.__frames.slice(1).map((t, i) => t - w.__frames[i]);
     d.sort((a, b) => a - b);
     return { p95: d[Math.floor(d.length * 0.95)], max: d.at(-1)!, n: d.length };
@@ -97,9 +97,9 @@ test('the morph is continuous when the side panel closes with it', async ({ page
   await page.goto('/#/map?r=THA');
   await expect(page.locator('path.region')).toHaveCount(240);
   await page.evaluate(() => {
-    const w = window as unknown as { __boxes: number[][]; __on: boolean };
+    const w = window as unknown as { __boxes: number[][]; __perfOn: boolean };
     w.__boxes = [];
-    w.__on = true;
+    w.__perfOn = true;
     const f = () => {
       // screen box of Thailand: the country path before the switch, its provinces after
       const els = document.querySelectorAll<SVGPathElement>(
@@ -116,7 +116,7 @@ test('the morph is continuous when the side panel closes with it', async ({ page
         ];
       }
       if (els.length) w.__boxes.push([(x0 + x1) / 2, (y0 + y1) / 2]);
-      if (w.__on) requestAnimationFrame(f);
+      if (w.__perfOn) requestAnimationFrame(f);
     };
     requestAnimationFrame(f);
   });
@@ -124,8 +124,8 @@ test('the morph is continuous when the side panel closes with it', async ({ page
   await expect(page.locator('path.region')).toHaveCount(77);
   await expect(page.locator('svg.morphing')).toHaveCount(0);
   const jump = await page.evaluate(() => {
-    const w = window as unknown as { __boxes: number[][]; __on: boolean };
-    w.__on = false;
+    const w = window as unknown as { __boxes: number[][]; __perfOn: boolean };
+    w.__perfOn = false;
     const b = w.__boxes;
     let max = 0;
     for (let i = 1; i < b.length; i++)

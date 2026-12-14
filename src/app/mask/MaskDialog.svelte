@@ -32,6 +32,7 @@
   import { createPhotoQueue } from '../../lib/photos/queue';
   import { compareTrips, defaultTitle } from '../../lib/trips';
   import { photoSrc } from '../photos/photoSrc';
+  import { showToast } from '../components/toast.svelte';
   import { ensurePersisted } from '../storage';
 
   interface Props {
@@ -60,10 +61,10 @@
   let step = $state<'pick' | 'edit' | 'confirm'>(start);
   let chosen = $state<Photo | null>(null);
   let pose = $state<MaskPose>({ ...RESET });
-  let uploaded: string | null = null; // a place photo uploaded in this dialog and not saved yet
-  let saved = false;
+  let uploaded: string | null = null; // a place photo uploaded in this dialog
   let busy = $state(false);
-  let message = $state('');
+  let message = $state(''); // an error
+  let progress = $state(''); // work in progress, not an error
 
   // ---- photos of this place's trips (a country also lists its provinces' trips) ----
   const trips = live(
@@ -94,28 +95,48 @@
       key: trip.id,
       title: trip.title || defaultTitle([place], displayYear(trip.year, i18n.locale, prefs.era)),
       photos: list.filter((p) => p.tripId === trip.id).toSorted((a, b) => a.order - b.order),
+      cover: trip.coverPhotoId,
     }));
     const loose = list.filter((p) => !p.tripId);
     return [
-      ...(loose.length ? [{ key: 'none', title: t('picker.noTrip'), photos: loose }] : []),
+      ...(loose.length
+        ? [{ key: 'none', title: t('picker.noTrip'), photos: loose, cover: undefined }]
+        : []),
       ...byTrip.filter((g) => g.photos.length),
     ];
   });
 
-  $effect(() => {
-    dialog.showModal();
-    if (start === 'edit' && current)
-      db.photos.get(current.photoId).then((p) => {
-        if (isLive<Photo>(p)) edit(p, current);
-        else step = 'pick';
-      });
-  });
+  // once on open: a later change of `current` (another tab) must not reset unsaved edits
+  $effect(() =>
+    untrack(() => {
+      dialog.showModal();
+      if (start === 'edit' && current) {
+        const from = current;
+        db.photos.get(from.photoId).then((p) => {
+          if (isLive<Photo>(p)) edit(p, from);
+          else step = 'pick';
+        });
+      }
+    }),
+  );
 
   function edit(p: Photo, from?: MaskPose) {
     chosen = p;
     message = '';
     pose = clampMask(shape.b, { w: p.width, h: p.height }, from ?? RESET);
     step = 'edit';
+    // the button that led here is gone: start on the stage (AC-K6)
+    requestAnimationFrame(() => stage?.focus());
+  }
+  function back() {
+    step = 'pick';
+    const id = chosen?.id;
+    requestAnimationFrame(() =>
+      (
+        dialog.querySelector<HTMLElement>(`button[data-photo="${id}"]`) ??
+        dialog.querySelector<HTMLElement>('.upload input')
+      )?.focus(),
+    );
   }
 
   // ---- upload: the same pipeline as trip photos (HEIC, size limits, EXIF stripped) ----
@@ -126,7 +147,8 @@
     input.value = '';
     if (!file) return;
     busy = true;
-    message = t('picker.processing');
+    message = '';
+    progress = t('picker.processing');
     try {
       queue ??= createPhotoQueue();
       const r = await queue.process(file);
@@ -143,6 +165,7 @@
       message = t(err instanceof PhotoLimitError ? 'photos.err.limit' : 'photos.err.save-failed');
     } finally {
       busy = false;
+      progress = '';
     }
   }
 
@@ -212,8 +235,8 @@
     try {
       const p = clampMask(shape.b, aspect, pose);
       await setMask(regionId, { ...current, photoId: chosen.id, ...p });
-      saved = true;
       ensurePersisted();
+      showToast(t('mask.saved', { place }));
       close();
     } catch (err) {
       step = err instanceof PhotoGoneError ? 'pick' : 'edit';
@@ -225,7 +248,8 @@
 
   const close = () => dialog.close();
   function onclosed() {
-    if (uploaded && !saved) discardRegionPhoto(uploaded).catch(() => {});
+    // deleted only if no mask or trip uses it, so a saved upload stays
+    if (uploaded) discardRegionPhoto(uploaded).catch(() => {});
     uploaded = null;
     onclose();
   }
@@ -242,8 +266,8 @@
   {#if step === 'pick'}
     <h2 id="{uid}-title">{t('picker.title', { place })}</h2>
     <p class="hint">{t('mask.chooseHint')}</p>
-    <div class="grid" role="list">
-      <label class="tile upload" role="listitem">
+    <div class="grid">
+      <label class="tile upload">
         <input type="file" accept={ACCEPT} onchange={onfile} disabled={busy} />
         <Upload size={24} aria-hidden="true" />
         <span>{t('picker.upload')}</span>
@@ -254,25 +278,36 @@
       <h3>{g.title}</h3>
       <ul class="grid">
         {#each g.photos as p, i (p.id)}
+          {@const cover = g.key !== 'none' && p.id === (g.cover ?? g.photos[0].id)}
           <li class="tile">
             <button
+              data-photo={p.id}
               class:current={p.id === current?.photoId}
               aria-current={p.id === current?.photoId ? 'true' : undefined}
               onclick={() => edit(p, p.id === current?.photoId ? current : undefined)}
             >
               <img
-                alt={t('picker.alt', { n: i + 1, trip: g.title })}
+                alt={[
+                  g.key === 'none'
+                    ? p.caption || t('picker.altLoose', { n: i + 1 })
+                    : t('picker.alt', { n: i + 1, trip: g.title }),
+                  cover ? t('picker.cover') : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
                 {@attach photoSrc(p.id, 'thumb')}
               />
             </button>
             {#if p.id === current?.photoId}<span class="badge">{t('picker.inUse')}</span>{/if}
+            {#if cover}<span class="badge cover" aria-hidden="true">★</span>{/if}
           </li>
         {/each}
       </ul>
     {:else}
       {#if photos.current}<p class="hint">{t('picker.empty')}</p>{/if}
     {/each}
-    <p class="msg" role="status">{message}</p>
+    <p class="progress" role="status">{progress}</p>
+    <p class="msg" role="alert">{message}</p>
     <div class="dialog-actions">
       <button class="btn" onclick={close}>{t('common.cancel')}</button>
     </div>
@@ -287,6 +322,7 @@
       viewBox="{-S / 2} {-S / 2} {S} {S}"
       role="application"
       aria-label={t('editor.stage')}
+      aria-roledescription={t('editor.stageRole')}
       aria-describedby="{uid}-hint"
       tabindex="0"
       onkeydown={onstagekey}
@@ -342,24 +378,25 @@
       <button class="btn btn-icon" onclick={() => zoomBy(1.25)} aria-label={t('editor.zoomIn')}>
         +
       </button>
+      <output class="pct" aria-live="polite">{Math.round(pose.scale * 100)}%</output>
       <button class="btn" onclick={reset}>{t('editor.reset')}</button>
     </div>
-    <p class="msg" role="status">{message}</p>
+    <p class="msg" role="alert">{message}</p>
     <div class="dialog-actions">
-      <button class="btn back" onclick={() => (step = 'pick')}>{t('editor.back')}</button>
+      <button class="btn back" onclick={back}>{t('editor.back')}</button>
       <button class="btn" onclick={close}>{t('common.cancel')}</button>
       <button class="btn btn-primary" disabled={busy} onclick={() => save()}>
         {t('common.save')}
       </button>
     </div>
   {:else if step === 'confirm'}
-    <h2 id="{uid}-title">{t('mask.orphanTitle')}</h2>
-    <p>{t('mask.orphanBody')}</p>
+    <h2 id="{uid}-title">{t('mask.replaceTitle')}</h2>
+    <p>{t('mask.replaceBody')}</p>
     <div class="dialog-actions">
       <!-- svelte-ignore a11y_autofocus -->
       <button class="btn" autofocus onclick={() => (step = 'edit')}>{t('common.cancel')}</button>
       <button class="btn btn-danger" disabled={busy} onclick={() => save(true)}>
-        {t('common.save')}
+        {t('mask.replaceConfirm')}
       </button>
     </div>
   {/if}
@@ -502,6 +539,22 @@
   .back {
     margin-right: auto;
   }
+  .progress {
+    margin: var(--space-2) 0 0;
+    color: var(--muted);
+  }
+  .progress:empty {
+    display: none;
+  }
+  .pct {
+    min-width: 4ch;
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+  .badge.cover {
+    left: auto;
+    right: 4px;
+  }
   @media (max-width: 700px) {
     .mask-dialog {
       width: 100vw;
@@ -510,6 +563,13 @@
       max-height: 100vh;
       margin: 0;
       border-radius: 0;
+    }
+    /* many photos: Cancel and Save stay in reach */
+    .dialog-actions {
+      position: sticky;
+      bottom: 0;
+      padding: var(--space-2) 0;
+      background: var(--surface);
     }
   }
 </style>
