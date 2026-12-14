@@ -86,10 +86,17 @@
     return p ? (i18n.locale === 'th' ? p.name_th : p.name_en) : rid;
   };
 
+  // CE is the default now: a Thai year such as 2567 typed out of habit gets a pointer to the setting
+  const looksBe = $derived(prefs.era === 'ce' && (parsePartial(startDate)?.year ?? 0) >= 2400);
   const dateError = $derived(checkTripDates(startDate, endDate || undefined));
-  const error = $derived<string | null>(
-    !regionIds.length ? 'trip.err.regions' : dateError ? `trip.err.${dateError}` : null,
+  const dateKey = $derived(
+    dateError === 'start-future' && looksBe
+      ? 'trip.err.beYear'
+      : dateError
+        ? `trip.err.${dateError}`
+        : null,
   );
+  const error = $derived<string | null>(!regionIds.length ? 'trip.err.regions' : dateKey);
   const example = $derived(
     defaultTitle(
       regionIds.length
@@ -424,7 +431,7 @@
         describedby="date-error"
         onchange={(v) => (endDate = v)}
       />
-      {#if dateError}<p class="error" id="date-error">{t(`trip.err.${dateError}`)}</p>{/if}
+      {#if dateKey}<p class="error" id="date-error">{t(dateKey as MessageKey)}</p>{/if}
 
       <CompanionsInput value={companions} {suggestions} onchange={(v) => (companions = v)} />
 

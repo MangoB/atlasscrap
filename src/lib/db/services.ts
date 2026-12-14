@@ -23,9 +23,26 @@ export async function setRegionStatus(regionId: string, status: Status, db: Atla
   const row: RegionState = { regionId, parentId: parentOf(regionId), status, updatedAt: now() };
   await db.transaction('rw', db.regions, async () => {
     const prev = await db.regions.get(regionId);
-    // keep fields set elsewhere (color, Phase 2 mask)
-    await db.regions.put(isLive<RegionState>(prev) ? { ...prev, ...row } : row);
+    // keep fields set elsewhere (color, Phase 2 mask); a status set by hand is never reverted
+    const next = isLive<RegionState>(prev) ? { ...prev, ...row } : row;
+    delete next.autoFrom;
+    await db.regions.put(next);
   });
+}
+
+/**
+ * Regions that no live trip names any more go back to the status they had before a trip made them
+ * "visited" (Mango, 2026-12-14). A status the user set by hand has no autoFrom and stays.
+ */
+async function revertUnusedAuto(db: AtlasDb, regionIds: Iterable<string>, t: number) {
+  for (const regionId of regionIds) {
+    const row = await db.regions.get(regionId);
+    if (!isLive<RegionState>(row) || !row.autoFrom || row.status !== 'visited') continue;
+    const trips = await db.trips.where('regionIds').equals(regionId).toArray();
+    if (trips.some((r) => isLive<Trip>(r))) continue;
+    const { autoFrom, ...rest } = row;
+    await db.regions.put({ ...rest, status: autoFrom, updatedAt: t });
+  }
 }
 
 /** What saveTrip changed automatically, so the "undo" toast can revert exactly that. */
@@ -48,7 +65,8 @@ function assertValid<T>(schema: v.GenericSchema<T>, value: unknown, what: string
 
 /**
  * Creates or updates a trip. Regions newly added to the trip that are none/want become visited
- * (lived never goes down). Removed regions keep their status.
+ * (lived never goes down). Removed regions that a trip made visited and no trip names any more go
+ * back to their earlier status (see revertUnusedAuto).
  */
 export async function saveTrip(
   input: TripInput,
@@ -88,11 +106,22 @@ export async function saveTrip(
       const status = isLive<RegionState>(row) ? row.status : 'none';
       if (status !== 'none' && status !== 'want') continue;
       const next: RegionState = isLive<RegionState>(row)
-        ? { ...row, status: 'visited', updatedAt: t }
-        : { regionId, parentId: parentOf(regionId), status: 'visited', updatedAt: t };
+        ? { ...row, status: 'visited', autoFrom: status, updatedAt: t }
+        : {
+            regionId,
+            parentId: parentOf(regionId),
+            status: 'visited',
+            autoFrom: status,
+            updatedAt: t,
+          };
       await db.regions.put(next);
       changes.push({ regionId, before: status, updatedAt: t });
     }
+    await revertUnusedAuto(
+      db,
+      [...before].filter((id) => !trip.regionIds.includes(id)),
+      t,
+    );
     return changes;
   });
 }
@@ -109,21 +138,28 @@ export async function undoAutoStatus(
       if (!isLive<RegionState>(row) || row.updatedAt !== c.updatedAt || row.status !== 'visited')
         continue;
       // written as a new change (not the old row) so a merge with an older backup cannot resurrect "visited"
-      await db.regions.put({ ...row, status: c.before, updatedAt: t });
+      const next: RegionState = { ...row, status: c.before, updatedAt: t };
+      delete next.autoFrom;
+      await db.regions.put(next);
     }
   });
 }
 
-/** Deletes a trip and its photos (tombstones + blobs). Region statuses do not change. */
+/**
+ * Deletes a trip and its photos (tombstones + blobs). Its places that a trip (not the user) made
+ * "visited" and that no other trip names go back to their earlier status.
+ */
 export async function deleteTrip(id: string, db: AtlasDb = defaultDb) {
   const t = now();
-  await db.transaction('rw', db.trips, db.photos, db.photoBlobs, async () => {
+  await db.transaction('rw', db.trips, db.regions, db.photos, db.photoBlobs, async () => {
+    const prev = await db.trips.get(id);
     const photoIds = (await db.photos.where('tripId').equals(id).primaryKeys()) as string[];
     await db.photos.bulkPut(
       photoIds.map((pid) => ({ id: pid, updatedAt: t, deleted: true as const })),
     );
     await deleteBlobs(db, photoIds);
     await db.trips.put({ id, updatedAt: t, deleted: true });
+    if (isLive<Trip>(prev)) await revertUnusedAuto(db, prev.regionIds, t);
   });
 }
 
@@ -163,7 +199,7 @@ export async function companionNames(db: AtlasDb = defaultDb): Promise<string[]>
 // Device-only settings
 export async function getEra(db: AtlasDb = defaultDb): Promise<Era> {
   const v = (await db.settings.get('eraDisplay'))?.value;
-  return v === 'ce' ? 'ce' : 'be';
+  return v === 'be' ? 'be' : 'ce'; // ค.ศ. by default (Mango, 2026-12-14)
 }
 
 export async function setEra(era: Era, db: AtlasDb = defaultDb) {

@@ -7,7 +7,7 @@ const FIX = 'tests/fixtures/';
 
 async function newTrip(page: Page) {
   await page.goto('/#/trip/new?regions=JPN');
-  await page.getByLabel('ปี (พ.ศ.)').first().fill('2562');
+  await page.getByLabel('ปี (ค.ศ.)').first().fill('2019');
   await expect(page.getByText('บันทึกแล้ว')).toBeVisible();
   await expect(page).toHaveURL(/#\/trip\/[0-9a-f-]{36}$/);
 }
@@ -98,7 +98,7 @@ test('upload, failures, duplicates, caption, cover, order, delete, lightbox (AC-
   await expect(box).toBeVisible();
   await expect(box).toContainText('1 / 3');
   await expect(box).toContainText('ทะเลยามเช้า');
-  await expect(box).toContainText('ถ่ายเมื่อ 10 มีนาคม 2567'); // EXIF date, BE
+  await expect(box).toContainText('ถ่ายเมื่อ 10 มีนาคม ค.ศ. 2024'); // EXIF date, CE
   // the photo fits inside the dialog, above the control bar
   const img = (await box.locator('img').boundingBox())!;
   const bar = (await box.locator('.bar').boundingBox())!;

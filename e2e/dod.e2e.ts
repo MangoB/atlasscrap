@@ -52,13 +52,13 @@ test('DoD 3: 3 trips, 30 photos (2 HEIC), export, clear, import: everything back
   await page.getByRole('button', { name: 'เริ่มเลย' }).click();
 
   const trips = [
-    { regions: 'TH-50,TH-57', year: '2562', photos: 9, extra: ['gps.heic'] },
-    { regions: 'CN-GD', year: '2565', photos: 9, extra: ['gps.heic', 'gps-rotated.jpg'] },
-    { regions: 'JPN', year: '2567', photos: 9, extra: [] },
+    { regions: 'TH-50,TH-57', year: '2019', photos: 9, extra: ['gps.heic'] },
+    { regions: 'CN-GD', year: '2022', photos: 9, extra: ['gps.heic', 'gps-rotated.jpg'] },
+    { regions: 'JPN', year: '2024', photos: 9, extra: [] },
   ];
   for (const [k, trip] of trips.entries()) {
     await page.goto(`/#/trip/new?regions=${trip.regions}`);
-    await page.getByLabel('ปี (พ.ศ.)').first().fill(trip.year);
+    await page.getByLabel('ปี (ค.ศ.)').first().fill(trip.year);
     await page.getByLabel('ชื่อทริป').fill(`ทริป ${k + 1}`);
     await expect(page.getByText('บันทึกแล้ว')).toBeVisible();
     await addPhotos(page, trip.photos, k, trip.extra);

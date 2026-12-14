@@ -12,6 +12,7 @@ export interface RegionState {
   regionId: string; // 'TH-50' or 'THA'
   parentId: string | null; // 'THA' for a province, null for a country
   status: Status; // 'none' = cleared by the user (differs from never set)
+  autoFrom?: 'none' | 'want'; // set: a trip made it "visited"; the status to go back to when no trip has it
   color?: string;
   mask?: RegionMask; // Phase 2
   updatedAt: number;

@@ -9,7 +9,7 @@ test('backup reminder after the first trip, "later" hides it (AC-B5)', async ({ 
   await expect(page.getByText('ยังไม่เคยแบ็กอัป')).toHaveCount(0); // no trip yet
 
   await page.goto('/#/trip/new?regions=JPN');
-  await page.getByLabel('ปี (พ.ศ.)').first().fill('2562');
+  await page.getByLabel('ปี (ค.ศ.)').first().fill('2019');
   await expect(page.getByText('บันทึกแล้ว')).toBeVisible();
   await page.goto('/#/map');
   const reminder = page.getByRole('status').filter({ hasText: 'ยังไม่เคยแบ็กอัป' });
@@ -27,7 +27,7 @@ test('backup reminder after the first trip, "later" hides it (AC-B5)', async ({ 
 
 test('settings: era, language, storage, credits, clear all (AC-B6, AC-L1)', async ({ page }) => {
   await page.goto('/#/trip/new?regions=JPN');
-  await page.getByLabel('ปี (พ.ศ.)').first().fill('2562');
+  await page.getByLabel('ปี (ค.ศ.)').first().fill('2019');
   await expect(page.getByText('บันทึกแล้ว')).toBeVisible();
 
   await page.goto('/#/settings');
@@ -37,10 +37,11 @@ test('settings: era, language, storage, credits, clear all (AC-B6, AC-L1)', asyn
   const { violations } = await new AxeBuilder({ page: page as unknown as AxePage }).analyze();
   expect(violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? ''))).toEqual([]);
 
-  await page.getByLabel('คริสต์ศักราช (ค.ศ.)').check();
+  await expect(page.getByLabel('คริสต์ศักราช (ค.ศ.)')).toBeChecked(); // default
+  await page.getByLabel('พุทธศักราช (พ.ศ.)').check();
   await page.goto('/#/map?r=JPN');
   const trips = page.getByRole('complementary').getByRole('region', { name: 'ทริปที่นี่' });
-  await expect(trips.getByRole('link')).toHaveText('ญี่ปุ่น · 2019');
+  await expect(trips.getByRole('link')).toHaveText('ญี่ปุ่น · 2562');
 
   await page.goto('/#/settings');
   await page.getByLabel('English').check();

@@ -3,7 +3,7 @@ import { expect, test } from './fixtures';
 const region = (page: import('@playwright/test').Page, id: string) =>
   page.locator(`.map-pane path.region[data-id="${id}"], .stage path.region[data-id="${id}"]`);
 
-test('new trip: saved only when valid, BE year, auto-status with undo (AC-T1, AC-T3, AC-S4)', async ({
+test('new trip: saved only when valid, CE year, auto-status with undo (AC-T1, AC-T3, AC-S4)', async ({
   page,
 }) => {
   await page.goto('/#/map/THA?r=TH-50');
@@ -13,10 +13,12 @@ test('new trip: saved only when valid, BE year, auto-status with undo (AC-T1, AC
   await expect(page.locator('.save-state')).toContainText('ยังไม่บันทึก: ใส่ปีที่เริ่มให้ถูกต้อง');
   await expect(page.getByText('บันทึกทริปก่อน แล้วจึงเพิ่มรูปได้')).toBeVisible();
 
-  const year = page.getByLabel('ปี (พ.ศ.)').first();
-  await year.fill('2580');
+  const year = page.getByLabel('ปี (ค.ศ.)').first();
+  await year.fill('2037');
   await expect(page.locator('#date-error')).toContainText('วันที่เริ่มต้องไม่เกินวันนี้');
-  await year.fill('2562');
+  await year.fill('2562'); // a BE year typed out of habit
+  await expect(page.locator('#date-error')).toContainText('ปีนี้ดูเป็น พ.ศ.');
+  await year.fill('2019');
   await expect(page.getByText('บันทึกแล้ว')).toBeVisible();
   await expect(page).toHaveURL(/#\/trip\/[0-9a-f-]{36}$/);
   await expect(page.getByText('ตั้ง เชียงใหม่ เป็น “เคยไป” แล้ว')).toBeVisible();
@@ -26,7 +28,7 @@ test('new trip: saved only when valid, BE year, auto-status with undo (AC-T1, AC
   await page.goto('/#/map/THA?r=TH-50');
   await expect(region(page, 'TH-50')).toHaveClass(/none/);
   const trips = page.getByRole('complementary').getByRole('region', { name: 'ทริปที่นี่' });
-  await expect(trips.getByRole('link')).toHaveText('เชียงใหม่ · 2562');
+  await expect(trips.getByRole('link')).toHaveText('เชียงใหม่ · 2019');
 });
 
 test('dates, companions, pick on map, autosave, reload (AC-T2, AC-T3, AC-T4, AC-T5)', async ({
@@ -44,10 +46,10 @@ test('dates, companions, pick on map, autosave, reload (AC-T2, AC-T3, AC-T4, AC-
   await region(page, 'TH-10').dispatchEvent('click');
   await expect(page.getByRole('list', { name: 'พื้นที่' })).toContainText('กรุงเทพมหานคร');
 
-  await page.getByLabel('ปี (พ.ศ.)').first().fill('2567');
+  await page.getByLabel('ปี (ค.ศ.)').first().fill('2024');
   await page.getByLabel('เดือน').first().selectOption({ label: 'มีนาคม' });
   await page.getByLabel('วัน').first().selectOption('10');
-  await page.getByLabel('ปี (พ.ศ.)').nth(1).fill('2567');
+  await page.getByLabel('ปี (ค.ศ.)').nth(1).fill('2024');
   await page.getByLabel('เดือน').nth(1).selectOption({ label: 'กุมภาพันธ์' });
   await expect(page.locator('#date-error')).toHaveText('วันที่จบต้องไม่ก่อนวันที่เริ่ม');
   await page.getByLabel('เดือน').nth(1).selectOption({ label: 'มีนาคม' });
@@ -65,17 +67,21 @@ test('dates, companions, pick on map, autosave, reload (AC-T2, AC-T3, AC-T4, AC-
   await expect(page.getByText('บันทึกแล้ว')).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('บันทึก', { exact: true })).toHaveValue('ทะเลสวย');
-  await expect(page.getByLabel('ปี (พ.ศ.)').first()).toHaveValue('2567');
+  await expect(page.getByLabel('ปี (ค.ศ.)').first()).toHaveValue('2024');
   await expect(page.getByRole('list', { name: 'ผู้ร่วมทาง' }).getByRole('listitem')).toHaveText([
     'Mai',
     'ploy',
   ]);
-  await expect(page.getByLabel('ชื่อทริป')).toHaveAttribute('placeholder', /ญี่ปุ่น, กรุงเทพมหานคร · 2567/);
+  await expect(page.getByLabel('ชื่อทริป')).toHaveAttribute('placeholder', /ญี่ปุ่น, กรุงเทพมหานคร · 2024/);
 });
 
-test('delete asks first, focuses cancel, keeps statuses (AC-T5, AC-S5)', async ({ page }) => {
-  await page.goto('/#/trip/new?regions=JPN');
-  await page.getByLabel('ปี (พ.ศ.)').first().fill('2560');
+test('delete asks first, focuses cancel, reverts only trip-made statuses (AC-T5, AC-S5)', async ({
+  page,
+}) => {
+  await page.goto('/#/map?r=KOR');
+  await page.getByRole('complementary').getByLabel('เคยไป').check(); // set by hand
+  await page.goto('/#/trip/new?regions=JPN,KOR');
+  await page.getByLabel('ปี (ค.ศ.)').first().fill('2017');
   await expect(page.getByText('บันทึกแล้ว')).toBeVisible();
   await page.getByRole('button', { name: 'ลบทริป' }).click();
   const dialog = page.getByRole('dialog', { name: 'ลบทริปนี้?' });
@@ -83,7 +89,8 @@ test('delete asks first, focuses cancel, keeps statuses (AC-T5, AC-S5)', async (
   await expect(dialog.getByRole('button', { name: 'ยกเลิก' })).toBeFocused();
   await dialog.getByRole('button', { name: 'ลบ', exact: true }).click();
   await expect(page).toHaveURL(/#\/map$/);
-  await expect(page.locator('path.region[data-id="JPN"]')).toHaveClass(/visited/);
+  await expect(page.locator('path.region[data-id="JPN"]')).toHaveClass(/none/); // only the trip made it visited
+  await expect(page.locator('path.region[data-id="KOR"]')).toHaveClass(/visited/);
   await page.goto('/#/map?r=JPN');
   await expect(page.getByText('ยังไม่มีทริปที่นี่')).toBeVisible();
 });
@@ -92,7 +99,7 @@ test('removing the last place right after an edit never saves an empty trip (AC-
   page,
 }) => {
   await page.goto('/#/trip/new?regions=JPN');
-  await page.getByLabel('ปี (พ.ศ.)').first().fill('2560');
+  await page.getByLabel('ปี (ค.ศ.)').first().fill('2017');
   await expect(page.getByText('บันทึกแล้ว')).toBeVisible();
   const url = page.url();
   await page.getByLabel('บันทึก', { exact: true }).fill('x');
@@ -107,12 +114,12 @@ test('changing the year keeps month and day; partial country opens its provinces
   page,
 }) => {
   await page.goto('/#/trip/new?regions=TH-50');
-  const year = page.getByLabel('ปี (พ.ศ.)').first();
-  await year.fill('2562');
+  const year = page.getByLabel('ปี (ค.ศ.)').first();
+  await year.fill('2019');
   await page.getByLabel('เดือน').first().selectOption({ label: 'มีนาคม' });
   await page.getByLabel('วัน').first().selectOption('10');
   await year.fill('256');
-  await year.fill('2563');
+  await year.fill('2020');
   await expect(page.getByLabel('เดือน').first()).toHaveValue('3');
   await expect(page.getByLabel('วัน').first()).toHaveValue('10');
 
@@ -144,7 +151,7 @@ test('reload right after typing keeps the edit; the same new-trip link opens a f
   page,
 }) => {
   await page.goto('/#/trip/new?regions=TH-50');
-  await page.getByLabel('ปี (พ.ศ.)').first().fill('2566');
+  await page.getByLabel('ปี (ค.ศ.)').first().fill('2023');
   await expect(page.getByText('บันทึกแล้ว')).toBeVisible();
   await page.getByLabel('ชื่อทริป').fill('เหนือ');
   await page.reload(); // well inside the 500 ms autosave delay
@@ -153,12 +160,12 @@ test('reload right after typing keeps the edit; the same new-trip link opens a f
   await page.goto('/#/map');
   await page.goto('/#/trip/new?regions=TH-50');
   await expect(page.getByLabel('ชื่อทริป')).toHaveValue('');
-  await expect(page.getByLabel('ปี (พ.ศ.)').first()).toHaveValue('');
+  await expect(page.getByLabel('ปี (ค.ศ.)').first()).toHaveValue('');
 });
 
 test('a tab switch mid-edit never brings back an older edit later', async ({ page }) => {
   await page.goto('/#/trip/new?regions=TH-50');
-  await page.getByLabel('ปี (พ.ศ.)').first().fill('2566');
+  await page.getByLabel('ปี (ค.ศ.)').first().fill('2023');
   await expect(page.getByText('บันทึกแล้ว')).toBeVisible();
   const name = page.getByLabel('ชื่อทริป');
   await name.fill('A');

@@ -117,12 +117,35 @@ describe('saveTrip auto status (AC-S4, AC-S5)', () => {
     expect(await db.trips.get(U('t1'))).toMatchObject({ createdAt: T0, updatedAt: T0 + 2000 });
   });
 
-  it('removing a region or deleting the trip keeps statuses', async () => {
-    await saveTrip(trip(U('t1'), ['TH-50', 'JPN']), db);
-    await saveTrip(trip(U('t1'), ['JPN']), db);
+  it('a place no trip names any more goes back to its status from before the trips', async () => {
+    await setRegionStatus('TH-57', 'want', db);
+    await setRegionStatus('CN-GD', 'visited', db); // set by hand: never reverted
+    await saveTrip(trip(U('t1'), ['TH-50', 'TH-57', 'JPN', 'CN-GD']), db);
+    await saveTrip(trip(U('t2'), ['JPN']), db);
     expect(await status('TH-50')).toBe('visited');
+    expect(await db.regions.get('TH-50')).toMatchObject({ autoFrom: 'none' });
+
+    await saveTrip(trip(U('t1'), ['TH-57', 'JPN', 'CN-GD']), db); // TH-50 removed from the trip
+    expect(await status('TH-50')).toBe('none');
+    expect(await db.regions.get('TH-50')).not.toHaveProperty('autoFrom');
+
     await deleteTrip(U('t1'), db);
-    expect(await status('JPN')).toBe('visited');
+    expect(await status('TH-57')).toBe('want');
+    expect(await status('JPN')).toBe('visited'); // t2 still names it
+    expect(await status('CN-GD')).toBe('visited');
+    await deleteTrip(U('t2'), db);
+    expect(await status('JPN')).toBe('none');
+  });
+
+  it('a status chosen by hand after a trip set it stays when the trip goes', async () => {
+    await saveTrip(trip(U('t1'), ['TH-50', 'TH-10']), db);
+    await setRegionStatus('TH-50', 'visited', db); // confirmed by hand
+    await setRegionStatus('TH-10', 'lived', db);
+    await deleteTrip(U('t1'), db);
+    expect(await status('TH-50')).toBe('visited');
+    expect(await status('TH-10')).toBe('lived');
+    for (const id of ['TH-50', 'TH-10'])
+      expect(await db.regions.get(id)).not.toHaveProperty('autoFrom');
   });
 
   it('undo reverts only the auto change, as a newer write', async () => {
@@ -226,10 +249,10 @@ describe('integrity', () => {
 });
 
 describe('settings', () => {
-  it('era defaults to BE and is stored on this device', async () => {
-    expect(await getEra(db)).toBe('be');
-    await setEra('ce', db);
+  it('era defaults to CE and is stored on this device', async () => {
     expect(await getEra(db)).toBe('ce');
+    await setEra('be', db);
+    expect(await getEra(db)).toBe('be');
   });
 });
 

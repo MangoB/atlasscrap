@@ -55,6 +55,7 @@ export function rowSchemas(now = Date.now()) {
       regionId,
       parentId: v.nullable(v.pipe(v.string(), v.regex(/^[A-Z]{3}$/))),
       status: v.picklist(['none', 'visited', 'lived', 'want']),
+      autoFrom: v.optional(v.picklist(['none', 'want'])),
       color: v.optional(v.pipe(v.string(), v.regex(/^#[0-9a-fA-F]{6}$/))),
       mask: v.optional(
         v.strictObject({

@@ -13,7 +13,7 @@ test.beforeEach(async ({ page }) => {
 
 async function tripWithPhoto(page: Page, year: string) {
   await page.goto('/#/trip/new?regions=JPN');
-  await page.getByLabel('ปี (พ.ศ.)').first().fill(year);
+  await page.getByLabel('ปี (ค.ศ.)').first().fill(year);
   await expect(page.getByText('บันทึกแล้ว')).toBeVisible();
   await page.locator('input[type=file]').setInputFiles('tests/fixtures/plain.png');
   await expect(page.locator('.grid > li')).toHaveCount(1, { timeout: 30_000 });
@@ -36,7 +36,7 @@ test('export, then replace-import on a fresh browser (AC-B1, AC-B3)', async ({
   page,
   browser,
 }, info) => {
-  await tripWithPhoto(page, '2562');
+  await tripWithPhoto(page, '2019');
   const zip = await exportZip(page, info.outputDir);
 
   const other = await browser.newContext({ baseURL: info.project.use.baseURL });
@@ -70,9 +70,9 @@ test('export, then replace-import on a fresh browser (AC-B1, AC-B3)', async ({
 test('merge keeps local trips; bad files are refused with a message (AC-B2)', async ({
   page,
 }, info) => {
-  await tripWithPhoto(page, '2562');
+  await tripWithPhoto(page, '2019');
   const zip = await exportZip(page, info.outputDir);
-  await tripWithPhoto(page, '2563'); // made after the backup
+  await tripWithPhoto(page, '2020'); // made after the backup
 
   await page.goto('/#/settings');
   const input = page.locator('input[type=file][accept*=zip]');
@@ -95,7 +95,7 @@ test('export-first closes the replace dialog; a second tab cannot import at the 
   page,
   context,
 }, info) => {
-  await tripWithPhoto(page, '2562');
+  await tripWithPhoto(page, '2019');
   const zip = await exportZip(page, info.outputDir);
   const input = page.locator('input[type=file][accept*=zip]');
   await input.setInputFiles(zip);

@@ -2,7 +2,7 @@ import type { Era } from '../lib/dates';
 import { getEra, setEra as saveEra } from '../lib/db/services';
 
 /** Device settings the UI reacts to (stored in the settings table, not in backups). */
-export const prefs = $state<{ era: Era }>({ era: 'be' });
+export const prefs = $state<{ era: Era }>({ era: 'ce' });
 
 if (typeof indexedDB !== 'undefined') {
   getEra().then(

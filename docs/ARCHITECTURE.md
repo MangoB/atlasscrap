@@ -323,7 +323,7 @@ atlasscrap-backup-2026-12-14.zip
 
 - `lib/i18n/th.json`, `en.json` + `t(key, params)` + store ภาษาปัจจุบัน (เก็บใน settings)
 - ชื่อสถานที่มาจาก property `name_th` / `name_en` ใน TopoJSON
-- วันที่แสดงด้วย `Intl.DateTimeFormat` (ภาษาไทยแสดง พ.ศ. ได้ด้วย `th-TH-u-ca-buddhist`)
+- วันที่แสดงด้วย `Intl.DateTimeFormat` (ค่าเริ่มต้น ค.ศ.; เลือกแสดง พ.ศ. ได้ด้วย `th-TH` ปฏิทินพุทธ)
 
 ---
 
