@@ -165,6 +165,23 @@ describe('backup round trip (AC-B1, AC-B3)', () => {
     expect((await b.photos.get(place)) as Photo).not.toHaveProperty('tripId');
   });
 
+  it('merge: the newer place row wins with its photo; a photo the other side lacks is accepted', async () => {
+    const a = fresh();
+    const b = fresh();
+    const [p1] = await seed(a, 'a');
+    await setMask('TH-50', { photoId: p1, offsetX: 0, offsetY: 0, scale: 2 }, a);
+    vi.setSystemTime(Date.now() + 1000);
+    await setRegionStatus('TH-50', 'lived', b); // newer on b, no photo
+    await setMask('JPN', { photoId: (await seed(b, 'b'))[0], offsetX: 0, offsetY: 0, scale: 3 }, b);
+    await b.photos.clear(); // b's photo is gone before the backup: the mask points nowhere
+    await b.photoBlobs.clear();
+    const fromB = (await exportBackup(undefined, { db: b }))!;
+    await commitBackup(await readBackup(fromB, { db: a }), 'merge', a);
+    expect(await a.regions.get('TH-50')).toMatchObject({ status: 'lived' });
+    expect(await a.regions.get('TH-50')).not.toHaveProperty('mask'); // b's row was newer
+    expect(await a.regions.get('JPN')).toMatchObject({ mask: { scale: 3 } }); // shown as colour
+  });
+
   it('merge keeps both sides, newer wins, deletions travel', async () => {
     const a = fresh();
     const b = fresh();

@@ -39,7 +39,7 @@ function box(b: Bounds, img: Aspect) {
 export function clampMask(b: Bounds, img: Aspect, m: MaskPose, maxScale = MAX_SCALE): MaskPose {
   const k = box(b, img);
   if (!k) return { ...RESET };
-  const scale = finite(m.scale) ? Math.min(maxScale, Math.max(1, m.scale)) : 1;
+  const scale = finite(m.scale) ? Math.min(Math.max(1, maxScale), Math.max(1, m.scale)) : 1;
   const s = k.cover * scale;
   const limX = (img.w * s - k.bw) / (2 * k.bw);
   const limY = (img.h * s - k.bh) / (2 * k.bh);
@@ -61,7 +61,8 @@ export function maskRect(b: Bounds, img: Aspect, pose: MaskPose): MaskRect | nul
 }
 
 /**
- * Editor: a d3-zoom transform {k, x, y} in a frame whose origin is the bbox centre maps to a pose.
+ * Editor (no guards: always pass the result through clampMask before saving, R21):
+ * a d3-zoom transform {k, x, y} in a frame whose origin is the bbox centre maps to a pose.
  * zoomFromPose is its inverse.
  */
 export function poseFromZoom(t: { k: number; x: number; y: number }, b: Bounds): MaskPose {

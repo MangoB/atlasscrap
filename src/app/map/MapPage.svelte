@@ -91,6 +91,7 @@
     },
   );
   const masks = $derived.by(() => {
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- built fresh on each derive, never mutated after
     const out = new Map<string, MapMask>();
     for (const r of rows.current ?? []) {
       if (!isLive<RegionState>(r) || !r.mask) continue;

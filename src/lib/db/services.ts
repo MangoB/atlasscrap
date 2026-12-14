@@ -315,13 +315,14 @@ export async function addRegionPhoto(p: ProcessedPhoto, db: AtlasDb = defaultDb)
 
 /**
  * Shows a photo inside a place's shape. Status (and autoFrom) never change; a place without a row
- * gets one with status 'none'. Returns the mask it replaced, for undo.
+ * gets one with status 'none'. Returns the mask it replaced (undoable only if `dropped` is false:
+ * a replaced photo that belonged to places only and is shown nowhere else is deleted, so ask first).
  */
 export async function setMask(
   regionId: string,
   mask: RegionMask,
   db: AtlasDb = defaultDb,
-): Promise<RegionMask | undefined> {
+): Promise<{ before: RegionMask | undefined; dropped: boolean }> {
   if (!isRegionId(regionId)) throw new Error(`bad region id ${regionId}`);
   const t = now();
   return db.transaction('rw', db.regions, db.photos, db.photoBlobs, async () => {
@@ -330,8 +331,8 @@ export async function setMask(
     // explicit fields only: nothing else from the caller reaches the database
     const m: RegionMask = {
       photoId: mask.photoId,
-      offsetX: mask.offsetX,
-      offsetY: mask.offsetY,
+      offsetX: mask.offsetX + 0, // + 0: -0 is stored as 0
+      offsetY: mask.offsetY + 0,
       scale: mask.scale,
       ...(mask.rotation ? { rotation: mask.rotation } : {}),
     };
@@ -342,10 +343,20 @@ export async function setMask(
     assertValid(rowSchemas(t).region, next, 'region');
     await db.regions.put(next);
     const before = isLive<RegionState>(prev) ? prev.mask : undefined;
-    if (before && before.photoId !== m.photoId)
-      await dropUnusedPlacePhotos(db, [before.photoId], t);
-    return before;
+    const dropped =
+      !!before &&
+      before.photoId !== m.photoId &&
+      (await dropUnusedPlacePhotos(db, [before.photoId], t)) > 0;
+    return { before, dropped };
   });
+}
+
+/** The editor was cancelled after uploading: a place photo that nothing shows is deleted again. */
+export async function discardRegionPhoto(photoId: string, db: AtlasDb = defaultDb) {
+  const t = now();
+  await db.transaction('rw', db.regions, db.photos, db.photoBlobs, () =>
+    dropUnusedPlacePhotos(db, [photoId], t),
+  );
 }
 
 /** Removes a place's photo from the map; a photo uploaded only for places is deleted once unused. */
@@ -389,15 +400,18 @@ async function clearMasksOf(db: AtlasDb, photoIds: readonly string[], t: number)
   );
 }
 
-/** Deletes photos that belong to no trip and that no place shows any more. */
+/** Deletes photos that belong to no trip and that no place shows any more; returns how many. */
 async function dropUnusedPlacePhotos(db: AtlasDb, photoIds: readonly string[], t: number) {
+  let n = 0;
   for (const id of photoIds) {
     const photo = await db.photos.get(id);
     if (!isLive<Photo>(photo) || photo.tripId) continue;
     if (await countMasksOf([id], db)) continue;
     await db.photos.put({ id, updatedAt: t, deleted: true });
     await deleteBlobs(db, [id]);
+    n++;
   }
+  return n;
 }
 
 export async function setCaption(id: string, caption: string, db: AtlasDb = defaultDb) {

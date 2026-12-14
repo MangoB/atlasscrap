@@ -6,6 +6,7 @@ import {
   addPhoto,
   addRegionPhoto,
   clearMask,
+  discardRegionPhoto,
   countMasksOf,
   deletePhoto,
   deleteTrip,
@@ -98,12 +99,27 @@ describe('photos on the map (AC-K3, K7–K9)', () => {
     await clearMask('JPN', db);
     expect(await live(a)).toBe(true); // KOR still shows it
     const b = await addRegionPhoto(processed('4'.repeat(64)), db);
-    await setMask('KOR', { photoId: b, ...pose }, db); // replaced
+    expect(await setMask('KOR', { photoId: b, ...pose }, db)).toMatchObject({ dropped: true }); // replaced
     expect(await live(a)).toBe(false);
     expect(await db.photoBlobs.where('photoId').equals(a).count()).toBe(0);
     expect(await clearMask('KOR', db)).toMatchObject({ photoId: b });
     expect(await live(b)).toBe(false);
     expect(await clearMask('KOR', db)).toBeUndefined();
+  });
+
+  it('an upload discarded by cancelling the editor is deleted again, unless something uses it', async () => {
+    const a = await addRegionPhoto(processed('9'.repeat(64)), db);
+    await discardRegionPhoto(a, db);
+    expect(await live(a)).toBe(false);
+    const b = await addRegionPhoto(processed('a'.repeat(64)), db);
+    await setMask('JPN', { photoId: b, ...pose }, db);
+    expect(await addRegionPhoto(processed('a'.repeat(64)), db)).toBe(b); // reused
+    await discardRegionPhoto(b, db); // cancelled the second use: the first still shows it
+    expect(await live(b)).toBe(true);
+    await trip(U('t1'), ['JPN']);
+    const c = await addPhoto(U('t1'), processed('b'.repeat(64)), {}, db);
+    await discardRegionPhoto(c, db); // a trip photo is never deleted here
+    expect(await live(c)).toBe(true);
   });
 
   it('a trip photo is never deleted by clearing its mask; undo puts it back', async () => {
@@ -114,6 +130,10 @@ describe('photos on the map (AC-K3, K7–K9)', () => {
     expect(await live(p)).toBe(true);
     await setMask('JPN', before!, db);
     expect((await row('JPN'))?.mask).toEqual({ photoId: p, ...pose });
+    const q = await addPhoto(U('t1'), processed('c'.repeat(64)), {}, db);
+    const res = await setMask('JPN', { photoId: q, ...pose }, db);
+    expect(res.dropped).toBe(false);
+    expect(res.before?.photoId).toBe(p);
   });
 
   it('deleting a photo or its trip clears the masks that show it', async () => {
