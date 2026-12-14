@@ -204,9 +204,15 @@ test('choose a trip photo, position it, adjust, cancel, remove with undo (AC-K1,
   await expect(page.getByRole('dialog')).toContainText('รูปบนแผนที่ 1 รูปจะถูกเอาออกด้วย');
 });
 
-test('a photo uploaded for a place only, removed after asking (AC-K3, K8)', async ({ page }) => {
+test('a photo uploaded for a place only, shown only while visited, removed after asking (AC-K3, K8)', async ({
+  page,
+}) => {
   await page.goto('/#/map/THA?r=TH-10');
   const panel = page.getByRole('complementary');
+  // photos only for places visited or lived in
+  await expect(panel).toContainText('ใส่รูปบนแผนที่ได้เมื่อสถานะเป็น เคยไป หรือ เคยอยู่');
+  await expect(panel.getByRole('button', { name: 'เลือกรูป' })).toHaveCount(0);
+  await panel.getByLabel('เคยอยู่').check();
   await panel.getByRole('button', { name: 'เลือกรูป' }).click();
   const dlg = page.getByRole('dialog', { name: /เลือกรูปให้/ });
   await expect(dlg).toContainText('ทริปของที่นี่ยังไม่มีรูป');
@@ -215,7 +221,14 @@ test('a photo uploaded for a place only, removed after asking (AC-K3, K8)', asyn
   await expect(stage).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'บันทึก', exact: true }).click();
   await expect(page.locator('.masks image')).toHaveCount(2); // Bangkok is also in the inset
-  await expect(page.locator('path.region[data-id="TH-10"]')).toHaveClass(/none/); // status unchanged
+  await expect(page.locator('path.region[data-id="TH-10"]')).toHaveClass(/lived/); // status unchanged
+
+  // a lower status hides the photo but keeps it; back up, it shows again
+  await panel.getByLabel('อยากไป').check();
+  await expect(page.locator('.masks image')).toHaveCount(0);
+  await expect(panel).toContainText('รูปถูกซ่อนไว้');
+  await panel.getByLabel('เคยไป').check();
+  await expect(page.locator('.masks image')).toHaveCount(2);
 
   await panel.getByRole('button', { name: 'เอารูปออก' }).click();
   const ask = page.getByRole('dialog', { name: 'ลบรูปนี้?' });
@@ -238,6 +251,7 @@ test('a photo uploaded for a place only, removed after asking (AC-K3, K8)', asyn
 
 test('cancelling after an upload leaves no photo behind (AC-K7)', async ({ page }) => {
   await page.goto('/#/map?r=JPN');
+  await page.getByRole('complementary').getByLabel('เคยไป').check();
   await page.getByRole('complementary').getByRole('button', { name: 'เลือกรูป' }).click();
   await page.locator('dialog input[type=file]').setInputFiles(FIX + 'plain.png');
   await expect(page.getByRole('application')).toBeVisible({ timeout: 30_000 });

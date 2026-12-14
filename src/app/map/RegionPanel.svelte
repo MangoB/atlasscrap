@@ -26,6 +26,7 @@
     trips: Trip[]; // newest first
     feature?: RegionFeature; // its shape, for the photo on the map (Phase 2)
     level?: CountryEntry; // the projection of the level it is drawn in (undefined = world)
+    photoAllowed: boolean; // visited or lived: only those show a photo on the map
     onstatus: (s: Status) => void;
     onexplore: () => void;
     onclose: () => void;
@@ -39,6 +40,7 @@
     trips,
     feature,
     level,
+    photoAllowed,
     onstatus,
     onexplore,
     onclose,
@@ -104,7 +106,13 @@
     </p>
   {/if}
 
-  {#if feature}<MaskSection regionId={place.id} place={main} {feature} entry={level} />{/if}
+  {#if feature}<MaskSection
+      regionId={place.id}
+      place={main}
+      {feature}
+      entry={level}
+      allowed={photoAllowed}
+    />{/if}
 
   <section class="trips" aria-labelledby="panel-trips">
     <h3 id="panel-trips">{t('panel.trips')}</h3>

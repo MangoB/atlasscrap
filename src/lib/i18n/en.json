@@ -204,6 +204,8 @@
   "mask.section": "Photo on map",
   "mask.choose": "Choose photo",
   "mask.chooseHint": "Pick from this place's trips or upload a new one",
+  "mask.needsVisit": "You can add a photo once this place is Visited or Lived",
+  "mask.hiddenByStatus": "The photo is hidden. It shows again once this place is Visited or Lived",
   "mask.adjust": "Adjust",
   "mask.change": "Change photo",
   "mask.remove": "Remove photo",

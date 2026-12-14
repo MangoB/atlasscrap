@@ -16,8 +16,9 @@
     place: string;
     feature: RegionFeature;
     entry: CountryEntry | undefined;
+    allowed: boolean; // status visited or lived (Mango, 14 Dec 2026)
   }
-  let { regionId, place, feature, entry }: Props = $props();
+  let { regionId, place, feature, entry, allowed }: Props = $props();
 
   const uid = $props.id();
   const data = live(
@@ -55,8 +56,8 @@
   let chooseBtn: HTMLButtonElement | undefined = $state();
   let refocus = $state(false);
   $effect(() => {
-    if (refocus && chooseBtn) {
-      chooseBtn.focus();
+    if (refocus && data.current && !data.current.mask) {
+      (chooseBtn ?? document.getElementById(`${uid}-h`))?.focus();
       refocus = false;
     }
   });
@@ -87,7 +88,11 @@
 
 <section class="mask" aria-labelledby="{uid}-h">
   <h3 id="{uid}-h" tabindex="-1">{t('mask.section')}</h3>
-  {#if data.current}
+  {#if data.current && !allowed}
+    <!-- the photo is kept, only hidden: changing the status back shows it again -->
+    <p class="none">{t(mask ? 'mask.hiddenByStatus' : 'mask.needsVisit')}</p>
+    {#if mask}<button class="btn choose" onclick={remove}>{t('mask.remove')}</button>{/if}
+  {:else if data.current}
     {#if mask && photo}
       <svg
         class="preview"

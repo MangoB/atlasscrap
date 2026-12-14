@@ -26,7 +26,7 @@
     type Level,
   } from '../../lib/geo/load';
   import { i18n, t } from '../../lib/i18n/index.svelte';
-  import { countCountry, countWorld, indexStatuses } from '../../lib/stats/status';
+  import { countCountry, countWorld, indexStatuses, isBeen } from '../../lib/stats/status';
   import { mapHash, navigate, parseHash } from '../router.svelte';
   import { showToast } from '../components/toast.svelte';
   import { ensurePersisted } from '../storage';
@@ -95,6 +95,7 @@
     const out = new Map<string, MapMask>();
     for (const r of rows.current ?? []) {
       if (!isLive<RegionState>(r) || !r.mask) continue;
+      if (!isBeen(index.effective(r.regionId))) continue; // kept, but shown only once been there
       const p = maskPhotos.current?.get(r.mask.photoId);
       if (p) out.set(r.regionId, { ...r.mask, w: p.width, h: p.height }); // a missing photo shows colour
     }
@@ -311,6 +312,7 @@
         trips={tripList}
         feature={loaded.level.features.find((f) => f.properties.id === selected.id)}
         level={loaded.entry}
+        photoAllowed={isBeen(index.effective(selected.id))}
         onstatus={(s) => setStatus(selected.id, s)}
         onexplore={() => drill(selected.id)}
         onclose={close}
