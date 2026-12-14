@@ -13,16 +13,21 @@ export function photoSrc(
   return (img) => {
     let gone = false;
     let held = false;
-    acquire(id, variant).then(
-      (url) => {
+    acquire(id, variant)
+      .then(async (url) => {
         if (!url) return;
+        if (img instanceof SVGImageElement) {
+          // decode first: the previous picture stays until the new one can be painted at once
+          const probe = new Image();
+          probe.src = url;
+          await probe.decode().catch(() => {});
+        }
         if (gone) return release(id, variant);
         held = true;
         if (img instanceof SVGImageElement) img.setAttribute('href', url);
         else img.src = url;
-      },
-      () => {},
-    );
+      })
+      .catch(() => {});
     return () => {
       gone = true;
       if (held) release(id, variant); // src stays: the URL is revoked only once nobody re-acquires it

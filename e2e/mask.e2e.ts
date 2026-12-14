@@ -9,6 +9,7 @@ test('photos fill their shapes on the map, inset included; display modes (AC-K11
   const ids = await page.locator('path.region').evaluateAll((ps) => ps.map((p) => p.dataset.id!));
   await seedMasks(page, ids);
   await page.reload();
+  await page.getByRole('button', { name: 'เริ่มเลย' }).click();
   const images = page.locator('.masks image');
   await expect(images).toHaveCount(77 + 6); // the Bangkok inset has its own copies
   for (const img of (await images.all()).slice(0, 5))
@@ -39,6 +40,16 @@ test('photos fill their shapes on the map, inset included; display modes (AC-K11
   await cm.hover({ force: true });
   await expect(page.locator('path.ring')).toHaveCount(1);
   await page.screenshot({ path: 'test-results/masks-tha.png' });
+
+  // zoomed in: the few photos shown much larger than the thumb switch to the display image
+  await expect(page.locator('image[data-variant="display"]')).toHaveCount(0);
+  const box = (await page.locator('svg[role="group"]').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.3);
+  for (let i = 0; i < 10; i++) await page.mouse.wheel(0, -300);
+  await expect(page.locator('image[data-variant="display"]').first()).toBeAttached();
+  expect(await page.locator('image[data-variant="display"]').count()).toBeLessThanOrEqual(12);
+  await page.getByRole('button', { name: 'รีเซ็ตมุมมอง' }).click();
+  await expect(page.locator('image[data-variant="display"]')).toHaveCount(0);
 });
 
 test('photos mode greys places without a photo; world shows only country photos', async ({

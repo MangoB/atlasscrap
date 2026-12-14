@@ -10,6 +10,8 @@
     type ZoomTransform,
   } from 'd3-zoom';
   import { untrack } from 'svelte';
+  import { SvelteSet } from 'svelte/reactivity';
+  import { THUMB_EDGE } from '../../lib/photos/process';
   import type { Status } from '../../lib/db/schema';
   import { makeProjection, type CountryEntry, type Level } from '../../lib/geo/load';
   import { i18n, t } from '../../lib/i18n/index.svelte';
@@ -186,6 +188,10 @@
         camera.setAttribute('transform', e.transform.toString());
         sizeHits();
         tip = null;
+      })
+      .on('end', () => {
+        clearTimeout(sharpTimer);
+        sharpTimer = setTimeout(sharpen, 150);
       });
     select(el).call(z).on('dblclick.zoom', null);
     return () => {
@@ -213,12 +219,46 @@
       if (from?.kind === 'morph' && entry && !from.entry) morph(from);
       else if (from?.kind === 'out' && !entry) zoomOutFrom(from.id);
       lastScene = scene;
+      sharp.clear();
       hits = [...svg.querySelectorAll<SVGCircleElement>('circle.hit')];
       sizeHits();
       if (hadFocus) svg.querySelector<SVGPathElement>('path.region[tabindex="0"]')?.focus();
     });
   });
-  $effect(() => () => cancelAnimationFrame(raf));
+  $effect(() => () => {
+    cancelAnimationFrame(raf);
+    clearTimeout(sharpTimer);
+  });
+
+  // ---- sharper photos when zoomed in (AC-K14): the 512px thumb is swapped for the display image
+  // for the few photos shown much larger than it, once a zoom ends (never mid-gesture)
+  const MAX_SHARP = 12;
+  const sharp = new SvelteSet<string>();
+  let sharpTimer: ReturnType<typeof setTimeout> | undefined;
+  function sharpen() {
+    if (!svg || display === 'color') return sharp.clear();
+    const { k, x: tx, y: ty } = zoomTransform(svg);
+    const s = Math.min(svg.clientWidth / WIDTH, svg.clientHeight / scene.height); // viewBox meet
+    const dpr = devicePixelRatio || 1;
+    const want = scene.regions
+      .flatMap((r) => {
+        const m = maskOf(r.id);
+        const rect = m && rectOf(m, r.b);
+        if (!m || !rect) return [];
+        const [[x0, y0], [x1, y1]] = r.b;
+        const onScreen =
+          x1 * k + tx > 0 && x0 * k + tx < WIDTH && y1 * k + ty > 0 && y0 * k + ty < scene.height;
+        const thumbW = m.w >= m.h ? THUMB_EDGE : (THUMB_EDGE * m.w) / m.h;
+        const ratio = (rect.w * k * s * dpr) / thumbW;
+        // hysteresis: up above 1.5x, back down below 1x
+        return onScreen && ratio > (sharp.has(r.id) ? 1 : 1.5) ? [{ id: r.id, ratio }] : [];
+      })
+      .toSorted((a, b) => b.ratio - a.ratio)
+      .slice(0, MAX_SHARP)
+      .map((w) => w.id);
+    for (const id of [...sharp]) if (!want.includes(id)) sharp.delete(id);
+    for (const id of want) sharp.add(id);
+  }
   $effect(() => {
     const ro = new ResizeObserver(sizeHits);
     ro.observe(svg);
@@ -476,7 +516,7 @@
             {@const m = maskOf(r.id)}
             {@const rect = m && rectOf(m, r.b)}
             {#if m && rect}
-              {@render masked(`${uid}-m${i}`, r.d, m, rect)}
+              {@render masked(`${uid}-m${i}`, r.d, m, rect, sharp.has(r.id))}
             {/if}
           {/each}
         </g>
@@ -513,7 +553,7 @@
                 {@const m = maskOf(r.id)}
                 {@const rect = m && rectOf(m, r.b)}
                 {#if m && rect}
-                  {@render masked(`${uid}-i${i}`, r.d, m, rect)}
+                  {@render masked(`${uid}-i${i}`, r.d, m, rect, false)}
                 {/if}
               {/each}
             </g>
@@ -533,7 +573,7 @@
       {/each}
     </g>
   </svg>
-  {#snippet masked(id: string, d: string, m: MapMask, rect: MaskRect)}
+  {#snippet masked(id: string, d: string, m: MapMask, rect: MaskRect, hi: boolean)}
     <clipPath {id}><path {d} /></clipPath>
     <!-- the clip is on the group, so a rotation turns the photo, not the shape -->
     <g clip-path="url(#{id})">
@@ -544,7 +584,8 @@
         height={rect.h}
         preserveAspectRatio="none"
         transform={m.rotation ? `rotate(${m.rotation} ${rect.cx} ${rect.cy})` : undefined}
-        {@attach photoSrc(m.photoId, 'thumb')}
+        data-variant={hi ? 'display' : 'thumb'}
+        {@attach photoSrc(m.photoId, hi ? 'display' : 'thumb')}
       />
     </g>
   {/snippet}
