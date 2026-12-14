@@ -11,7 +11,7 @@
 |---|---|
 | แพลตฟอร์มหลัก | PC (Chrome / Edge / Firefox / Safari) ใช้บนมือถือได้เป็น bonus |
 | Backend | ไม่มี ข้อมูลทั้งหมดอยู่ในเบราว์เซอร์ของผู้ใช้ |
-| โฮสต์ | GitHub Pages (สำรอง: Cloudflare Pages) |
+| โฮสต์ | Cloudflare (Workers static assets, ฟรี) โดเมนแยกของตัวเอง `atlasscrap.<account>.workers.dev` |
 | ภาษา | UI และชื่อสถานที่ 2 ภาษา (ไทย / English) |
 | Cloud | Google Drive ของผู้ใช้เอง แบบกดแบ็กอัป/กู้คืนเอง |
 
@@ -27,8 +27,9 @@
 | เตรียมข้อมูลแผนที่ | `mapshaper` (dev only) | simplify และแปลงเป็น TopoJSON |
 | ฐานข้อมูล | `dexie` 4.x | IndexedDB wrapper, เก็บ `Blob`, schema migration, `liveQuery` |
 | ย่อรูป | Native: `createImageBitmap` + `OffscreenCanvas` ใน Web Worker | ไม่ต้องพึ่งไลบรารี, ไม่บล็อก UI |
-| HEIC | `heic-to` (lazy import) | โหลดเฉพาะเมื่อเบราว์เซอร์ถอด HEIC เองไม่ได้ |
-| EXIF | `exifr` | อ่านวันที่ถ่ายก่อนย่อรูป |
+| HEIC | `libheif-js` (lazy import + .wasm) | โหลดเฉพาะเมื่อเบราว์เซอร์ถอด HEIC เองไม่ได้ |
+| EXIF | `exifr` (lite build) | อ่านวันที่ถ่ายก่อนย่อรูป |
+| Validation | `valibot` | ตรวจข้อมูลจาก zip ที่ import (เล็ก ~2 KB gzip) |
 | Zip | `@zip.js/zip.js` 2.x | อ่าน/เขียนแบบ streaming, ไม่โหลดทั้งไฟล์เข้า RAM, รองรับ Zip64 |
 | PWA | `vite-plugin-pwa` | ใช้ offline และติดตั้งเป็นแอปได้ |
 | ฟอนต์ | `@fontsource` (Thai + Latin) self-host | ใช้ offline ได้ และวาดลง Canvas ตอน export ได้แน่นอน |
@@ -79,8 +80,10 @@ atlasscrap/
 
 | ระดับ | รูปแบบ | ตัวอย่าง |
 |---|---|---|
-| ประเทศ / ดินแดน | ISO 3166-1 alpha-3 | `THA`, `CHN`, `TWN`, `HKG`, `MAC` |
+| ประเทศ / ดินแดน | ISO 3166-1 alpha-3 (ถ้าไม่มี ISO ใช้ `ADM0_A3` ของ Natural Earth เช่น `KOS`, `SOL`, `CYN`, `KAS`) | `THA`, `CHN`, `TWN`, `HKG`, `MAC` |
 | จังหวัด / มณฑล | ISO 3166-2 | `TH-10` (กรุงเทพฯ), `TH-50` (เชียงใหม่), `CN-GD` (กวางตุ้ง) |
+
+หมายเหตุ: ดินแดนออสเตรเลียที่ใช้รหัส `AUS` ร่วมกัน (เกาะคริสต์มาส, หมู่เกาะโคโคส, แอชมอร์และคาร์เทียร์) ถูกรวมเข้ากับ `AUS` ทำให้ข้อมูลต้นทาง 242 รายการเหลือ 240 พื้นที่
 
 ### 4.3 ขอบเขตและการนับ
 - ไทย: 77 พื้นที่ (76 จังหวัด + กรุงเทพมหานคร) ไม่รวมพัทยา (`TH-S`)
@@ -94,7 +97,9 @@ atlasscrap/
 2. map field ให้เป็น `{ id, name_th, name_en }` (Natural Earth มี `NAME_TH` อยู่แล้ว ตรวจและเติมที่ขาด)
 3. `mapshaper` simplify (เก็บเกาะเล็กไว้ด้วย `keep-shapes`) แล้วส่งออก TopoJSON
 4. เป้าหมายขนาด: `world` ≤ 400 KB, ต่อประเทศ ≤ 300 KB (ก่อน gzip)
-5. ต่อประเทศมี 2 ระดับ: `THA.topo.json` (แสดงผล) และ `THA.hi.topo.json` (ใช้ตอน export, lazy)
+5. simplify: world 25%, ประเทศ (แสดงผล) 20%, `.hi` 40% ทดสอบแล้วว่า 10% ทำให้เกาะลันตาหาย; `geo:verify` ตรวจว่าเกาะสำคัญยังอยู่และจังหวัดต่อกันไม่มีช่องว่าง
+6. ข้อจำกัดที่รู้: เกาะเต่าไม่มีในข้อมูล Natural Earth 10m ต้นทาง (ถ้าต้องการต้องเปลี่ยนแหล่งข้อมูลไทยเป็น geoBoundaries)
+7. ต่อประเทศมี 2 ระดับ: `THA.topo.json` (แสดงผล) และ `THA.hi.topo.json` (ใช้ตอน export, lazy)
 
 ### 4.5 Country Registry
 ```ts
@@ -129,7 +134,6 @@ interface RegionState {
   color?: string;                // override สีเอง (ถ้าไม่ตั้ง ใช้สีตาม status)
   mask?: RegionMask;             // 1 รูปต่อพื้นที่
   updatedAt: number;
-  deleted?: true;                // tombstone สำหรับ merge ตอนกู้คืน
 }
 
 interface RegionMask {
@@ -153,12 +157,11 @@ interface Trip {
   coverPhotoId?: string;
   createdAt: number;
   updatedAt: number;
-  deleted?: true;
 }
 
 interface Photo {
   id: string;
-  tripId: string;
+  tripId?: string;               // optional: Phase 2 อัปโหลดรูปให้พื้นที่โดยไม่มีทริปได้
   caption: string;
   takenAt?: string;              // จาก EXIF
   width: number;
@@ -169,8 +172,14 @@ interface Photo {
   order: number;
   createdAt: number;
   updatedAt: number;
-  deleted?: true;
 }
+
+// Tombstone: แถวที่ถูกลบเหลือแค่นี้ (ไม่มี field ที่ index) จึงหลุดจาก index เช่น *companions อัตโนมัติ
+// spike ยืนยันแล้วว่าถ้าเก็บทั้งแถว ชื่อผู้ร่วมทางของทริปที่ลบยังโผล่ใน autocomplete
+type Tombstone<K extends string> = { [P in K]: string } & { updatedAt: number; deleted: true };
+type RegionRow = RegionState | Tombstone<'regionId'>;
+type TripRow = Trip | Tombstone<'id'>;
+type PhotoRow = Photo | Tombstone<'id'>;   // ลบรูป = tombstone + ลบ photoBlobs ทันที
 
 // แยก Blob ออกจาก metadata เพื่อให้ query รายการรูปไม่ต้องโหลดไฟล์รูป
 interface PhotoBlob {
@@ -179,7 +188,11 @@ interface PhotoBlob {
   blob: Blob;
 }
 
+// ค่าเฉพาะเครื่อง (lastBackupAt, backupSnoozeUntil, firstRunDone, eraDisplay) ไม่อยู่ใน backup
 interface Setting { key: string; value: unknown; }
+
+// ใช้ระหว่าง import เท่านั้น ไม่ export
+interface ImportStagingBlob { photoId: string; variant: 'display' | 'thumb'; blob: Blob; }
 ```
 
 ```ts
@@ -189,12 +202,17 @@ db.version(1).stores({
   photos:     'id, tripId, sha256, updatedAt',
   photoBlobs: '[photoId+variant]',
   settings:   'key',
+  importStaging: '[photoId+variant]',
 });
 ```
+- Dexie version กับ `schemaVersion` ของ backup เป็นคนละตัวเลข, v1 ตายตัวเมื่อปล่อยใช้งาน, backup ที่ `schemaVersion` ใหม่กว่าแอป = ปฏิเสธ, เก่ากว่า = ผ่าน `migrate[n]` ทีละขั้น (มี test ทุกขั้น)
+- ลบทุกอย่างผ่าน service (`deleteTrip`, `deletePhoto`) เท่านั้น
 
 กติกาสถานะ:
 - เพิ่มทริปที่มีพื้นที่ X: ถ้า X เป็น `none` หรือ `want` จะเปลี่ยนเป็น `visited` อัตโนมัติ (ผู้ใช้แก้ทีหลังได้)
-- จังหวัดที่ `visited`/`lived` ทำให้ประเทศแม่นับเป็น `visited` โดยอัตโนมัติ (คำนวณ ไม่ได้เก็บ)
+- สถานะที่แสดงของประเทศ = ค่าสูงสุดของสถานะตัวเองกับทุกจังหวัด ตามลำดับ `lived > visited > want > none` (คำนวณ ไม่ได้เก็บ) เช่นเคยอยู่กรุงเทพฯ ทำให้ไทยเป็น "เคยอยู่"
+- ลบทริปหรือเอาพื้นที่ออกจากทริป สถานะไม่เปลี่ยน
+- id ที่ไม่มีในแผนที่ (เช่นจากข้อมูลเวอร์ชันเก่า) เก็บไว้ ไม่นับ และแสดงใน Settings ไม่ลบข้อมูลผู้ใช้
 - Companions ไม่มีตารางแยก: รายชื่อ autocomplete ดึงจาก index `*companions`
 
 ---
@@ -224,16 +242,20 @@ imgRect  = { x: center.x - img.w*s/2, y: center.y - img.h*s/2, w: img.w*s, h: im
 
 ```
 File
- ├─ คำนวณ sha256 (crypto.subtle) → ถ้าซ้ำในทริปเดียวกัน ถามผู้ใช้
- ├─ exifr: อ่าน DateTimeOriginal (ไม่เก็บ GPS)
- ├─ ถ้าเป็น HEIC และ createImageBitmap ล้มเหลว → lazy import('heic-to') แปลงเป็น JPEG
- ├─ createImageBitmap(file, { imageOrientation: 'from-image' })
- ├─ display: ด้านยาว 2048px, WebP q0.80 (ถ้า encode WebP ไม่ได้ เช่น Safari → JPEG q0.82)
- └─ thumb:   ด้านยาว 512px, WebP q0.75
+ ├─ sha256 (crypto.subtle) → ถ้าซ้ำในทริปเดียวกัน ข้ามและเสนอ "เพิ่มอยู่ดี"
+ ├─ exifr (`exifr/dist/lite.esm.mjs`, reviveValues:false): เก็บ DateTimeOriginal + OffsetTimeOriginal เป็น string เท่านั้น
+ ├─ createImageBitmap(file, { imageOrientation: 'from-image' })  ← ลองก่อนเสมอ (Safari ถอด HEIC เองได้)
+ │    └─ ล้มเหลวและเป็น HEIC → lazy import libheif-js (+ .wasm) → ImageData → ImageBitmap
+ ├─ display: ด้านยาว 2048px, WebP q0.80 (ตรวจครั้งเดียวด้วย canvas 1×1 หลัง getContext; ไม่ได้ → JPEG q0.82)
+ ├─ thumb:   ด้านยาว 512px, WebP q0.75
+ └─ bitmap.close() ใน finally, timeout ต่อรูป
 ```
+- `libheif-js` แทน `heic-to`: spike พบว่าเร็วกว่าและไม่ต้องใช้ blob worker (ยืนยันภายใต้ CSP จริงใน Phase 1 ขั้น 1A) ทั้งคู่เป็น LGPL-3.0 ใช้เป็น chunk แยก
+- `exifr` ไม่มีรุ่นใหม่ตั้งแต่ 2022 (ความเสี่ยงที่ต้องติดตาม)
+- Chromium หมุนรูปตาม EXIF ให้เสมอ (JPEG) ไม่หมุนเอง, HEIC ที่หมุนยังไม่ได้ทดสอบ
 - การ re-encode ตัด EXIF ทั้งหมดรวมถึง GPS โดยธรรมชาติ (ความเป็นส่วนตัว)
 - ไม่เก็บไฟล์ต้นฉบับ
-- ประมาณการ: ~0.5–0.7 MB ต่อรูป (display + thumb), 500 รูป ≈ 300 MB
+- วัดจริง (WebP): display ~350 KB + thumb ~24 KB ต่อรูป 12MP, HEIC สูงสุด ~0.6 MB; 500 รูป ≈ 200–300 MB
 - ประมวลผลทีละ 2 รูปพร้อมกัน แสดง progress
 
 ---
@@ -255,7 +277,6 @@ atlasscrap-backup-2026-12-14.zip
 ├─ data/regions.json
 ├─ data/trips.json
 ├─ data/photos.json
-├─ data/settings.json
 └─ photos/
    ├─ {photoId}.webp          # display
    └─ thumb/{photoId}.webp
@@ -265,7 +286,11 @@ atlasscrap-backup-2026-12-14.zip
 - Import: ตรวจ `manifest.app` และ `schemaVersion` → migrate ถ้าเวอร์ชันเก่า → ให้เลือก
   - **แทนที่ทั้งหมด** (ล้างแล้วใส่ใหม่ใน transaction เดียว)
   - **รวม (merge)**: ต่อ record เลือกตัวที่ `updatedAt` ใหม่กว่า, เคารพ tombstone
-- Import เขียนลง DB ใน transaction เดียว ล้มกลางทางไม่ทำให้ข้อมูลเดิมเสีย
+- Settings เป็นค่าเฉพาะเครื่อง ไม่อยู่ใน backup
+- Export ตรวจ limit ของ import ก่อน (zip ≤ 4 GiB, entries ≤ 20,050, photos ≤ 10,000) ถ้าเกินปฏิเสธพร้อมข้อความ เพื่อให้แอปนำเข้า backup ของตัวเองได้เสมอ
+- Import ทำใน Worker: validate (valibot) ทั้งหมดก่อน → อ่านรูปลงตาราง `importStaging` (นอก transaction) → สลับเข้าตารางจริงใน transaction เดียว → ล้าง staging, เริ่ม import ใหม่ล้าง staging ค้างเสมอ
+- ห้ามอ่าน zip (I/O ที่ไม่ใช่ IndexedDB) ใน Dexie transaction: spike พบ `PrematureCommitError` และเขียนไม่ครบ
+- staging ใช้เพื่อประหยัด RAM (+217 MB แทน +378 MB ที่ 300 MB) ส่วนความ atomic ได้จาก transaction เดียวตอนสลับ
 
 ---
 
@@ -277,7 +302,7 @@ atlasscrap-backup-2026-12-14.zip
 - ขอ token ใหม่เฉพาะตอนผู้ใช้กดปุ่ม (popup ไม่โดนบล็อก)
 - **แบ็กอัป**: สร้าง zip ด้วยโมดูลเดียวกับข้อ 9 → resumable upload ไปโฟลเดอร์ `AtlasScrap` → เก็บล่าสุด 5 ไฟล์ ลบเก่ากว่านั้น
 - **กู้คืน**: แสดงรายการไฟล์แบ็กอัปใน Drive → ดาวน์โหลด → ใช้ pipeline import เดียวกับข้อ 9
-- Google Cloud project: OAuth consent แบบ External, scope `drive.file` (non-sensitive), Authorized JS origin = โดเมน GitHub Pages + `http://localhost:5173`
+- Google Cloud project: OAuth consent แบบ External, scope `drive.file` (non-sensitive), Authorized JS origin = โดเมน Cloudflare ของแอป (origin แยกเฉพาะแอปนี้) + `http://localhost:5173`
 - `client_id` เป็นข้อมูลสาธารณะ ใส่ใน build ได้ ไม่มี client secret ในระบบ
 
 ---
@@ -303,8 +328,10 @@ atlasscrap-backup-2026-12-14.zip
 
 ## 13. Routing และ Deploy
 
-- Hash router (`#/map/THA`, `#/trip/{id}`, `#/stats`, `#/settings`) เพราะ GitHub Pages ไม่รองรับ SPA fallback
-- GitHub Actions: `vite build` → deploy Pages, ตั้ง `base` ตามชื่อ repo
+- Hash router (`#/map/THA`, `#/trip/{id}`, `#/stats`, `#/settings`) ใช้ได้ทุกที่โดยไม่ต้องตั้งค่า server (Cloudflare มี SPA fallback ไว้สำรอง)
+- Deploy: Cloudflare Workers Builds เชื่อม GitHub repo, push `main` = deploy production, branch อื่นได้ preview URL, build `npm run build`, deploy `npx wrangler deploy` ตาม `wrangler.jsonc`
+- เหตุผลที่ไม่ใช้ GitHub Pages: ทุกเว็บ Pages ของบัญชีเดียวกันใช้ origin `<user>.github.io` ร่วมกัน จึงอ่าน/ลบ IndexedDB ของกันได้ และใช้ขอ Google token ในชื่อแอปได้
+- Security headers ใน `public/_headers`: CSP (`default-src 'none'`, `script-src 'self'`, `worker-src 'self' blob:`, `frame-ancestors 'none'` ฯลฯ), `X-Content-Type-Options`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `COOP: same-origin-allow-popups` (เผื่อ Google sign-in popup ใน Phase 4)
 - PWA: precache app shell + `geo/*.topo.json` ทั้งหมด ใช้ offline ได้เต็มรูปแบบ
 
 ---

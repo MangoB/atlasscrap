@@ -1,0 +1,36 @@
+# AtlasScrap
+
+Interactive travel map and photo scrapbook that runs entirely in the browser. No backend: data lives in IndexedDB, with `.zip` backup and optional Google Drive backup.
+
+- Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- Plan and phases: [docs/PLAN.md](docs/PLAN.md)
+
+## Development
+
+Requires Node.js 22+.
+
+```sh
+npm install
+npm run dev        # start the dev server
+npm run lint       # ESLint + Prettier check
+npm run check      # type-check (svelte-check)
+npm test           # unit tests (vitest)
+npm run build      # production build into dist/
+```
+
+## Map data
+
+`public/geo/*.topo.json` is generated from [Natural Earth](https://www.naturalearthdata.com/) (public domain) and committed.
+
+```sh
+npm run geo:build   # download sources into .cache/geo and rebuild TopoJSON
+npm run geo:verify  # check counts (Thailand 77, China 31), ids and Thai/English names
+```
+
+To add a country with subdivisions: add an entry to `src/lib/geo/registry.json`, add Thai names to `scripts/geo/names-th.json`, then run both commands.
+
+## Deploy
+
+Hosted on Cloudflare (Workers static assets, `wrangler.jsonc`), connected to this repository with Workers Builds: every push to `main` deploys production and other branches get preview URLs. Build command `npm run build`, deploy command `npx wrangler deploy`. Security headers live in `public/_headers`.
+
+CI (`.github/workflows/ci.yml`) runs lint, type-check, tests, geo verification and build on every pull request and push to `main`.

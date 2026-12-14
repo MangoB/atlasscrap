@@ -1,0 +1,27 @@
+{
+  "world": {
+    "file": "geo/world.topo.json",
+    "projection": "equalEarth"
+  },
+  "countries": [
+    {
+      "iso3": "THA",
+      "iso2": "TH",
+      "file": "geo/THA.topo.json",
+      "hiFile": "geo/THA.hi.topo.json",
+      "projection": "mercator",
+      "subdivisionLabel": { "th": "จังหวัด", "en": "Province" },
+      "total": 77
+    },
+    {
+      "iso3": "CHN",
+      "iso2": "CN",
+      "file": "geo/CHN.topo.json",
+      "hiFile": "geo/CHN.hi.topo.json",
+      "projection": "conicEqualArea",
+      "projectionParams": { "parallels": [25, 47], "rotate": [-105, 0] },
+      "subdivisionLabel": { "th": "มณฑล", "en": "Province" },
+      "total": 31
+    }
+  ]
+}
