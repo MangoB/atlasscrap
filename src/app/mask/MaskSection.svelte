@@ -90,7 +90,9 @@
   <h3 id="{uid}-h" tabindex="-1">{t('mask.section')}</h3>
   {#if data.current && !allowed}
     <!-- the photo is kept, only hidden: changing the status back shows it again -->
-    <p class="none">{t(mask ? 'mask.hiddenByStatus' : 'mask.needsVisit')}</p>
+    <p class="none" role="status">
+      {t(!mask ? 'mask.needsVisit' : photo ? 'mask.hiddenByStatus' : 'mask.missing')}
+    </p>
     {#if mask}<button class="btn choose" onclick={remove}>{t('mask.remove')}</button>{/if}
   {:else if data.current}
     {#if mask && photo}
