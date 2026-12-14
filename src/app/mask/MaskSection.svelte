@@ -64,8 +64,8 @@
   let confirm: HTMLDialogElement;
   async function remove() {
     if (photo && !photo.tripId) return confirm.showModal(); // deleted with it: ask first
-    refocus = true;
     const before = await clearMask(regionId).catch(() => undefined);
+    refocus = !!before; // only once it really left
     if (!before || !photo) return; // a missing photo: nothing to undo
     showToast(t('mask.removed', { place }), {
       label: t('common.undo'),
@@ -78,8 +78,10 @@
   }
   async function removeConfirmed() {
     confirm.close();
-    refocus = true;
-    await clearMask(regionId).catch(() => showToast(t('mask.failed')));
+    await clearMask(regionId).then(
+      () => (refocus = true),
+      () => showToast(t('mask.failed')),
+    );
   }
 </script>
 
