@@ -2,7 +2,13 @@
   import X from '@lucide/svelte/icons/x';
   import Plus from '@lucide/svelte/icons/plus';
   import type { Status } from '../../lib/db/schema';
-  import { countryEntry, type RegionProps } from '../../lib/geo/load';
+  import {
+    countryEntry,
+    type CountryEntry,
+    type RegionFeature,
+    type RegionProps,
+  } from '../../lib/geo/load';
+  import MaskSection from '../mask/MaskSection.svelte';
   import { i18n, t } from '../../lib/i18n/index.svelte';
   import type { CountryCounts } from '../../lib/stats/status';
   import type { Trip } from '../../lib/db/schema';
@@ -18,12 +24,25 @@
     childCount: number; // provinces that raise `shown` above `own`
     explore?: CountryCounts; // set at world level for countries with province data
     trips: Trip[]; // newest first
+    feature?: RegionFeature; // its shape, for the photo on the map (Phase 2)
+    level?: CountryEntry; // the projection of the level it is drawn in (undefined = world)
     onstatus: (s: Status) => void;
     onexplore: () => void;
     onclose: () => void;
   }
-  let { place, own, shown, childCount, explore, trips, onstatus, onexplore, onclose }: Props =
-    $props();
+  let {
+    place,
+    own,
+    shown,
+    childCount,
+    explore,
+    trips,
+    feature,
+    level,
+    onstatus,
+    onexplore,
+    onclose,
+  }: Props = $props();
 
   const STATUSES: Status[] = ['visited', 'lived', 'want', 'none'];
   const unit = $derived(countryEntry(place.id)?.subdivisionLabel[i18n.locale] ?? '');
@@ -84,6 +103,8 @@
       {t('panel.derived', { status: t(`status.${shown}`), n: childCount, unit })}
     </p>
   {/if}
+
+  {#if feature}<MaskSection regionId={place.id} place={main} {feature} entry={level} />{/if}
 
   <section class="trips" aria-labelledby="panel-trips">
     <h3 id="panel-trips">{t('panel.trips')}</h3>

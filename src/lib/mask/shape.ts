@@ -1,0 +1,24 @@
+import { geoPath } from 'd3-geo';
+import { makeProjection, type CountryEntry, type RegionFeature } from '../geo/load';
+import type { Bounds } from './math';
+
+/**
+ * One region drawn alone in a size x size box, with the projection of the level it belongs to
+ * (entry undefined = world). Fitting only scales and moves, so mask fractions match the map.
+ */
+export function fitShape(
+  entry: CountryEntry | undefined,
+  feature: RegionFeature,
+  size: number,
+  pad: number,
+): { d: string; b: Bounds } {
+  const projection = makeProjection(entry).fitExtent(
+    [
+      [pad, pad],
+      [size - pad, size - pad],
+    ],
+    feature,
+  );
+  const path = geoPath(projection);
+  return { d: path(feature) ?? '', b: path.bounds(feature) as Bounds };
+}

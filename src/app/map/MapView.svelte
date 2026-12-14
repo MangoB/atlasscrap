@@ -422,11 +422,24 @@
   // Double-click is read from the click count, with the id of the FIRST click: selecting can
   // open the side panel and move the map, so the second click may land on another shape.
   let firstClick: string | null = null;
+  let firstAt = 0;
   function onclick(e: MouseEvent) {
     const id = regionId(e);
     if (e.detail === 2 && firstClick) return ondrill?.(firstClick);
     firstClick = id;
+    firstAt = e.timeStamp;
     if (id) onselect(id);
+  }
+  // The panel opens beside the map and can now cover the clicked point: a second click that
+  // lands outside the map still finishes the double-click instead of pressing what is there.
+  function onwindowclick(e: MouseEvent) {
+    if (e.detail !== 2 || !firstClick || svg.contains(e.target as Node)) return;
+    if (e.timeStamp - firstAt > 800) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const id = firstClick;
+    firstClick = null;
+    ondrill?.(id);
   }
 
   function move(step: number) {
@@ -462,6 +475,8 @@
     }
   }
 </script>
+
+<svelte:window onclickcapture={onwindowclick} />
 
 <div class="map">
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions (events delegated from the focusable region paths) -->

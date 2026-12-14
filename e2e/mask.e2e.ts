@@ -83,3 +83,149 @@ test('photos mode greys places without a photo; world shows only country photos'
   await expect(page.locator('path.region[data-id="KOR"]')).toHaveClass(/none/);
   await expect(page.locator('path.region[data-id="KOR"]')).toHaveAttribute('aria-label', /เคยไป/);
 });
+
+const FIX = 'tests/fixtures/';
+type Page = import('@playwright/test').Page;
+const maskOf = (page: Page, id: string) =>
+  page.evaluate(
+    (id) =>
+      new Promise<unknown>((res) => {
+        const r = indexedDB.open('atlasscrap');
+        r.onsuccess = () => {
+          const g = r.result.transaction('regions').objectStore('regions').get(id);
+          g.onsuccess = () => {
+            res(g.result?.mask);
+            r.result.close();
+          };
+        };
+      }),
+    id,
+  );
+
+test('choose a trip photo, position it, adjust, cancel, remove with undo (AC-K1, K2, K4–K8)', async ({
+  page,
+}) => {
+  await page.goto('/#/trip/new?regions=TH-50');
+  await page.getByLabel('ปี (ค.ศ.)').first().fill('2019');
+  await expect(page.getByText('บันทึกแล้ว')).toBeVisible();
+  await page.locator('input[type=file]').setInputFiles([FIX + 'gps-rotated.jpg']);
+  await expect(page.locator('.grid > li')).toHaveCount(1, { timeout: 30_000 });
+
+  await page.goto('/#/map/THA?r=TH-50');
+  const panel = page.getByRole('complementary');
+  await panel.getByRole('button', { name: 'เลือกรูป' }).click();
+  const dlg = page.getByRole('dialog', { name: 'เลือกรูปให้ เชียงใหม่' });
+  await expect(dlg).toBeVisible();
+  await dlg.getByRole('button', { name: /รูปที่ 1 จาก/ }).click();
+  const stage = page.getByRole('application', { name: 'พื้นที่จัดตำแหน่งรูป' });
+  await expect(stage).toBeVisible();
+  // drag moves the photo; the slider zooms
+  const b = (await stage.boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2 + 40, b.y + b.height / 2 + 60, { steps: 5 });
+  await page.mouse.up();
+  await page.getByRole('slider', { name: 'ซูม' }).fill('200');
+  await page.screenshot({ path: 'test-results/mask-editor.png' });
+  await expect(page.getByRole('slider', { name: 'ซูม' })).toHaveAttribute('aria-valuetext', '200%');
+  await page.getByRole('button', { name: 'บันทึก', exact: true }).click();
+  await expect(dlg).toBeHidden();
+  const saved = (await maskOf(page, 'TH-50')) as {
+    scale: number;
+    offsetX: number;
+    offsetY: number;
+  };
+  expect(saved.scale).toBeCloseTo(2);
+  expect(saved.offsetX !== 0 || saved.offsetY !== 0).toBe(true);
+  await expect(page.locator('.masks image')).toHaveCount(1);
+  await expect(panel.getByRole('img', { name: 'รูปของ เชียงใหม่ บนแผนที่' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/mask-panel.png' });
+
+  // adjust with the keyboard, then cancel: nothing changes
+  await panel.getByRole('button', { name: 'ปรับตำแหน่ง' }).click();
+  await expect(stage).toBeVisible();
+  await stage.focus();
+  await page.keyboard.press('0');
+  await expect(page.getByRole('slider', { name: 'ซูม' })).toHaveAttribute('aria-valuetext', '100%');
+  await page.keyboard.press('+');
+  await page.keyboard.press('Shift+ArrowRight');
+  await page.keyboard.press('Escape'); // cancels the dialog only
+  await expect(stage).toBeHidden();
+  await expect(page).toHaveURL(/r=TH-50/);
+  await expect(panel.getByRole('button', { name: 'ปรับตำแหน่ง' })).toBeFocused();
+  expect(await maskOf(page, 'TH-50')).toEqual(saved);
+
+  // remove a trip photo: at once, with undo
+  await panel.getByRole('button', { name: 'เอารูปออก' }).click();
+  await expect(page.locator('.masks image')).toHaveCount(0);
+  await page
+    .locator('.toast')
+    .filter({ hasText: 'เอารูปออกจาก เชียงใหม่ แล้ว' })
+    .getByRole('button', { name: 'เลิกทำ' })
+    .click();
+  await expect(page.locator('.masks image')).toHaveCount(1);
+  expect(await maskOf(page, 'TH-50')).toEqual(saved);
+
+  // deleting the trip warns that the photo leaves the map
+  await page.goto('/#/map/THA?r=TH-50');
+  await panel
+    .getByRole('link', { name: /เชียงใหม่/ })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'ลบทริป' }).click();
+  await expect(page.getByRole('dialog')).toContainText('รูปบนแผนที่ 1 รูปจะถูกเอาออกด้วย');
+});
+
+test('a photo uploaded for a place only, removed after asking (AC-K3, K8)', async ({ page }) => {
+  await page.goto('/#/map/THA?r=TH-10');
+  const panel = page.getByRole('complementary');
+  await panel.getByRole('button', { name: 'เลือกรูป' }).click();
+  const dlg = page.getByRole('dialog', { name: /เลือกรูปให้/ });
+  await expect(dlg).toContainText('ทริปของที่นี่ยังไม่มีรูป');
+  await dlg.locator('input[type=file]').setInputFiles(FIX + 'plain.png');
+  const stage = page.getByRole('application', { name: 'พื้นที่จัดตำแหน่งรูป' });
+  await expect(stage).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'บันทึก', exact: true }).click();
+  await expect(page.locator('.masks image')).toHaveCount(2); // Bangkok is also in the inset
+  await expect(page.locator('path.region[data-id="TH-10"]')).toHaveClass(/none/); // status unchanged
+
+  await panel.getByRole('button', { name: 'เอารูปออก' }).click();
+  const ask = page.getByRole('dialog', { name: 'ลบรูปนี้?' });
+  await expect(ask.getByRole('button', { name: 'ยกเลิก' })).toBeFocused();
+  await ask.getByRole('button', { name: 'ลบรูป' }).click();
+  await expect(page.locator('.masks image')).toHaveCount(0);
+  const livePhotos = await page.evaluate(
+    () =>
+      new Promise<number>((res) => {
+        const r = indexedDB.open('atlasscrap');
+        r.onsuccess = () => {
+          const g = r.result.transaction('photos').objectStore('photos').getAll();
+          g.onsuccess = () => res(g.result.filter((p: { deleted?: true }) => !p.deleted).length);
+        };
+      }),
+  );
+  expect(livePhotos).toBe(0);
+});
+
+test('cancelling after an upload leaves no photo behind (AC-K7)', async ({ page }) => {
+  await page.goto('/#/map?r=JPN');
+  await page.getByRole('complementary').getByRole('button', { name: 'เลือกรูป' }).click();
+  await page.locator('dialog input[type=file]').setInputFiles(FIX + 'plain.png');
+  await expect(page.getByRole('application')).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'ยกเลิก' }).click();
+  await expect(page.getByRole('application')).toBeHidden();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<number>((res) => {
+            const r = indexedDB.open('atlasscrap');
+            r.onsuccess = () => {
+              const g = r.result.transaction('photoBlobs').objectStore('photoBlobs').count();
+              g.onsuccess = () => res(g.result);
+            };
+          }),
+      ),
+    )
+    .toBe(0);
+});

@@ -208,7 +208,7 @@
     const typing = el.closest(
       'input:not([type=radio], [type=checkbox]), textarea, select, [contenteditable]',
     );
-    if (e.key === '/' && !typing) {
+    if (e.key === '/' && !typing && !document.querySelector('dialog[open]')) {
       e.preventDefault();
       searchBox?.focus();
     } else if (e.key === 'Escape' && !typing && !document.querySelector('dialog[open]')) {
@@ -309,6 +309,8 @@
           ? countCountry(index, selected.id)
           : undefined}
         trips={tripList}
+        feature={loaded.level.features.find((f) => f.properties.id === selected.id)}
+        level={loaded.entry}
         onstatus={(s) => setStatus(selected.id, s)}
         onexplore={() => drill(selected.id)}
         onclose={close}
