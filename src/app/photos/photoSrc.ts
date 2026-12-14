@@ -2,8 +2,14 @@ import type { Attachment } from 'svelte/attachments';
 import type { Variant } from '../../lib/db/schema';
 import { acquire, release } from '../../lib/photos/urlCache';
 
-/** `<img {@attach photoSrc(id, 'thumb')}>`: sets src from the URL cache and lets go on teardown. */
-export function photoSrc(id: string, variant: Variant): Attachment<HTMLImageElement> {
+/**
+ * `<img {@attach photoSrc(id, 'thumb')}>` or an SVG `<image>`: sets the URL from the URL cache and
+ * lets go on teardown. A photo that is not stored leaves the element empty (the map shows colour).
+ */
+export function photoSrc(
+  id: string,
+  variant: Variant,
+): Attachment<HTMLImageElement | SVGImageElement> {
   return (img) => {
     let gone = false;
     let held = false;
@@ -12,7 +18,8 @@ export function photoSrc(id: string, variant: Variant): Attachment<HTMLImageElem
         if (!url) return;
         if (gone) return release(id, variant);
         held = true;
-        img.src = url;
+        if (img instanceof SVGImageElement) img.setAttribute('href', url);
+        else img.src = url;
       },
       () => {},
     );

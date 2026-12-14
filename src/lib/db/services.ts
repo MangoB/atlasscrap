@@ -212,6 +212,16 @@ export async function setEra(era: Era, db: AtlasDb = defaultDb) {
   await db.settings.put({ key: 'eraDisplay', value: era });
 }
 
+/** Map display: status colours, photos only, or photos where there is one and colours elsewhere. */
+export type MapDisplay = 'color' | 'photo' | 'both';
+export async function getMapDisplay(db: AtlasDb = defaultDb): Promise<MapDisplay> {
+  const v = (await db.settings.get('mapDisplay'))?.value;
+  return v === 'color' || v === 'photo' ? v : 'both';
+}
+export async function setMapDisplay(mode: MapDisplay, db: AtlasDb = defaultDb) {
+  await db.settings.put({ key: 'mapDisplay', value: mode });
+}
+
 /** Thrown when the app already holds LIMITS_ROWS.photos photos (a backup must stay importable). */
 export class PhotoLimitError extends Error {}
 /** Thrown when the trip was deleted while its photo was being processed. */

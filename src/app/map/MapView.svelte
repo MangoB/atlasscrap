@@ -13,6 +13,20 @@
   import type { Status } from '../../lib/db/schema';
   import { makeProjection, type CountryEntry, type Level } from '../../lib/geo/load';
   import { i18n, t } from '../../lib/i18n/index.svelte';
+  import type { MapDisplay } from '../../lib/db/services';
+  import { maskRect, type Bounds, type MaskRect } from '../../lib/mask/math';
+  import { photoSrc } from '../photos/photoSrc';
+
+  /** A photo shown inside a place's shape (Phase 2); w/h are the photo's own size. */
+  export interface MapMask {
+    photoId: string;
+    w: number;
+    h: number;
+    offsetX: number;
+    offsetY: number;
+    scale: number;
+    rotation?: number;
+  }
 
   interface Props {
     level: Level;
@@ -26,6 +40,8 @@
     ondrill?: (id: string) => void;
     onup?: () => void;
     autofocus?: boolean; // false: a new level does not pull focus from the page (e.g. the welcome card)
+    maskOf?: (id: string) => MapMask | undefined;
+    display?: MapDisplay;
   }
   let {
     level,
@@ -39,7 +55,10 @@
     ondrill,
     onup,
     autofocus = true,
+    maskOf = () => undefined,
+    display = 'color',
   }: Props = $props();
+  const uid = $props.id(); // clipPath ids: unique per map (the trip page has its own), never from data
 
   const WIDTH = 1000;
   const PAD = 16;
@@ -65,7 +84,17 @@
     const regions = level.features.map((f) => {
       const [[bx0, by0], [bx1, by1]] = path.bounds(f);
       const small = Math.max(bx1 - bx0, by1 - by0) < MIN_HIT;
-      return { id: f.properties.id, p: f.properties, d: path(f) ?? '', small, c: path.centroid(f) };
+      return {
+        id: f.properties.id,
+        p: f.properties,
+        d: path(f) ?? '',
+        small,
+        c: path.centroid(f),
+        b: [
+          [bx0, by0],
+          [bx1, by1],
+        ] as Bounds,
+      };
     });
     const height = y1 - y0 + 2 * PAD;
     return {
@@ -100,7 +129,7 @@
     return {
       ...box,
       label: spec.label,
-      regions: features.map((f) => ({ id: f.properties.id, d: path(f) ?? '' })),
+      regions: features.map((f) => ({ id: f.properties.id, d: path(f) ?? '', b: path.bounds(f) })),
     };
   }
 
@@ -122,8 +151,14 @@
 
   const nameOf = (p: { name_th: string; name_en: string }) =>
     i18n.locale === 'th' ? `${p.name_th} (${p.name_en})` : `${p.name_en} (${p.name_th})`;
+  const shows = (id: string) => (display === 'color' ? undefined : maskOf(id));
   const describe = (id: string, p: { name_th: string; name_en: string }) =>
-    `${nameOf(p)} · ${statusText ? statusText(id) : t(`status.${statusOf(id)}`)}`;
+    `${nameOf(p)} · ${statusText ? statusText(id) : t(`status.${statusOf(id)}`)}${
+      shows(id) ? ` · ${t('map.hasPhoto')}` : ''
+    }`;
+  // "photos" mode: places without a photo are drawn as 'none' (their status is still read out)
+  const fillOf = (id: string) => (display === 'photo' && !shows(id) ? 'none' : statusOf(id));
+  const rectOf = (m: MapMask, b: Bounds): MaskRect | null => maskRect(b, { w: m.w, h: m.h }, m);
 
   // text is derived, so it follows status and language changes while the tip is open
   let tip = $state<{ id: string; x: number; y: number } | null>(null);
@@ -424,9 +459,8 @@
     <g bind:this={camera}>
       {#if scene.sphere}<path class="sphere" d={scene.sphere} />{/if}
       {#each scene.regions as r (r.id)}
-        {@const status = statusOf(r.id)}
         <path
-          class="region {status}"
+          class="region {fillOf(r.id)}"
           class:selected={r.id === selected}
           d={r.d}
           data-id={r.id}
@@ -436,6 +470,17 @@
           aria-current={r.id === selected ? 'true' : undefined}
         />
       {/each}
+      {#if display !== 'color'}
+        <g class="masks" aria-hidden="true">
+          {#each scene.regions as r, i (r.id)}
+            {@const m = maskOf(r.id)}
+            {@const rect = m && rectOf(m, r.b)}
+            {#if m && rect}
+              {@render masked(`${uid}-m${i}`, r.d, m, rect)}
+            {/if}
+          {/each}
+        </g>
+      {/if}
       <path class="borders" class:country={!entry} d={scene.borders} />
       <path class="outline" d={scene.outline} />
       {#each scene.regions as r (r.id)}
@@ -456,19 +501,53 @@
           </text>
           {#each inset.regions as r (r.id)}
             <path
-              class="copy {statusOf(r.id)}"
+              class="copy {fillOf(r.id)}"
               class:selected={r.id === selected}
               d={r.d}
               data-id={r.id}
             />
           {/each}
+          {#if display !== 'color'}
+            <g class="masks">
+              {#each inset.regions as r, i (r.id)}
+                {@const m = maskOf(r.id)}
+                {@const rect = m && rectOf(m, r.b)}
+                {#if m && rect}
+                  {@render masked(`${uid}-i${i}`, r.d, m, rect)}
+                {/if}
+              {/each}
+            </g>
+            {#each inset.regions as r (r.id)}
+              {#if shows(r.id)}<path
+                  class="copy-edge"
+                  class:selected={r.id === selected}
+                  d={r.d}
+                />{/if}
+            {/each}
+          {/if}
         </g>
       {/if}
       {#each scene.regions as r (r.id)}
+        {#if r.id === tip?.id && shows(r.id)}<path class="ring" d={r.d} />{/if}
         {#if r.id === selected}<path class="selection" d={r.d} />{/if}
       {/each}
     </g>
   </svg>
+  {#snippet masked(id: string, d: string, m: MapMask, rect: MaskRect)}
+    <clipPath {id}><path {d} /></clipPath>
+    <!-- the clip is on the group, so a rotation turns the photo, not the shape -->
+    <g clip-path="url(#{id})">
+      <image
+        x={rect.x}
+        y={rect.y}
+        width={rect.w}
+        height={rect.h}
+        preserveAspectRatio="none"
+        transform={m.rotation ? `rotate(${m.rotation} ${rect.cx} ${rect.cy})` : undefined}
+        {@attach photoSrc(m.photoId, 'thumb')}
+      />
+    </g>
+  {/snippet}
   {#if tip && !morphing}
     <div class="tip" role="presentation" style:left="{tip.x}px" style:top="{tip.y}px">
       {tipText}
@@ -543,6 +622,39 @@
     stroke: var(--ink);
     stroke-width: 2.5;
   }
+  .masks {
+    pointer-events: none;
+    transition: opacity 150ms;
+  }
+  .morphing .masks {
+    opacity: 0;
+    transition: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .masks {
+      transition: none;
+    }
+  }
+  /* hover/focus on a photo: the region's own outline is under the photo, so draw one above it */
+  .ring {
+    fill: none;
+    pointer-events: none;
+    stroke: var(--primary);
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+  }
+  .inset .copy-edge {
+    fill: none;
+    pointer-events: none;
+    stroke: var(--map-border);
+    stroke-width: 0.75;
+    vector-effect: non-scaling-stroke;
+  }
+  .inset .copy-edge.selected {
+    stroke: var(--ink);
+    stroke-width: 2.5;
+  }
+  .morphing .ring,
   .morphing .borders,
   .morphing .outline,
   .morphing .hit,
