@@ -26,6 +26,24 @@ test('photos fill their shapes on the map, inset included; display modes (AC-K11
   );
   await display.getByRole('button', { name: 'สี', exact: true }).click();
   await expect(images).toHaveCount(0);
+  // the choice is written in the background: reload only once it is stored
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<unknown>((res) => {
+            const r = indexedDB.open('atlasscrap');
+            r.onsuccess = () => {
+              const g = r.result.transaction('settings').objectStore('settings').get('mapDisplay');
+              g.onsuccess = () => {
+                res(g.result?.value);
+                r.result.close();
+              };
+            };
+          }),
+      ),
+    )
+    .toBe('color');
   await page.reload();
   await expect(page.locator('path.region')).toHaveCount(77);
   await expect(images).toHaveCount(0); // kept on this device
