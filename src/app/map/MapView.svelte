@@ -10,9 +10,25 @@
     type ZoomTransform,
   } from 'd3-zoom';
   import { untrack } from 'svelte';
+  import { SvelteSet } from 'svelte/reactivity';
+  import { THUMB_EDGE } from '../../lib/photos/process';
   import type { Status } from '../../lib/db/schema';
   import { makeProjection, type CountryEntry, type Level } from '../../lib/geo/load';
   import { i18n, t } from '../../lib/i18n/index.svelte';
+  import type { MapDisplay } from '../../lib/db/services';
+  import { maskRect, type Bounds, type MaskRect } from '../../lib/mask/math';
+  import { photoSrc } from '../photos/photoSrc';
+
+  /** A photo shown inside a place's shape (Phase 2); w/h are the photo's own size. */
+  export interface MapMask {
+    photoId: string;
+    w: number;
+    h: number;
+    offsetX: number;
+    offsetY: number;
+    scale: number;
+    rotation?: number;
+  }
 
   interface Props {
     level: Level;
@@ -26,6 +42,8 @@
     ondrill?: (id: string) => void;
     onup?: () => void;
     autofocus?: boolean; // false: a new level does not pull focus from the page (e.g. the welcome card)
+    maskOf?: (id: string) => MapMask | undefined;
+    display?: MapDisplay;
   }
   let {
     level,
@@ -39,7 +57,10 @@
     ondrill,
     onup,
     autofocus = true,
+    maskOf = () => undefined,
+    display = 'color',
   }: Props = $props();
+  const uid = $props.id(); // clipPath ids: unique per map (the trip page has its own), never from data
 
   const WIDTH = 1000;
   const PAD = 16;
@@ -65,7 +86,17 @@
     const regions = level.features.map((f) => {
       const [[bx0, by0], [bx1, by1]] = path.bounds(f);
       const small = Math.max(bx1 - bx0, by1 - by0) < MIN_HIT;
-      return { id: f.properties.id, p: f.properties, d: path(f) ?? '', small, c: path.centroid(f) };
+      return {
+        id: f.properties.id,
+        p: f.properties,
+        d: path(f) ?? '',
+        small,
+        c: path.centroid(f),
+        b: [
+          [bx0, by0],
+          [bx1, by1],
+        ] as Bounds,
+      };
     });
     const height = y1 - y0 + 2 * PAD;
     return {
@@ -100,7 +131,7 @@
     return {
       ...box,
       label: spec.label,
-      regions: features.map((f) => ({ id: f.properties.id, d: path(f) ?? '' })),
+      regions: features.map((f) => ({ id: f.properties.id, d: path(f) ?? '', b: path.bounds(f) })),
     };
   }
 
@@ -122,8 +153,14 @@
 
   const nameOf = (p: { name_th: string; name_en: string }) =>
     i18n.locale === 'th' ? `${p.name_th} (${p.name_en})` : `${p.name_en} (${p.name_th})`;
+  const shows = (id: string) => (display === 'color' ? undefined : maskOf(id));
   const describe = (id: string, p: { name_th: string; name_en: string }) =>
-    `${nameOf(p)} · ${statusText ? statusText(id) : t(`status.${statusOf(id)}`)}`;
+    `${nameOf(p)} · ${statusText ? statusText(id) : t(`status.${statusOf(id)}`)}${
+      shows(id) ? ` · ${t('map.hasPhoto')}` : ''
+    }`;
+  // "photos" mode: places without a photo are drawn as 'none' (their status is still read out)
+  const fillOf = (id: string) => (display === 'photo' && !shows(id) ? 'none' : statusOf(id));
+  const rectOf = (m: MapMask, b: Bounds): MaskRect | null => maskRect(b, { w: m.w, h: m.h }, m);
 
   // text is derived, so it follows status and language changes while the tip is open
   let tip = $state<{ id: string; x: number; y: number } | null>(null);
@@ -151,6 +188,10 @@
         camera.setAttribute('transform', e.transform.toString());
         sizeHits();
         tip = null;
+      })
+      .on('end', () => {
+        clearTimeout(sharpTimer);
+        sharpTimer = setTimeout(sharpen, 150);
       });
     select(el).call(z).on('dblclick.zoom', null);
     return () => {
@@ -178,12 +219,55 @@
       if (from?.kind === 'morph' && entry && !from.entry) morph(from);
       else if (from?.kind === 'out' && !entry) zoomOutFrom(from.id);
       lastScene = scene;
+      sharp.clear();
       hits = [...svg.querySelectorAll<SVGCircleElement>('circle.hit')];
       sizeHits();
       if (hadFocus) svg.querySelector<SVGPathElement>('path.region[tabindex="0"]')?.focus();
     });
   });
-  $effect(() => () => cancelAnimationFrame(raf));
+  $effect(() => () => {
+    cancelAnimationFrame(raf);
+    clearTimeout(sharpTimer);
+  });
+
+  // ---- sharper photos when zoomed in (AC-K14): the 512px thumb is swapped for the display image
+  // for the few photos shown much larger than it, once a zoom ends (never mid-gesture)
+  const MAX_SHARP = 12;
+  const sharp = new SvelteSet<string>();
+  let sharpTimer: ReturnType<typeof setTimeout> | undefined;
+  function sharpen() {
+    if (!svg || display === 'color') return sharp.clear();
+    const { k, x: tx, y: ty } = zoomTransform(svg);
+    const s = Math.min(svg.clientWidth / WIDTH, svg.clientHeight / scene.height); // viewBox meet
+    const dpr = devicePixelRatio || 1;
+    const want = scene.regions
+      .flatMap((r) => {
+        const m = maskOf(r.id);
+        const rect = m && rectOf(m, r.b);
+        if (!m || !rect) return [];
+        const [[x0, y0], [x1, y1]] = r.b;
+        const onScreen =
+          x1 * k + tx > 0 && x0 * k + tx < WIDTH && y1 * k + ty > 0 && y0 * k + ty < scene.height;
+        const thumbW = m.w >= m.h ? THUMB_EDGE : (THUMB_EDGE * m.w) / m.h;
+        const ratio = (rect.w * k * s * dpr) / thumbW;
+        // hysteresis: up above 1.5x, back down below 1x
+        return onScreen && ratio > (sharp.has(r.id) ? 1 : 1.5) ? [{ id: r.id, ratio }] : [];
+      })
+      .toSorted((a, b) => b.ratio - a.ratio)
+      .slice(0, MAX_SHARP)
+      .map((w) => w.id);
+    for (const id of [...sharp]) if (!want.includes(id)) sharp.delete(id);
+    for (const id of want) sharp.add(id);
+  }
+  // also after a display-mode or photo change while zoomed in, not only after a zoom
+  $effect(() => {
+    void display;
+    for (const r of scene.regions) maskOf(r.id);
+    untrack(() => {
+      clearTimeout(sharpTimer);
+      sharpTimer = setTimeout(sharpen, 200);
+    });
+  });
   $effect(() => {
     const ro = new ResizeObserver(sizeHits);
     ro.observe(svg);
@@ -347,11 +431,24 @@
   // Double-click is read from the click count, with the id of the FIRST click: selecting can
   // open the side panel and move the map, so the second click may land on another shape.
   let firstClick: string | null = null;
+  let firstAt = 0;
   function onclick(e: MouseEvent) {
     const id = regionId(e);
     if (e.detail === 2 && firstClick) return ondrill?.(firstClick);
     firstClick = id;
+    firstAt = e.timeStamp;
     if (id) onselect(id);
+  }
+  // The panel opens beside the map and can now cover the clicked point: a second click that
+  // lands outside the map still finishes the double-click instead of pressing what is there.
+  function onwindowclick(e: MouseEvent) {
+    if (e.detail !== 2 || !firstClick || svg.contains(e.target as Node)) return;
+    if (e.timeStamp - firstAt > 800) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const id = firstClick;
+    firstClick = null;
+    ondrill?.(id);
   }
 
   function move(step: number) {
@@ -387,6 +484,8 @@
     }
   }
 </script>
+
+<svelte:window onclickcapture={onwindowclick} />
 
 <div class="map">
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions (events delegated from the focusable region paths) -->
@@ -424,9 +523,8 @@
     <g bind:this={camera}>
       {#if scene.sphere}<path class="sphere" d={scene.sphere} />{/if}
       {#each scene.regions as r (r.id)}
-        {@const status = statusOf(r.id)}
         <path
-          class="region {status}"
+          class="region {fillOf(r.id)}"
           class:selected={r.id === selected}
           d={r.d}
           data-id={r.id}
@@ -436,6 +534,17 @@
           aria-current={r.id === selected ? 'true' : undefined}
         />
       {/each}
+      {#if display !== 'color'}
+        <g class="masks" aria-hidden="true">
+          {#each scene.regions as r, i (r.id)}
+            {@const m = maskOf(r.id)}
+            {@const rect = m && rectOf(m, r.b)}
+            {#if m && rect}
+              {@render masked(`${uid}-m${i}`, r.d, m, rect, sharp.has(r.id))}
+            {/if}
+          {/each}
+        </g>
+      {/if}
       <path class="borders" class:country={!entry} d={scene.borders} />
       <path class="outline" d={scene.outline} />
       {#each scene.regions as r (r.id)}
@@ -456,19 +565,54 @@
           </text>
           {#each inset.regions as r (r.id)}
             <path
-              class="copy {statusOf(r.id)}"
+              class="copy {fillOf(r.id)}"
               class:selected={r.id === selected}
               d={r.d}
               data-id={r.id}
             />
           {/each}
+          {#if display !== 'color'}
+            <g class="masks">
+              {#each inset.regions as r, i (r.id)}
+                {@const m = maskOf(r.id)}
+                {@const rect = m && rectOf(m, r.b)}
+                {#if m && rect}
+                  {@render masked(`${uid}-i${i}`, r.d, m, rect, false)}
+                {/if}
+              {/each}
+            </g>
+            {#each inset.regions as r (r.id)}
+              {#if shows(r.id)}<path
+                  class="copy-edge"
+                  class:selected={r.id === selected}
+                  d={r.d}
+                />{/if}
+            {/each}
+          {/if}
         </g>
       {/if}
       {#each scene.regions as r (r.id)}
+        {#if r.id === tip?.id && shows(r.id)}<path class="ring" d={r.d} />{/if}
         {#if r.id === selected}<path class="selection" d={r.d} />{/if}
       {/each}
     </g>
   </svg>
+  {#snippet masked(id: string, d: string, m: MapMask, rect: MaskRect, hi: boolean)}
+    <clipPath {id}><path {d} /></clipPath>
+    <!-- the clip is on the group, so a rotation turns the photo, not the shape -->
+    <g clip-path="url(#{id})">
+      <image
+        x={rect.x}
+        y={rect.y}
+        width={rect.w}
+        height={rect.h}
+        preserveAspectRatio="none"
+        transform={m.rotation ? `rotate(${m.rotation} ${rect.cx} ${rect.cy})` : undefined}
+        data-variant={hi ? 'display' : 'thumb'}
+        {@attach photoSrc(m.photoId, hi ? 'display' : 'thumb')}
+      />
+    </g>
+  {/snippet}
   {#if tip && !morphing}
     <div class="tip" role="presentation" style:left="{tip.x}px" style:top="{tip.y}px">
       {tipText}
@@ -543,6 +687,39 @@
     stroke: var(--ink);
     stroke-width: 2.5;
   }
+  .masks {
+    pointer-events: none;
+    transition: opacity 150ms;
+  }
+  .morphing .masks {
+    opacity: 0;
+    transition: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .masks {
+      transition: none;
+    }
+  }
+  /* hover/focus on a photo: the region's own outline is under the photo, so draw one above it */
+  .ring {
+    fill: none;
+    pointer-events: none;
+    stroke: var(--primary);
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+  }
+  .inset .copy-edge {
+    fill: none;
+    pointer-events: none;
+    stroke: var(--map-border);
+    stroke-width: 0.75;
+    vector-effect: non-scaling-stroke;
+  }
+  .inset .copy-edge.selected {
+    stroke: var(--ink);
+    stroke-width: 2.5;
+  }
+  .morphing .ring,
   .morphing .borders,
   .morphing .outline,
   .morphing .hit,

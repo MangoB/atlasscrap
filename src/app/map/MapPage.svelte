@@ -1,11 +1,20 @@
 <script lang="ts">
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import TopBar from '../components/TopBar.svelte';
-  import MapView from './MapView.svelte';
+  import MapView, { type MapMask } from './MapView.svelte';
   import RegionPanel from './RegionPanel.svelte';
   import RegionSearch from './RegionSearch.svelte';
   import Legend from './Legend.svelte';
-  import { db, isLive, type Status, type Trip } from '../../lib/db/schema';
+  import {
+    db,
+    isLive,
+    type Photo,
+    type RegionState,
+    type Status,
+    type Trip,
+  } from '../../lib/db/schema';
+  import { prefs, setMapDisplay } from '../prefs.svelte';
+  import type { MapDisplay } from '../../lib/db/services';
   import { compareTrips } from '../../lib/trips';
   import { live } from '../../lib/db/live.svelte';
   import { setRegionStatus } from '../../lib/db/services';
@@ -17,7 +26,7 @@
     type Level,
   } from '../../lib/geo/load';
   import { i18n, t } from '../../lib/i18n/index.svelte';
-  import { countCountry, countWorld, indexStatuses } from '../../lib/stats/status';
+  import { countCountry, countWorld, indexStatuses, isBeen } from '../../lib/stats/status';
   import { mapHash, navigate, parseHash } from '../router.svelte';
   import { showToast } from '../components/toast.svelte';
   import { ensurePersisted } from '../storage';
@@ -70,6 +79,29 @@
     () => db.regions.toArray(),
   );
   const index = $derived(indexStatuses(rows.current ?? []));
+  // photos on the map: the region rows already hold the masks; the photos give their sizes
+  const maskPhotos = live(
+    () => null,
+    async () => {
+      const ids = (await db.regions.toArray()).flatMap((r) =>
+        isLive<RegionState>(r) && r.mask ? [r.mask.photoId] : [],
+      );
+      const photos = await db.photos.bulkGet([...new Set(ids)]);
+      return new Map(photos.filter((p): p is Photo => isLive<Photo>(p)).map((p) => [p.id, p]));
+    },
+  );
+  const masks = $derived.by(() => {
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- built fresh on each derive, never mutated after
+    const out = new Map<string, MapMask>();
+    for (const r of rows.current ?? []) {
+      if (!isLive<RegionState>(r) || !r.mask) continue;
+      if (!isBeen(index.effective(r.regionId))) continue; // kept, but shown only once been there
+      const p = maskPhotos.current?.get(r.mask.photoId);
+      if (p) out.set(r.regionId, { ...r.mask, w: p.width, h: p.height }); // a missing photo shows colour
+    }
+    return out;
+  });
+  const DISPLAYS: MapDisplay[] = ['both', 'photo', 'color'];
   const regionTrips = live(
     () => region,
     () => (region ? db.trips.where('regionIds').equals(region).toArray() : []),
@@ -177,7 +209,7 @@
     const typing = el.closest(
       'input:not([type=radio], [type=checkbox]), textarea, select, [contenteditable]',
     );
-    if (e.key === '/' && !typing) {
+    if (e.key === '/' && !typing && !document.querySelector('dialog[open]')) {
       e.preventDefault();
       searchBox?.focus();
     } else if (e.key === 'Escape' && !typing && !document.querySelector('dialog[open]')) {
@@ -236,7 +268,22 @@
         ondrill={drill}
         onup={up}
         autofocus={notices.current?.welcome === false}
+        maskOf={(id) => masks.get(id)}
+        display={masks.size ? prefs.mapDisplay : 'both'}
       />
+      {#if masks.size}
+        <div class="display" role="group" aria-label={t('map.display')} title={t('map.display')}>
+          {#each DISPLAYS as d (d)}
+            <button
+              class="btn"
+              aria-pressed={prefs.mapDisplay === d}
+              onclick={() => setMapDisplay(d)}
+            >
+              {t(`map.display.${d}`)}
+            </button>
+          {/each}
+        </div>
+      {/if}
       <button
         class="btn btn-icon reset"
         onclick={() => view?.resetView()}
@@ -263,6 +310,9 @@
           ? countCountry(index, selected.id)
           : undefined}
         trips={tripList}
+        feature={loaded.level.features.find((f) => f.properties.id === selected.id)}
+        level={loaded.entry}
+        photoAllowed={isBeen(index.effective(selected.id))}
         onstatus={(s) => setStatus(selected.id, s)}
         onexplore={() => drill(selected.id)}
         onclose={close}
@@ -298,6 +348,21 @@
     top: var(--space-4);
     left: var(--space-4);
     background: var(--surface);
+  }
+  .display {
+    position: absolute;
+    top: calc(var(--space-4) + 36px + var(--space-2));
+    left: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    background: var(--surface);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-1);
+  }
+  .display .btn {
+    border: 0;
+    min-height: 32px;
   }
   .hint {
     position: absolute;

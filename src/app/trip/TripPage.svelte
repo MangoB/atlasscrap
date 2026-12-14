@@ -19,6 +19,7 @@
   import { db, isLive, type Trip } from '../../lib/db/schema';
   import {
     companionNames,
+    countMasksOf,
     deleteTrip,
     saveTrip,
     TripGoneError,
@@ -304,8 +305,11 @@
   // ---- delete ----
   let dialog: HTMLDialogElement;
   let photoCount = $state(0);
+  let maskCount = $state(0);
   async function askDelete() {
-    photoCount = await db.photos.where('tripId').equals(tripId).count();
+    const ids = (await db.photos.where('tripId').equals(tripId).primaryKeys()) as string[];
+    photoCount = ids.length;
+    maskCount = await countMasksOf(ids);
     dialog.showModal();
   }
   async function confirmDelete() {
@@ -455,6 +459,7 @@
 <dialog bind:this={dialog} aria-labelledby="delete-title">
   <h2 id="delete-title">{t('trip.deleteTitle')}</h2>
   <p>{t('trip.deleteBody', { n: photoCount })}</p>
+  {#if maskCount}<p>{t('trip.deleteMasks', { n: maskCount })}</p>{/if}
   <div class="dialog-actions">
     <!-- autofocus: the safe choice is focused first -->
     <!-- svelte-ignore a11y_autofocus -->
