@@ -4,7 +4,11 @@ import { isRegionId } from '../lib/geo/regions';
 export type Route =
   | { name: 'map'; country: string | null; region: string | null }
   | { name: 'trip'; id: string | null; regions: string[] }
-  | { name: 'settings' };
+  | { name: 'settings' }
+  | { name: 'stats'; tab: StatsTab };
+
+export type StatsTab = 'overview' | 'book' | 'timeline';
+const TABS: StatsTab[] = ['overview', 'book', 'timeline'];
 
 const decode = (s: string) => {
   try {
@@ -34,6 +38,10 @@ export function parseHash(hash: string): Route {
     return { name: 'trip', id, regions };
   }
   if (parts[0] === 'settings') return { name: 'settings' };
+  if (parts[0] === 'stats') {
+    const tab = TABS.find((x) => x === params.get('tab')) ?? 'overview';
+    return { name: 'stats', tab };
+  }
   const country = parts[0] === 'map' && countryEntry(parts[1] ?? null) ? parts[1] : null;
   return { name: 'map', country, region: regionOrNull(params.get('r')) };
 }

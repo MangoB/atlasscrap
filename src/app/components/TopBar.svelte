@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Settings from '@lucide/svelte/icons/settings';
+  import Trophy from '@lucide/svelte/icons/trophy';
   import { i18n, setLocale, t } from '../../lib/i18n/index.svelte';
   import { router } from '../router.svelte';
   import Mascot from './Mascot.svelte';
@@ -32,6 +33,15 @@
       EN
     </button>
   </div>
+  <a
+    class="btn btn-icon"
+    href="#/stats"
+    aria-current={router.route.name === 'stats' ? 'page' : undefined}
+    aria-label={t('nav.stats')}
+    title={t('nav.stats')}
+  >
+    <Trophy size={20} strokeWidth={1.75} aria-hidden="true" />
+  </a>
   <a
     class="btn btn-icon"
     href="#/settings"

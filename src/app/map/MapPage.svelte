@@ -27,7 +27,7 @@
   } from '../../lib/geo/load';
   import { i18n, t } from '../../lib/i18n/index.svelte';
   import { countCountry, countWorld, indexStatuses, isBeen } from '../../lib/stats/status';
-  import { filteredRows, isFiltered, tripYears, untrippedCount } from '../../lib/stats/filter';
+  import { filteredRows, isFiltered, tripYears } from '../../lib/stats/filter';
   import { filter } from '../filter.svelte';
   import FilterBar from './FilterBar.svelte';
   import { mapHash, navigate, parseHash } from '../router.svelte';
@@ -88,6 +88,7 @@
     async () => (await db.trips.toArray()).filter((r): r is Trip => isLive<Trip>(r)),
   );
   const filtering = $derived(isFiltered(filter));
+  const filterYears = $derived(tripYears(allTrips.current ?? [], rows.current ?? []));
   // what the map and the counter show: with a filter, only places of matching trips
   const shown = $derived(
     filtering
@@ -320,11 +321,8 @@
           {/each}
         </div>
       {/if}
-      {#if allTrips.current?.length}
-        <FilterBar
-          years={tripYears(allTrips.current)}
-          untripped={filtering ? untrippedCount(rows.current ?? [], allTrips.current) : 0}
-        />
+      {#if filterYears.length}
+        <FilterBar years={filterYears} />
       {/if}
       <button
         class="btn btn-icon reset"

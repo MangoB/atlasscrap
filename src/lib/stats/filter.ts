@@ -37,9 +37,10 @@ export function tripMatches(t: Trip, f: TripFilter): boolean {
 }
 
 /**
- * Region rows as seen through the filter: a place is "been" only through a matching trip
- * (it keeps "lived" when the user set lived). Hand-set places without such a trip, and want,
- * are left out. With no filter the rows are returned unchanged.
+ * Region rows as seen through the filter: a place is "been" through a matching trip (it keeps
+ * "lived" when the user set lived). A place marked visited/lived without any trip counts in the
+ * year it was marked (Mango, 20 Dec 2026), and only when no companion is chosen. Want is left out.
+ * With no filter the rows are returned unchanged.
  */
 export function filteredRows(
   rows: readonly RegionRow[],
@@ -64,6 +65,17 @@ export function filteredRows(
       });
     }
   }
+  // marked by hand, no trip at all: its date is when it was marked
+  // shortcut: updatedAt also moves when a photo is set later; a markedAt field would need schema v2
+  if (f.with === null) {
+    const named = new Set(trips.flatMap((t) => t.regionIds));
+    for (const r of own.values()) {
+      if (!isBeen(r.status) || named.has(r.regionId) || out.has(r.regionId)) continue;
+      const y = markedYear(r);
+      if (!f.years || (y >= f.years[0] && y <= f.years[1]))
+        out.set(r.regionId, { ...r, updatedAt: 0 });
+    }
+  }
   // a country the user set as lived stays lived when a matching trip went to one of its provinces
   const lifted = new Set([...out.values()].map((r) => r.parentId));
   for (const r of own.values())
@@ -72,22 +84,20 @@ export function filteredRows(
   return [...out.values()];
 }
 
-/** Places marked visited/lived that no trip names: they only show under "all years". */
-export function untrippedCount(rows: readonly RegionRow[], trips: readonly Trip[]): number {
-  const named = new Set(trips.flatMap((t) => t.regionIds));
-  let n = 0;
-  for (const r of rows)
-    if (isLive<RegionState>(r) && isBeen(r.status) && !named.has(r.regionId)) n++;
-  return n;
-}
+/** The (local) year a place without trips was marked. */
+export const markedYear = (r: RegionState) => new Date(r.updatedAt).getFullYear();
 
-/** Years that have at least one trip, newest first. */
-export function tripYears(trips: readonly Trip[]): number[] {
+/** Years to filter by: years with trips, and years places without trips were marked; newest first. */
+export function tripYears(trips: readonly Trip[], rows: readonly RegionRow[] = []): number[] {
   const years = new Set<number>();
   for (const t of trips) {
     const [a, b] = tripSpan(t);
     for (let y = a; y <= b; y++) years.add(y);
   }
+  const named = new Set(trips.flatMap((t) => t.regionIds));
+  for (const r of rows)
+    if (isLive<RegionState>(r) && isBeen(r.status) && !named.has(r.regionId))
+      years.add(markedYear(r));
   return [...years].sort((a, b) => b - a);
 }
 

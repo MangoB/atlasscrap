@@ -2,11 +2,11 @@
   import X from '@lucide/svelte/icons/x';
   import { displayYear } from '../../lib/dates';
   import { i18n, t } from '../../lib/i18n/index.svelte';
-  import { clearFilter, filter, setWith, setYears } from '../filter.svelte';
+  import { filter, setWith, setYears } from '../filter.svelte';
   import { prefs } from '../prefs.svelte';
 
-  /** years: years that have trips, newest first; untripped: hand-set places a filter hides. */
-  let { years, untripped }: { years: number[]; untripped: number } = $props();
+  /** Years to pick from, newest first. */
+  let { years }: { years: number[] } = $props();
 
   const show = (y: number) => displayYear(y, i18n.locale, prefs.era);
   const single = $derived(
@@ -46,10 +46,6 @@
       <X size={16} aria-hidden="true" />
     </button>
   {/if}
-  {#if filter.years || filter.with !== null}
-    {#if untripped}<p class="note">{t('filter.untripped', { n: untripped })}</p>{/if}
-    <button class="clear" onclick={clearFilter}>{t('filter.allYears')}</button>
-  {/if}
 </div>
 
 <style>
@@ -61,7 +57,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
-    max-width: min(520px, calc(100% - 140px));
+    max-width: calc(50% - 160px); /* clear of the centred hint and reminder */
   }
   select {
     min-height: 44px;
@@ -70,8 +66,7 @@
     font-weight: 600;
     box-shadow: var(--shadow-1);
   }
-  .chip,
-  .clear {
+  .chip {
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
@@ -84,17 +79,5 @@
     font: inherit;
     font-weight: 600;
     cursor: pointer;
-  }
-  .clear {
-    background: var(--surface);
-  }
-  .note {
-    flex-basis: 100%;
-    margin: 0;
-    padding: var(--space-1) var(--space-3);
-    background: var(--surface);
-    border: var(--border-w) solid var(--ink);
-    border-radius: var(--radius);
-    font-size: 0.875rem;
   }
 </style>
