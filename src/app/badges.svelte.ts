@@ -20,10 +20,12 @@ let known: Seen | undefined;
 
 /** The stamp book was opened: the dot on Stats goes away. */
 export function markBookSeen() {
-  if (!known?.unseen) return;
-  known = { ...known, unseen: false };
   badges.unseen = false;
-  db.settings.put({ key: SEEN_KEY, value: known }).catch(() => {});
+  // read and write together: another tab may have stored newer tiers than this tab knows
+  db.transaction('rw', db.settings, async () => {
+    const s = (await db.settings.get(SEEN_KEY))?.value as Seen | undefined;
+    if (s?.unseen) await db.settings.put({ key: SEEN_KEY, value: { ...s, unseen: false } });
+  }).catch(() => {});
 }
 
 async function snapshot() {

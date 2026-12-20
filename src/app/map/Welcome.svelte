@@ -96,9 +96,9 @@
   .welcome {
     position: absolute;
     z-index: 5;
-    top: 44%; /* a little high: the Bangkok inset sits low on the right */
+    top: var(--space-5); /* near the top: the Bangkok inset and the passport card sit low */
     left: 50%;
-    transform: translate(-50%, -50%);
+    transform: translateX(-50%);
     width: min(440px, calc(100% - 2 * var(--space-4)));
     max-height: calc(100% - 2 * var(--space-4));
     overflow: auto;
@@ -199,6 +199,7 @@
   li::before {
     content: counter(step);
     flex: none;
+    align-self: start;
     display: grid;
     place-items: center;
     width: 28px;

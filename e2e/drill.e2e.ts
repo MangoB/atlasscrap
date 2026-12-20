@@ -66,6 +66,10 @@ test('Bangkok inset: enlarged copies select the real province (§9 q5)', async (
   const inset = page.locator('g.inset');
   await expect(inset).toContainText('กรุงเทพฯ และปริมณฑล');
   await expect(inset.locator('path.copy')).toHaveCount(6);
+  // the first-run welcome card stays clear of the inset
+  const card = (await page.locator('.welcome').boundingBox())!;
+  const box = (await inset.boundingBox())!;
+  expect(card.y + card.height).toBeLessThan(box.y);
   await inset.locator('path.copy[data-id="TH-12"]').click();
   await expect(page).toHaveURL(/r=TH-12$/);
   await page.getByRole('complementary').getByLabel('เคยไป').check();

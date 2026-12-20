@@ -9,6 +9,7 @@
 
 <script lang="ts">
   import Star from '@lucide/svelte/icons/star';
+  import { untrack } from 'svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { rankOf, type RankScale } from '../../lib/stats/rank';
   import { badges } from '../badges.svelte';
@@ -43,7 +44,7 @@
     const level = rank.level;
     const top = best.get(key);
     // one cheer at a time: a new-stamp toast from the same mark wins (it replaces this one too)
-    const cheering = toasts.list.some((x) => x.key === 'cheer');
+    const cheering = untrack(() => toasts.list.some((x) => x.key === 'cheer'));
     if (top !== undefined && level > top && Date.now() - lastMark < 3000 && !cheering)
       showToast(t('passport.levelup', { rank: rankName }), undefined, 5000, 'cheer');
     if (top === undefined || level > top) best.set(key, level);
