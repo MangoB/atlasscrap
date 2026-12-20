@@ -354,6 +354,7 @@
         total={progress.total}
         ready={rows.current !== undefined}
         hint={t('map.keys')}
+        level={entry?.iso3 ?? null}
       />
     </div>
     {#if selected}

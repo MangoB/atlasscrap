@@ -23,6 +23,9 @@
   import Toasts from './components/Toasts.svelte';
   import { router } from './router.svelte';
   import { watchBadges } from './badges.svelte';
+  import { share } from './share/share.svelte';
+  // the share editor carries the canvas renderer: loaded only when opened
+  const shareDialog = () => import('./share/ShareDialog.svelte');
 
   watchBadges();
 </script>
@@ -48,6 +51,13 @@
     {:catch}
       <TopBar />
       <p class="load-failed" role="alert">{t('common.loadFailed')}</p>
+    {/await}
+  {/if}
+  {#if share.open}
+    {#await shareDialog() then { default: ShareDialog }}
+      <ShareDialog />
+    {:catch}
+      {(share.open = false)}
     {/await}
   {/if}
   <Toasts />

@@ -9,6 +9,8 @@
 
 <script lang="ts">
   import Star from '@lucide/svelte/icons/star';
+  import Share2 from '@lucide/svelte/icons/share-2';
+  import { openShare } from '../share/share.svelte';
   import { untrack } from 'svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { rankOf, type RankScale } from '../../lib/stats/rank';
@@ -22,6 +24,7 @@
     x,
     total,
     ready,
+    level = null,
   }: {
     count: string;
     hint?: string;
@@ -29,6 +32,7 @@
     x: number;
     total: number;
     ready: boolean; // statuses have loaded (before that the count reads 0)
+    level?: string | null; // the map shown, so a share starts from it
   } = $props();
   const STATUSES = ['visited', 'lived', 'want', 'none'] as const;
 
@@ -55,6 +59,16 @@
   <div class="head">
     <span class="title">{t('passport.title')}</span>
     <span class="rank"><Star size={14} aria-hidden="true" />{rankName}</span>
+    {#if x > 0}
+      <button
+        class="btn btn-icon share"
+        onclick={() => openShare(level)}
+        aria-label={t('share.open')}
+        title={t('share.open')}
+      >
+        <Share2 size={16} aria-hidden="true" />
+      </button>
+    {/if}
   </div>
   <p class="count" aria-live="polite">{count}</p>
   <div
@@ -109,7 +123,14 @@
     justify-content: space-between;
     gap: var(--space-2);
   }
+  .share {
+    width: 32px;
+    height: 32px;
+    min-height: 32px;
+    flex: none;
+  }
   .title {
+    flex: 1;
     font-size: 13px;
     color: var(--muted);
   }

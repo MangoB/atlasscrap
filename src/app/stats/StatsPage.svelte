@@ -14,6 +14,8 @@
   import { indexStatuses } from '../../lib/stats/status';
   import { loadPlaces, type Place } from '../map/search-index';
   import { filter } from '../filter.svelte';
+  import Share2 from '@lucide/svelte/icons/share-2';
+  import { openShare } from '../share/share.svelte';
   import type { StatsTab } from '../router.svelte';
 
   const TABS: StatsTab[] = ['overview', 'book', 'timeline'];
@@ -39,7 +41,12 @@
         const had = best.get(p.tripId);
         if (!had || p.order < had.order) best.set(p.tripId, p);
       }
-      return new Map([...best].map(([trip, p]) => [trip, p.id]));
+      // eslint-disable-next-line svelte/prefer-svelte-reactivity -- built fresh per query
+      const out = new Map([...best].map(([trip, p]) => [trip, p.id]));
+      // a cover the user chose wins (setCover)
+      for (const tr of await db.trips.toArray())
+        if (isLive<Trip>(tr) && tr.coverPhotoId && best.has(tr.id)) out.set(tr.id, tr.coverPhotoId);
+      return out;
     },
   );
   let places = $state.raw<Map<string, Place>>(new Map());
@@ -84,6 +91,11 @@
 <main class="page">
   <header class="head">
     <h1>{t('stats.title')}</h1>
+    {#if !empty}
+      <button class="btn share" onclick={() => openShare()}>
+        <Share2 size={18} aria-hidden="true" />{t('share.open')}
+      </button>
+    {/if}
     <!-- tabs are links, so Back returns to the previous tab -->
     <div class="tabs" role="tablist" aria-label={t('stats.tabs')}>
       {#each TABS as id, i (id)}
