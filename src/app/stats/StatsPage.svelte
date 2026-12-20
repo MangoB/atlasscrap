@@ -14,7 +14,10 @@
   import { filter } from '../filter.svelte';
   import type { StatsTab } from '../router.svelte';
 
-  let { tab }: { tab: StatsTab } = $props();
+  const TABS: StatsTab[] = ['overview', 'timeline'];
+  let { tab: asked }: { tab: StatsTab } = $props();
+  // the stamp book tab comes with the badges; until then it opens the overview
+  const tab = $derived(TABS.includes(asked) ? asked : 'overview');
 
   const rows = live(
     () => null,
@@ -65,7 +68,6 @@
       !(rows.current ?? []).some((r) => 'status' in r && r.status !== 'none'),
   );
 
-  const TABS: StatsTab[] = ['overview', 'timeline'];
   let tabEls: HTMLAnchorElement[] = $state([]);
   function onTabKey(e: KeyboardEvent, i: number) {
     const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
@@ -113,7 +115,7 @@
     {#if isFiltered(filter)}<p class="note">{t('stats.filterNote')}</p>{/if}
     <div id="panel-{tab}" role="tabpanel" aria-labelledby="tab-{tab}">
       {#if tab === 'timeline'}
-        <Timeline trips={shownTrips} {places} covers={covers.current ?? new Map()} />
+        <Timeline trips={shownTrips} all={allTrips} {places} covers={covers.current ?? new Map()} />
       {:else}
         <Overview {index} trips={shownTrips} {places} {want} />
       {/if}

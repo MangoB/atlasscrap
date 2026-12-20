@@ -31,7 +31,7 @@ test('year filter: the map and counter show only places of that year', async ({ 
   const now = String(new Date().getFullYear()); // FRA was marked by hand today
   await expect(years.locator('option')).toHaveText(['ทุกปี', now, '2024', '2023', '2022']);
   await years.selectOption('2024');
-  await expect(page.getByText('2/195 ประเทศ · ดินแดนอื่นๆ 0 · อยากไป 0')).toBeVisible();
+  await expect(page.getByText('2/195 ประเทศ · ดินแดนอื่นๆ 0 · อยากไป 1')).toBeVisible(); // want has no year
   await expect(region(page, 'JPN')).toHaveClass(/visited/);
   await expect(region(page, 'KOR')).toHaveClass(/visited/); // a new-year trip counts in both years
   await expect(region(page, 'THA')).toHaveClass(/none/);

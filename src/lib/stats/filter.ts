@@ -133,11 +133,14 @@ export interface YearGroup {
   newPlaces: number;
 }
 
-/** Trips grouped by start year, newest first; within a year, newest first (compareTrips). */
-export function groupByYear(trips: readonly Trip[]): YearGroup[] {
+/**
+ * Trips grouped by start year, newest first; within a year, newest first (compareTrips).
+ * "New" places are judged against all trips, so a filter does not make old places new again.
+ */
+export function groupByYear(trips: readonly Trip[], all: readonly Trip[] = trips): YearGroup[] {
   const sorted = [...trips].sort(compareTrips);
   const firstYear = new Map<string, number>();
-  for (const t of sorted.toReversed())
+  for (const t of [...all].sort(compareTrips).toReversed())
     for (const id of t.regionIds) if (!firstYear.has(id)) firstYear.set(id, t.year);
   const groups = new Map<number, YearGroup>();
   for (const t of sorted) {
@@ -145,6 +148,9 @@ export function groupByYear(trips: readonly Trip[]): YearGroup[] {
     g.trips.push(t);
     groups.set(t.year, g);
   }
-  for (const y of firstYear.values()) groups.get(y)!.newPlaces++;
+  for (const y of firstYear.values()) {
+    const g = groups.get(y);
+    if (g) g.newPlaces++;
+  }
   return [...groups.values()];
 }

@@ -281,17 +281,17 @@
   "stats.other": "Other territories",
   "stats.want": "Want to go",
   "stats.companions": "Travel buddies",
-  "stats.trips": "{n} trips",
-  "stats.solo": "Solo: {n} trips",
+  "stats.trips": "{n} trip(s)",
+  "stats.solo": "Solo: {n} trip(s)",
   "stats.showOnMap": "Show {name} on the map",
   "stats.noCompanions": "Add friends to your trips to see who you travel with most",
   "stats.topPlaces": "Most visited",
-  "stats.times": "{n} trips",
+  "stats.times": "{n} trip(s)",
   "stats.noTopPlaces": "Add trips to see the places you visit most",
   "stats.empty": "Your book is empty. Start by marking places you've been on the map",
   "stats.toMap": "Go to the map",
-  "stats.yearHead": "{n} trips · {p} new places",
+  "stats.yearHead": "{n} trip(s) · {p} new place(s)",
   "stats.noTrips": "No trips in the chosen period",
   "stats.addTrip": "Add your first trip",
-  "stats.filterNote": "Counting only places with a trip in the chosen period"
+  "stats.filterNote": "Counting only places from trips, or marked, in the chosen period"
 }

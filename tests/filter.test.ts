@@ -154,6 +154,9 @@ describe('tripYears / rankCompanions / groupByYear', () => {
       [2024, 2, 2],
       [2023, 1, 2],
     ]);
+    // a filter (here: 2024 only) does not make places seen earlier new again
+    const all = [trip('2023-05', ['JPN']), trip('2024', ['JPN', 'ITA'])];
+    expect(groupByYear([all[1]], all).map((x) => x.newPlaces)).toEqual([1]);
     // within a year, a partial date sorts as its earliest day: 2024-02-01 before 2024 (= 2024-01-01)
     expect(g[0].trips[0].startDate).toBe('2024-02-01');
   });

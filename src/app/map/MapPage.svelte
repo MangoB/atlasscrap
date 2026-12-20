@@ -140,7 +140,7 @@
           x: c.been,
           total: c.total,
           unit: entry.subdivisionLabel[i18n.locale],
-          want: c.want,
+          want: countCountry(index, entry.iso3).want, // want has no year
         }),
       };
     }
@@ -149,7 +149,11 @@
       scale: 'world' as const,
       x: c.countries,
       total: 195,
-      text: t('count.world', { x: c.countries, other: c.otherTerritories, want: c.want }),
+      text: t('count.world', {
+        x: c.countries,
+        other: c.otherTerritories,
+        want: countWorld(index).want, // want has no year
+      }),
     };
   });
   const empty = $derived(
@@ -194,7 +198,9 @@
     return setRegionStatus(id, s).then(
       () => {
         // a new or changed stamp; confetti only when the place starts counting
-        if (s !== 'none' && s !== before) view?.stamp(id, s, isBeen(s) && !isBeen(before));
+        // under a year filter the place may stay hidden: no stamp on a blank region
+        if (s !== 'none' && s !== before && !filtering)
+          view?.stamp(id, s, isBeen(s) && !isBeen(before));
         ensurePersisted();
       },
       () => showToast(t('map.statusFailed')),

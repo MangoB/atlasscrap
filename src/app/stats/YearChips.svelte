@@ -18,14 +18,6 @@
 
 {#if years.length || withText}
   <div class="chips" role="group" aria-label={t('filter.label')}>
-    <button class="chip" aria-pressed={is(null)} onclick={() => setYears(null)}>
-      {t('filter.allYears')}
-    </button>
-    {#each years as y (y)}
-      <button class="chip" aria-pressed={is(y)} onclick={() => setYears([y, y])}>
-        {displayYear(y, i18n.locale, prefs.era)}
-      </button>
-    {/each}
     {#if withText}
       <button
         class="chip with"
@@ -35,6 +27,14 @@
         {withText} ✕
       </button>
     {/if}
+    <button class="chip" aria-pressed={is(null)} onclick={() => setYears(null)}>
+      {t('filter.allYears')}
+    </button>
+    {#each years as y (y)}
+      <button class="chip" aria-pressed={is(y)} onclick={() => setYears([y, y])}>
+        {displayYear(y, i18n.locale, prefs.era)}
+      </button>
+    {/each}
   </div>
 {/if}
 

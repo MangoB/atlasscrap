@@ -11,11 +11,17 @@
 
   let {
     trips,
+    all,
     places,
     covers,
-  }: { trips: Trip[]; places: Map<string, Place>; covers: Map<string, string> } = $props();
+  }: {
+    trips: Trip[]; // shown (filtered)
+    all: Trip[]; // every trip, to tell which places are new
+    places: Map<string, Place>;
+    covers: Map<string, string>;
+  } = $props();
 
-  const groups = $derived(groupByYear(trips));
+  const groups = $derived(groupByYear(trips, all));
   const year = (y: number) => displayYear(y, i18n.locale, prefs.era);
   const nameOf = (id: string) => {
     const p = places.get(id);

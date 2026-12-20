@@ -51,13 +51,13 @@
 <style>
   .filters {
     position: absolute;
+    /* top right: clear of the reset button and display toggle (left) and the centred hint/reminder */
     top: var(--space-4);
-    left: calc(var(--space-4) + 44px + var(--space-3));
+    right: var(--space-4);
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: var(--space-2);
-    max-width: calc(50% - 160px); /* clear of the centred hint and reminder */
   }
   select {
     min-height: 44px;
@@ -67,6 +67,10 @@
     box-shadow: var(--shadow-1);
   }
   .chip {
+    max-width: 180px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
