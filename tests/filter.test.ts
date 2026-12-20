@@ -87,6 +87,32 @@ describe('filteredRows', () => {
     expect(idx.own('TH-10')).toBe('visited');
     expect(idx.own('TH-50')).toBe('none');
   });
+  it('keeps a lived country lived through a trip to its province', () => {
+    const idx = indexStatuses(
+      filteredRows([r('THA', 'lived')], [trip('2024', ['TH-10'])], {
+        years: [2024, 2024],
+        with: null,
+      }),
+    );
+    expect(idx.own('THA')).toBe('lived');
+    expect(idx.own('TH-10')).toBe('visited');
+  });
+  it('carries the photo mask, ignores tombstones, duplicates and unknown ids', () => {
+    const mask = { photoId: 'p1', offsetX: 0, offsetY: 0, scale: 1 };
+    const out = filteredRows(
+      [
+        { ...r('JPN', 'visited'), mask },
+        { regionId: 'KOR', updatedAt: 2, deleted: true },
+      ],
+      [trip('2024', ['JPN', 'JPN', 'KOR', 'XX-99']), trip('2024', ['JPN'])],
+      { years: [2024, 2024], with: null },
+    );
+    expect(out.filter((x) => x.regionId === 'JPN')).toEqual([
+      { regionId: 'JPN', parentId: null, status: 'visited', mask, updatedAt: 0 },
+    ]);
+    expect(indexStatuses(out).own('KOR')).toBe('visited'); // deleted row = never set; the trip counts
+    expect(countWorld(indexStatuses(out)).countries).toBe(2); // XX-99 is not on any map
+  });
   it('counts hand-set places without a trip', () => {
     expect(untrippedCount(rows, trips)).toBe(1); // FRA
   });

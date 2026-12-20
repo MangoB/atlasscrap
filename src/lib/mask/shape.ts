@@ -12,13 +12,14 @@ export function fitShape(
   size: number,
   pad: number,
 ): { d: string; b: Bounds } {
+  const main = mainPart(feature);
   const projection = makeProjection(entry).fitExtent(
     [
       [pad, pad],
       [size - pad, size - pad],
     ],
-    mainPart(feature),
+    main,
   );
   const path = geoPath(projection);
-  return { d: path(feature) ?? '', b: path.bounds(mainPart(feature)) as Bounds };
+  return { d: path(feature) ?? '', b: path.bounds(main) as Bounds };
 }

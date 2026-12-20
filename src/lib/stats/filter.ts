@@ -64,6 +64,11 @@ export function filteredRows(
       });
     }
   }
+  // a country the user set as lived stays lived when a matching trip went to one of its provinces
+  const lifted = new Set([...out.values()].map((r) => r.parentId));
+  for (const r of own.values())
+    if (r.status === 'lived' && !out.has(r.regionId) && lifted.has(r.regionId))
+      out.set(r.regionId, { ...r, updatedAt: 0 });
   return [...out.values()];
 }
 

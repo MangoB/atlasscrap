@@ -29,3 +29,15 @@ describe('mainPart (regions across the 180° line)', () => {
     for (const id of ['THA', 'JPN', 'IDN', 'CHL', 'NOR']) expect(mainPart(byId(id))).toBe(byId(id));
   });
 });
+
+describe('mask boxes agree between the map and the photo editor', () => {
+  it('fitShape uses the same box shape as the map for regions across the 180° line', async () => {
+    const { fitShape } = await import('../src/lib/mask/shape');
+    for (const id of ['NZL', 'USA', 'RUS', 'THA']) {
+      const [[a, b], [c, d]] = path.bounds(mainPart(byId(id)));
+      const { b: e } = fitShape(undefined, byId(id), 400, 0);
+      const ratio = (e[1][0] - e[0][0]) / (e[1][1] - e[0][1]);
+      expect(ratio).toBeCloseTo((c - a) / (d - b), 2);
+    }
+  });
+});

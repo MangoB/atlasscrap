@@ -20,6 +20,10 @@ test('world map: 240 areas, tooltip, select, status, counter, persists (AC-M1, A
   await expect(page.getByText('คลิกประเทศเพื่อเริ่ม')).toBeVisible();
   await expect(page.locator('path.region[tabindex="0"]')).toBeFocused(); // then the map
   await expect(page.getByText('0/195 ประเทศ · ดินแดนอื่นๆ 0 · อยากไป 0')).toBeVisible();
+  // flat world map: Antarctica stays a clickable strip at the bottom edge
+  const map = (await page.locator('.map > svg').boundingBox())!;
+  const ata = (await region(page, 'ATA').boundingBox())!;
+  expect(ata.y).toBeLessThan(map.y + map.height - 5);
 
   await region(page, 'BRA').hover();
   await expect(page.locator('.tip')).toHaveText('บราซิล (Brazil) · ไม่มี');
