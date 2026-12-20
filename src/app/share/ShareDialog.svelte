@@ -11,6 +11,7 @@
     loadFonts,
     renderShare,
     shareFileName,
+    Stale,
     toBlob,
     type MapArt,
     type Palette,
@@ -137,7 +138,7 @@
       ];
       const buddy = rankCompanions(inYear).people[0];
       if (withBuddy && buddy) lines.push(L('share.buddy', { name: buddy.name }));
-      const covers = usePhotos
+      const covers = photos
         ? inYear.flatMap((x) => {
             const id = x.coverPhotoId ?? firstPhoto.get(x.id);
             return id && photoMeta.current?.has(id) ? [id] : [];
@@ -209,6 +210,7 @@
       () => {},
     );
     (async () => {
+      await loadFonts().catch(() => {}); // first: Thai must never fall back to a system font
       // eslint-disable-next-line svelte/prefer-svelte-reactivity -- set once into $state.raw
       const seals = new Map<string, HTMLImageElement>();
       for (const b of badges.list ?? [])
@@ -219,7 +221,6 @@
           );
       const mascot = await artImage(host, Mascot, { variant: 'wow', size: 200 }, 200);
       art = { seals, mascot };
-      await loadFonts();
       ready = true;
     })().catch(() => (ready = true)); // without the art the image is still made
   });
@@ -243,17 +244,26 @@
     const type = usePhotos ? format : 'png';
     const n = ++run;
     file = null;
+    failed = false;
     if (!s || !ready) return;
+    const alive = () => n === run;
     const timer = setTimeout(async () => {
+      // drawn off screen and copied only when still current: a stale render never shows
+      const draft = document.createElement('canvas');
+      const full = document.createElement('canvas');
       try {
-        await renderShare(preview, { ...s, scale: 0.5, colors, photo: photoOf('thumb') });
-        const full = document.createElement('canvas');
-        await renderShare(full, { ...s, scale: 1, colors, photo: photoOf('display') });
+        await renderShare(draft, { ...s, scale: 0.5, colors, photo: photoOf('thumb'), alive });
+        if (!alive()) return;
+        preview.width = draft.width;
+        preview.height = draft.height;
+        preview.getContext('2d')?.drawImage(draft, 0, 0);
+        await renderShare(full, { ...s, scale: 1, colors, photo: photoOf('display'), alive });
         const blob = await toBlob(full, type);
-        full.width = full.height = 0; // let iOS free the memory now
-        if (n === run) file = new File([blob], name, { type: blob.type });
-      } catch {
-        if (n === run) failed = true;
+        if (alive()) file = new File([blob], name, { type: blob.type });
+      } catch (e) {
+        if (alive() && !(e instanceof Stale)) failed = true;
+      } finally {
+        draft.width = draft.height = full.width = full.height = 0; // let iOS free the memory now
       }
     }, 150);
     return () => clearTimeout(timer);
@@ -378,7 +388,7 @@
         </fieldset>
       </div>
       <div class="checks">
-        {#if anyMask}<label>
+        {#if anyMask || template === 'year'}<label>
             <input type="checkbox" bind:checked={photos} />{t('share.photos')}
           </label>{/if}
         <label><input type="checkbox" bind:checked={withSeals} />{t('share.seals')}</label>
@@ -396,7 +406,7 @@
           </label>
         {/if}
       </div>
-      {#if usePhotos || (template === 'year' && withBuddy)}
+      {#if usePhotos || (template === 'year' && (photos || withBuddy))}
         <p class="privacy">{t('share.privacy')}</p>
       {/if}
       <div class="actions">

@@ -32,14 +32,12 @@ function toImage(svg: Element): Promise<HTMLImageElement> {
     new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }),
   );
   const img = new Image();
-  img.src = url;
-  return img.decode().then(
-    () => (URL.revokeObjectURL(url), img),
-    (e) => {
-      URL.revokeObjectURL(url);
-      throw e;
-    },
-  );
+  // onload rather than decode(): older Safari rejects decode() for SVG from blob: URLs
+  return new Promise((res, rej) => {
+    img.onload = () => (URL.revokeObjectURL(url), res(img));
+    img.onerror = (e) => (URL.revokeObjectURL(url), rej(e));
+    img.src = url;
+  });
 }
 
 /**

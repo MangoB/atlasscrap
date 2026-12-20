@@ -57,7 +57,14 @@ export interface ShareScene {
   mascot?: CanvasImageSource;
   year?: { label: string; lines: string[]; polaroids: string[] };
   photo: (id: string) => Promise<Blob | undefined>;
+  /** False once the options changed: the render stops at its next await. */
+  alive?: () => boolean;
 }
+
+export class Stale extends Error {}
+const check = (s: ShareScene) => {
+  if (s.alive && !s.alive()) throw new Stale();
+};
 
 const HEAD = (px: number, w = 700) => `${w} ${px}px Mali, "Noto Sans Thai Variable", sans-serif`;
 const BODY = (px: number, w = 500) => `${w} ${px}px "Noto Sans Thai Variable", sans-serif`;
@@ -194,6 +201,8 @@ async function drawMap(
     { type: 'FeatureCollection', features: fit },
   );
   const path = geoPath(projection);
+  const fitted = path.bounds({ type: 'FeatureCollection', features: fit });
+  const half = (fitted[1][0] - fitted[0][0]) / 2; // as MapView: only a region wider than half the map
   const shapes = fit.map((f) => ({ f, p: new Path2D(path(f) ?? '') }));
   ctx.save();
   if (!opts.die) {
@@ -222,13 +231,18 @@ async function drawMap(
       const m = map.masks.get(id);
       if (!m || !isBeen(map.status(id))) continue;
       const blob = await scene.photo(m.photoId);
+      check(scene);
       if (!blob) continue; // a missing file keeps the colour
       const full = path.bounds(s.f);
-      const wide = full[1][0] - full[0][0] > box.w / 2;
+      const wide = full[1][0] - full[0][0] > half;
       const rect = maskRect(wide ? path.bounds(mainPart(s.f)) : full, m, m.pose);
       if (!rect) continue;
       const bmp = await createImageBitmap(blob).catch(() => null);
       if (!bmp) continue;
+      if (scene.alive && !scene.alive()) {
+        bmp.close();
+        throw new Stale();
+      }
       ctx.save();
       ctx.clip(s.p);
       ctx.drawImage(bmp, rect.x, rect.y, rect.w, rect.h);
@@ -272,6 +286,11 @@ async function polaroids(ctx: Ctx, scene: ShareScene, ids: string[], b: Box) {
     ctx.fillRect(pic.x, pic.y, pic.w, pic.h);
     const blob = await scene.photo(id);
     const bmp = blob && (await createImageBitmap(blob).catch(() => null));
+    if (bmp && scene.alive && !scene.alive()) {
+      bmp.close();
+      ctx.restore();
+      throw new Stale();
+    }
     if (bmp) {
       // cover-crop to a square
       const k = Math.max(pic.w / bmp.width, pic.h / bmp.height);

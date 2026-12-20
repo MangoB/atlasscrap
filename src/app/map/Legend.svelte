@@ -124,9 +124,9 @@
     gap: var(--space-2);
   }
   .share {
-    width: 32px;
-    height: 32px;
-    min-height: 32px;
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
     flex: none;
   }
   .title {

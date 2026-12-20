@@ -25,7 +25,13 @@
   import { watchBadges } from './badges.svelte';
   import { share } from './share/share.svelte';
   // the share editor carries the canvas renderer: loaded only when opened
-  const shareDialog = () => import('./share/ShareDialog.svelte');
+  const shareDialog = () =>
+    import('./share/ShareDialog.svelte').catch((e) => {
+      // offline, or a new version replaced the file: say so instead of doing nothing
+      setTimeout(() => (share.open = false));
+      showToast(t('common.loadFailed'));
+      throw e;
+    });
 
   watchBadges();
 </script>
@@ -56,8 +62,6 @@
   {#if share.open}
     {#await shareDialog() then { default: ShareDialog }}
       <ShareDialog />
-    {:catch}
-      {(share.open = false)}
     {/await}
   {/if}
   <Toasts />
