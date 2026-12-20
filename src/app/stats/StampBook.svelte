@@ -68,7 +68,11 @@
   {/each}
 </ul>
 
-<dialog bind:this={dialog} aria-labelledby="seal-title" onclose={() => (open = null)}>
+<dialog
+  bind:this={dialog}
+  closedby="any"
+  aria-labelledby="seal-title"
+  onclose={() => (open = null)}>
   {#if open}
     <button
       class="btn btn-icon close"
@@ -188,6 +192,21 @@
   .close {
     justify-self: end;
   }
+  /* the seal lands like a rubber stamp when the page opens */
+  dialog[open] > :global(.seal) {
+    animation: drop 360ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  }
+  @keyframes drop {
+    from {
+      transform: scale(1.5) rotate(-12deg);
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    dialog[open] > :global(.seal) {
+      animation: none;
+    }
+  }
   .bar {
     display: block;
     width: 100%;
@@ -214,6 +233,15 @@
     }
     .cell :global(.seal) {
       --size: 64px !important;
+    }
+    /* bottom sheet on phones: easy to reach and to swipe the eyes down to */
+    dialog {
+      width: 100%;
+      max-width: 100%;
+      margin: auto 0 0;
+      border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+      border-bottom: 0;
+      padding-bottom: calc(var(--space-5) + env(safe-area-inset-bottom));
     }
   }
 </style>

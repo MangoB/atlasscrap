@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { RegionRow, Status, Trip } from '../src/lib/db/schema';
 import { parentOf } from '../src/lib/geo/regions';
-import { evaluateBadges, newlyEarned, tripDays, type BadgeData } from '../src/lib/stats/badges';
+import {
+  decideBadges,
+  evaluateBadges,
+  newlyEarned,
+  tripDays,
+  type BadgeData,
+  type BadgeState,
+} from '../src/lib/stats/badges';
 import { indexStatuses } from '../src/lib/stats/status';
 
 const r = (regionId: string, status: Status, extra = {}): RegionRow => ({
@@ -97,5 +104,31 @@ describe('badges', () => {
     expect(newlyEarned(now, {}).map((b) => b.id)).toEqual(['globetrotter', 'storyteller']);
     expect(newlyEarned(now, { globetrotter: 1, storyteller: 1 })).toEqual([]);
     expect(newlyEarned(now, { globetrotter: 2 })).toHaveLength(1); // a lost tier does not toast again
+  });
+});
+
+describe('decideBadges', () => {
+  const b = (id: string, tier: number) => ({ id, tier }) as BadgeState;
+  const list = [b('globetrotter', 1), b('siam', 0)];
+
+  it('stays quiet on the first run but records what is there', () => {
+    expect(decideBadges(list, undefined, 0, 10)).toEqual({
+      announce: [],
+      save: { seenAt: 10, tiers: { globetrotter: 1 } },
+    });
+  });
+
+  it('announces a new tier, then nothing when unchanged', () => {
+    const seen = { seenAt: 5, tiers: {} };
+    expect(decideBadges(list, seen, 0, 10)?.announce.map((x) => x.id)).toEqual(['globetrotter']);
+    expect(decideBadges(list, { seenAt: 5, tiers: { globetrotter: 1 } }, 0, 10)).toBeUndefined();
+  });
+
+  it('after an import: quiet, and seenAt moves on so the next badge is announced', () => {
+    const step = decideBadges(list, { seenAt: 5, tiers: {} }, 8, 10)!;
+    expect(step.announce).toEqual([]);
+    expect(step.save.seenAt).toBe(10);
+    const next = decideBadges([b('globetrotter', 2)], step.save, 8, 20);
+    expect(next?.announce.map((x) => x.tier)).toEqual([2]);
   });
 });

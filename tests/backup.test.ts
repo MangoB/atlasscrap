@@ -133,6 +133,7 @@ describe('backup round trip (AC-B1, AC-B3)', () => {
     expect(await dump(b)).toEqual(await dump(a));
     expect(await b.importStaging.count()).toBe(0);
     expect((await b.trips.toArray())[0]).toMatchObject({ regionIds: ['TH-50', 'XX-ZZ'] });
+    expect((await b.settings.get('dataImportedAt'))?.value).toBe(Date.now()); // badges stay quiet
   });
 
   it('photos on the map come back with the exact same position (AC-K16)', async () => {

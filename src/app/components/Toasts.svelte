@@ -3,7 +3,7 @@
   import Mascot from './Mascot.svelte';
 
   // celebrations get the mascot
-  const CHEER = new Set(['badge', 'levelup', 'firstMark']);
+  const CHEER = new Set(['cheer']);
 </script>
 
 <div

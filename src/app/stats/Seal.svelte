@@ -94,6 +94,11 @@
     display: grid;
     color: var(--ink);
   }
+  /* follows --size when a parent shrinks the seal (the book on phones) */
+  .icon :global(svg) {
+    width: calc(var(--size) * 0.36);
+    height: calc(var(--size) * 0.36);
+  }
   .bronze .edge {
     fill: #d98b5f;
   }

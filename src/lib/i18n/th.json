@@ -334,13 +334,11 @@
   "badge.secret": "ตราลับ",
   "badge.secretRule": "ทำอะไรบางอย่างแล้วจะเปิดเผยเอง",
   "badge.progress": "{x}/{n}",
-  "badge.nextTier": "ระดับต่อไป: {rule}",
   "badge.top": "ได้ระดับสูงสุดแล้ว!",
   "badge.toast": "ได้ตราใหม่! {name}",
   "badge.toastTier": "ได้ตราใหม่! {name} ({tier})",
   "badge.toastMore": "ได้ตราใหม่ {n} ดวง! {name} และอื่นๆ",
   "badge.open": "ดูสมุด",
-  "book.title": "สมุดแสตมป์",
   "book.summary": "{x}/{n} ตรา · ถ้วยทอง {g}",
   "book.empty": "ช่องตราว่าง รอแสตมป์ดวงแรกอยู่นะ"
 }

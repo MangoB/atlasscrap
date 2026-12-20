@@ -121,9 +121,12 @@ export const BADGES: BadgeDef[] = [
     icon: 'sparkles',
     steps: [1],
     // a trip turned a "want to go" into "visited"
-    value: (d) => live(d.rows).filter((r) => r.autoFrom === 'want' && isBeen(r.status)).length,
+    value: (d) =>
+      live(d.rows).filter(
+        (r) => r.autoFrom === 'want' && isBeen(r.status) && isKnownRegion(r.regionId),
+      ).length,
   },
-  { id: 'regular', icon: 'repeat', steps: [3], value: (d) => maxBy(d.trips, (t) => t.regionIds) },
+  { id: 'regular', icon: 'repeat', steps: [3], value: (d) => maxBy(d.trips, (t) => [...new Set(t.regionIds)]) },
   {
     id: 'multiStop',
     icon: 'route',
@@ -172,3 +175,27 @@ export function evaluateBadges(d: BadgeData): BadgeState[] {
 /** Badges whose tier went up compared with what the user was already told about. */
 export const newlyEarned = (now: readonly BadgeState[], seen: Readonly<Record<string, number>>) =>
   now.filter((b) => b.tier > (seen[b.id] ?? 0));
+
+export interface Seen {
+  seenAt: number;
+  tiers: Record<string, number>;
+}
+
+/**
+ * What the watcher does with a new snapshot: which badges to announce and what to store. Silent on
+ * the first run on a device and when data was imported since the last look; either way the new
+ * tiers are recorded so they are not announced later. undefined = nothing to do.
+ */
+export function decideBadges(
+  list: readonly BadgeState[],
+  seen: Seen | undefined,
+  importedAt: number,
+  now: number,
+): { announce: BadgeState[]; save: Seen } | undefined {
+  const quiet = !seen || importedAt > seen.seenAt;
+  const tiers = { ...(seen?.tiers ?? {}) };
+  const fresh = newlyEarned(list, tiers);
+  if (!quiet && !fresh.length) return undefined;
+  for (const b of fresh) tiers[b.id] = b.tier;
+  return { announce: quiet ? [] : fresh, save: { seenAt: now, tiers } };
+}

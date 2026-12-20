@@ -137,7 +137,7 @@ test('badges: a toast for a new stamp once; earlier data stays quiet; the stamp 
       r.onsuccess = () => res(r.result);
     });
     const tx = db.transaction('settings', 'readwrite');
-    tx.objectStore('settings').put({ key: 'lastImportAt', value: Date.now() + 1000 });
+    tx.objectStore('settings').put({ key: 'dataImportedAt', value: Date.now() + 1000 });
     await new Promise((res) => (tx.oncomplete = res));
     db.close();
   });
