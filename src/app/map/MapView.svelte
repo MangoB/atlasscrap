@@ -152,8 +152,9 @@
         : (order[0]?.id ?? null),
   );
 
+  // English UI shows English names only; Thai UI adds the English name as a helper
   const nameOf = (p: { name_th: string; name_en: string }) =>
-    i18n.locale === 'th' ? `${p.name_th} (${p.name_en})` : `${p.name_en} (${p.name_th})`;
+    i18n.locale === 'th' ? `${p.name_th} (${p.name_en})` : p.name_en;
   const shows = (id: string) => (display === 'color' ? undefined : maskOf(id));
   const describe = (id: string, p: { name_th: string; name_en: string }) =>
     `${nameOf(p)} · ${statusText ? statusText(id) : t(`status.${statusOf(id)}`)}${

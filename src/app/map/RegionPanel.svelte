@@ -49,9 +49,7 @@
 
   const STATUSES: Status[] = ['visited', 'lived', 'want', 'none'];
   const unit = $derived(countryEntry(place.id)?.subdivisionLabel[i18n.locale] ?? '');
-  const [main, other] = $derived(
-    i18n.locale === 'th' ? [place.name_th, place.name_en] : [place.name_en, place.name_th],
-  );
+  const main = $derived(i18n.locale === 'th' ? place.name_th : place.name_en);
   // untitled trips use the same suggested name as the trip editor (all of the trip's places)
   let places = $state.raw<Map<string, Place>>(new Map());
   loadPlaces().then(
@@ -73,7 +71,7 @@
   <header>
     <div>
       <h2 id="panel-title">{main}</h2>
-      <p class="other" lang={i18n.locale === 'th' ? 'en' : 'th'}>{other}</p>
+      {#if i18n.locale === 'th'}<p class="other" lang="en">{place.name_en}</p>{/if}
     </div>
     <button
       class="btn btn-icon"
