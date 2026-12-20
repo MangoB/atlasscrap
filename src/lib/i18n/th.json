@@ -262,5 +262,12 @@
   "rank.country.3": "นักล่าแสตมป์",
   "rank.country.4": "เซียนโรดทริป",
   "rank.country.5": "เจ้าแห่งโรดทริป",
-  "rank.country.6": "ตำนานครบทุกที่"
+  "rank.country.6": "ตำนานครบทุกที่",
+  "filter.label": "กรองตามปี",
+  "filter.allYears": "ทุกปี",
+  "filter.range": "ปี {from}–{to}",
+  "filter.with": "ไปกับ {name}",
+  "filter.solo": "ไปคนเดียว",
+  "filter.clear": "ล้างตัวกรอง {what}",
+  "filter.untripped": "อีก {n} ที่ที่ติ๊กเองไม่มีทริป แสดงเฉพาะ \"ทุกปี\""
 }

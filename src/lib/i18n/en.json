@@ -262,5 +262,12 @@
   "rank.country.3": "Stamp Hunter",
   "rank.country.4": "Road Trip Pro",
   "rank.country.5": "Road Trip Royalty",
-  "rank.country.6": "Every Stamp Legend"
+  "rank.country.6": "Every Stamp Legend",
+  "filter.label": "Filter by year",
+  "filter.allYears": "All years",
+  "filter.range": "{from}–{to}",
+  "filter.with": "With {name}",
+  "filter.solo": "Solo trips",
+  "filter.clear": "Clear filter: {what}",
+  "filter.untripped": "{n} more places marked without a trip show only under \"All years\""
 }

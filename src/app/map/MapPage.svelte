@@ -27,6 +27,9 @@
   } from '../../lib/geo/load';
   import { i18n, t } from '../../lib/i18n/index.svelte';
   import { countCountry, countWorld, indexStatuses, isBeen } from '../../lib/stats/status';
+  import { filteredRows, isFiltered, tripYears, untrippedCount } from '../../lib/stats/filter';
+  import { filter } from '../filter.svelte';
+  import FilterBar from './FilterBar.svelte';
   import { mapHash, navigate, parseHash } from '../router.svelte';
   import { showToast } from '../components/toast.svelte';
   import { ensurePersisted } from '../storage';
@@ -79,6 +82,18 @@
     () => db.regions.toArray(),
   );
   const index = $derived(indexStatuses(rows.current ?? []));
+  // all trips, for the year/companion filter (years to pick from and the filtered view)
+  const allTrips = live(
+    () => null,
+    async () => (await db.trips.toArray()).filter((r): r is Trip => isLive<Trip>(r)),
+  );
+  const filtering = $derived(isFiltered(filter));
+  // what the map and the counter show: with a filter, only places of matching trips
+  const shown = $derived(
+    filtering
+      ? indexStatuses(filteredRows(rows.current ?? [], allTrips.current ?? [], filter))
+      : index,
+  );
   // photos on the map: the region rows already hold the masks; the photos give their sizes
   const maskPhotos = live(
     () => null,
@@ -95,7 +110,7 @@
     const out = new Map<string, MapMask>();
     for (const r of rows.current ?? []) {
       if (!isLive<RegionState>(r) || !r.mask) continue;
-      if (!isBeen(index.effective(r.regionId))) continue; // kept, but shown only once been there
+      if (!isBeen(shown.effective(r.regionId))) continue; // kept, but shown only once been there
       const p = maskPhotos.current?.get(r.mask.photoId);
       if (p) out.set(r.regionId, { ...r.mask, w: p.width, h: p.height }); // a missing photo shows colour
     }
@@ -111,10 +126,11 @@
   );
   // follows the level on screen (which can lag the route while the next level loads)
   const statusOf = (id: string) => (loaded?.entry ? index.own(id) : index.effective(id));
+  const shownOf = (id: string) => (loaded?.entry ? shown.own(id) : shown.effective(id));
 
   const progress = $derived.by(() => {
     if (entry) {
-      const c = countCountry(index, entry.iso3);
+      const c = countCountry(shown, entry.iso3);
       return {
         scale: 'country' as const,
         x: c.been,
@@ -127,7 +143,7 @@
         }),
       };
     }
-    const c = countWorld(index);
+    const c = countWorld(shown);
     return {
       scale: 'world' as const,
       x: c.countries,
@@ -281,7 +297,7 @@
         label={entry && countryProps
           ? t('map.country', { name: name(countryProps) })
           : t('map.world')}
-        {statusOf}
+        statusOf={shownOf}
         selected={region}
         onselect={select}
         onstatus={setStatus}
@@ -303,6 +319,12 @@
             </button>
           {/each}
         </div>
+      {/if}
+      {#if allTrips.current?.length}
+        <FilterBar
+          years={tripYears(allTrips.current)}
+          untripped={filtering ? untrippedCount(rows.current ?? [], allTrips.current) : 0}
+        />
       {/if}
       <button
         class="btn btn-icon reset"
