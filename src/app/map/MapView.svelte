@@ -18,6 +18,7 @@
   import type { MapDisplay } from '../../lib/db/services';
   import { maskRect, type Bounds, type MaskRect } from '../../lib/mask/math';
   import { photoSrc } from '../photos/photoSrc';
+  import Stamp from './Stamp.svelte';
 
   /** A photo shown inside a place's shape (Phase 2); w/h are the photo's own size. */
   export interface MapMask {
@@ -399,6 +400,48 @@
     };
     frame(t0); // first frame now, before the browser paints the final `d`
   }
+  // ---- a stamp pops where a place was just marked (screen space, so it ignores the zoom)
+  let stampAt = $state<{
+    n: number;
+    x: number;
+    y: number;
+    status: Exclude<Status, 'none'>;
+    confetti: boolean;
+  } | null>(null);
+  let stamps = 0;
+  export function stamp(id: string, status: Exclude<Status, 'none'>, confetti: boolean) {
+    const m = camera?.getScreenCTM();
+    const at = stampPoint(id);
+    if (!at || !m || morphing) return;
+    const p = new DOMPoint(at[0], at[1]).matrixTransform(m);
+    const box = svg.getBoundingClientRect();
+    const x = p.x - box.left;
+    const y = p.y - box.top;
+    if (x < 0 || y < 0 || x > box.width || y > box.height) return; // the place is off screen
+    stampAt = {
+      n: ++stamps,
+      x: Math.min(Math.max(x, 40), box.width - 40),
+      y: Math.min(Math.max(y, 40), box.height - 40),
+      status,
+      confetti,
+    };
+  }
+  /** Where a stamp lands: the enlarged inset copy if there is one, else the largest part of the shape
+   * (France's centroid with French Guiana falls in the Atlantic). */
+  function stampPoint(id: string): [number, number] | null {
+    const copy = scene.inset?.regions.find((r) => r.id === id);
+    if (copy) return [(copy.b[0][0] + copy.b[1][0]) / 2, (copy.b[0][1] + copy.b[1][1]) / 2];
+    const f = level.features.find((x) => x.properties.id === id);
+    if (!f) return null;
+    if (f.geometry.type !== 'MultiPolygon') return scene.path.centroid(f);
+    const parts = f.geometry.coordinates.map((coordinates) => ({
+      type: 'Polygon' as const,
+      coordinates,
+    }));
+    const big = parts.reduce((a, b) => (scene.path.area(b) > scene.path.area(a) ? b : a));
+    return scene.path.centroid(big);
+  }
+
   export function resetView() {
     select(svg)
       .transition()
@@ -555,7 +598,22 @@
       {#if scene.inset}
         {@const inset = scene.inset}
         <g class="inset" aria-hidden="true">
-          <rect x={inset.x} y={inset.y} width={inset.size} height={inset.size} rx="8" />
+          <rect
+            class="shadow"
+            x={inset.x + 4}
+            y={inset.y + 4}
+            width={inset.size}
+            height={inset.size}
+            rx="14"
+          />
+          <rect
+            class="card"
+            x={inset.x}
+            y={inset.y}
+            width={inset.size}
+            height={inset.size}
+            rx="14"
+          />
           <text
             x={inset.x + inset.size * 0.04}
             y={inset.y + inset.size * 0.1}
@@ -592,8 +650,11 @@
         </g>
       {/if}
       {#each scene.regions as r (r.id)}
-        {#if r.id === tip?.id && shows(r.id)}<path class="ring" d={r.d} />{/if}
-        {#if r.id === selected}<path class="selection" d={r.d} />{/if}
+        {#if r.id === tip?.id && r.id !== selected}<path class="halo" d={r.d} /><path
+            class="ring"
+            d={r.d}
+          />{/if}
+        {#if r.id === selected}<path class="halo" d={r.d} /><path class="selection" d={r.d} />{/if}
       {/each}
     </g>
   </svg>
@@ -613,6 +674,11 @@
       />
     </g>
   {/snippet}
+  {#if stampAt}
+    {#key stampAt.n}
+      <Stamp {...stampAt} ondone={() => (stampAt = null)} />
+    {/key}
+  {/if}
   {#if tip && !morphing}
     <div class="tip" role="presentation" style:left="{tip.x}px" style:top="{tip.y}px">
       {tipText}
@@ -625,6 +691,8 @@
     position: relative;
     width: 100%;
     height: 100%;
+    overflow: hidden;
+    /* plain: a patterned sea repaints under every zoom frame (mask-perf drill) */
     background: var(--map-water);
   }
   svg {
@@ -655,10 +723,6 @@
   .region.want {
     fill: url(#want-hatch);
   }
-  .copy:hover,
-  .region:hover {
-    filter: brightness(0.92);
-  }
   /* dashed so focus stays distinguishable from the (solid) selection outline */
   .region:focus-visible {
     stroke: var(--primary);
@@ -668,6 +732,7 @@
   }
   .borders,
   .outline,
+  .halo,
   .selection {
     fill: none;
     pointer-events: none;
@@ -681,11 +746,16 @@
   .borders.country,
   .outline {
     stroke: var(--map-country-border);
-    stroke-width: 0.5;
+    stroke-width: 0.5; /* 1px doubles raster time on every zoom frame (mask-perf drill) */
+  }
+  /* white under the ink line, so the outline shows on every fill (ink on lived alone is 2.3:1) */
+  .halo {
+    stroke: var(--surface);
+    stroke-width: 6;
   }
   .selection {
     stroke: var(--ink);
-    stroke-width: 2.5;
+    stroke-width: 3;
   }
   .masks {
     pointer-events: none;
@@ -700,13 +770,14 @@
       transition: none;
     }
   }
-  /* hover/focus on a photo: the region's own outline is under the photo, so draw one above it */
+  /* hover/focus: one outline drawn above the region (and its photo) instead of a filter on every path */
   .ring {
     fill: none;
     pointer-events: none;
-    stroke: var(--primary);
+    stroke: var(--ink);
     stroke-width: 2;
     vector-effect: non-scaling-stroke;
+    stroke-linejoin: round;
   }
   .inset .copy-edge {
     fill: none;
@@ -720,6 +791,7 @@
     stroke-width: 2.5;
   }
   .morphing .ring,
+  .morphing .halo,
   .morphing .borders,
   .morphing .outline,
   .morphing .hit,
@@ -727,14 +799,22 @@
   .morphing .selection {
     visibility: hidden;
   }
+  /* the inset is a postcard: ink outline + flat offset shadow, like the cards around the map */
   .inset rect {
-    fill: var(--map-water);
-    stroke: var(--map-country-border);
-    stroke-width: 1;
+    stroke-width: 2;
     vector-effect: non-scaling-stroke;
   }
+  .inset .card {
+    fill: var(--map-water);
+    stroke: var(--ink);
+  }
+  .inset .shadow {
+    fill: var(--ink);
+  }
   .inset text {
-    fill: var(--ink); /* --muted on water is 4.37:1, under AC-Q2's 4.5:1 */
+    fill: var(--ink);
+    font-family: var(--font-head);
+    font-weight: 600;
   }
   .inset .copy {
     stroke: var(--map-border);
@@ -755,9 +835,9 @@
     transform: translate(-50%, calc(-100% - 12px));
     pointer-events: none;
     background: var(--ink);
-    color: #fff;
-    padding: var(--space-1) var(--space-2);
-    border-radius: var(--radius-sm);
+    color: var(--on-primary);
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-pill);
     font-size: 14px;
     max-width: min(320px, 90vw);
   }

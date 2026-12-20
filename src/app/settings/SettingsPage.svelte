@@ -49,7 +49,7 @@
 <main class="settings">
   <h1>{t('nav.settings')}</h1>
 
-  <section class="card" aria-labelledby="general-title">
+  <section class="card sticker" aria-labelledby="general-title">
     <h2 id="general-title">{t('settings.general')}</h2>
     <fieldset>
       <legend>{t('lang.label')}</legend>
@@ -88,7 +88,7 @@
   <StorageSection />
 
   {#if unknown.current?.length}
-    <section class="card" aria-labelledby="unknown-title">
+    <section class="card sticker" aria-labelledby="unknown-title">
       <h2 id="unknown-title">{t('settings.unknown')}</h2>
       <p class="hint">{t('settings.unknownHint')}</p>
       <ul class="ids">
@@ -97,7 +97,7 @@
     </section>
   {/if}
 
-  <section class="card" aria-labelledby="danger-title">
+  <section class="card sticker" aria-labelledby="danger-title">
     <h2 id="danger-title">{t('settings.clear')}</h2>
     <p class="hint">{t('settings.clearHint')}</p>
     <div>
@@ -113,7 +113,7 @@
     {#if clearFailed}<p role="alert" class="error">{t('settings.clearFailed')}</p>{/if}
   </section>
 
-  <section class="card" aria-labelledby="about-title">
+  <section class="card sticker" aria-labelledby="about-title">
     <h2 id="about-title">{t('settings.about')}</h2>
     <p>{t('settings.privacy')}</p>
     <ul class="credits">
@@ -176,6 +176,7 @@
     margin: 0;
   }
   .card {
+    padding: var(--space-4) var(--space-5);
     display: grid;
     gap: var(--space-2);
     max-width: 720px;
@@ -227,12 +228,9 @@
   }
   dialog {
     max-width: 440px;
-    border: 0;
-    border-radius: var(--radius-lg);
+    border: var(--border-w) solid var(--ink);
+    border-radius: var(--radius-xl);
     box-shadow: var(--shadow-2);
-  }
-  dialog::backdrop {
-    background: rgb(0 0 0 / 0.4);
   }
   .dialog-actions {
     display: flex;

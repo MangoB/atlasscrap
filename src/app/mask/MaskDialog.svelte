@@ -406,12 +406,9 @@
   .mask-dialog {
     width: min(560px, 100vw - 32px);
     max-height: calc(100vh - 32px);
-    border: 0;
-    border-radius: var(--radius-lg);
+    border: var(--border-w) solid var(--ink);
+    border-radius: var(--radius-xl);
     box-shadow: var(--shadow-2);
-  }
-  .mask-dialog::backdrop {
-    background: rgb(0 0 0 / 0.4);
   }
   h2 {
     margin: 0 0 var(--space-2);

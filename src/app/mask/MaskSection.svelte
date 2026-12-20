@@ -195,12 +195,9 @@
   }
   .confirm {
     max-width: 420px;
-    border: 0;
-    border-radius: var(--radius-lg);
+    border: var(--border-w) solid var(--ink);
+    border-radius: var(--radius-xl);
     box-shadow: var(--shadow-2);
-  }
-  .confirm::backdrop {
-    background: rgb(0 0 0 / 0.4);
   }
   .dialog-actions {
     display: flex;

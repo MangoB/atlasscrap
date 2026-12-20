@@ -44,15 +44,32 @@
     align-items: center;
     gap: var(--space-4);
     padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-    background: var(--ink);
-    color: #fff;
-    border-radius: var(--radius);
-    box-shadow: var(--shadow-2);
+    max-width: min(440px, calc(100vw - 2 * var(--space-4)));
+    background: var(--surface);
+    color: var(--ink);
+    border: var(--border-w) solid var(--ink);
+    border-left-width: 8px;
+    border-left-color: var(--map-visited);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-1);
+    animation: rise 180ms ease-out;
   }
   .toast .btn {
     white-space: nowrap;
-    background: transparent;
-    color: #fff;
-    border-color: #fff;
+    min-height: 36px;
+  }
+  /* phones: the bottom holds the passport card or the region sheet, so toasts drop in from the top */
+  @media (max-width: 700px) {
+    .toasts {
+      top: 128px; /* below the two-row top bar */
+      bottom: auto;
+      width: calc(100vw - 2 * var(--space-3));
+    }
+  }
+  @keyframes rise {
+    from {
+      translate: 0 12px;
+      opacity: 0;
+    }
   }
 </style>

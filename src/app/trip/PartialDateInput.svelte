@@ -135,9 +135,9 @@
   }
   input,
   select {
-    height: 36px;
+    height: 44px;
     padding: 0 var(--space-2);
-    border: 1px solid var(--control-border);
+    border: var(--border-w) solid var(--control-border);
     border-radius: var(--radius);
     background: var(--surface);
     color: var(--ink);

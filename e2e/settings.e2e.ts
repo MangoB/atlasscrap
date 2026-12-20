@@ -53,7 +53,7 @@ test('settings: era, language, storage, credits, clear all (AC-B6, AC-L1)', asyn
   await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await dialog.getByRole('button', { name: 'Clear data' }).click();
   await expect(page).toHaveURL(/#\/map$/);
-  await expect(page.getByRole('region', { name: 'Welcome to AtlasScrap' })).toBeVisible();
+  await expect(page.getByRole('region', { name: "Hi! Let's collect some stamps" })).toBeVisible();
   await expect(page.getByText('0/195 countries')).toBeVisible();
 });
 

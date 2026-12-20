@@ -39,8 +39,8 @@
     width: 100%;
     min-height: 36px;
     padding: 0 var(--space-2);
-    border: 1px solid var(--control-border);
-    border-radius: var(--radius);
+    border: 1.5px solid var(--control-border);
+    border-radius: var(--radius-sm);
     font: inherit;
     font-size: 14px;
   }

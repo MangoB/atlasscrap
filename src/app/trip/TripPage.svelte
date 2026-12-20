@@ -490,10 +490,15 @@
     margin: 0;
     padding: var(--space-2) var(--space-3);
     background: var(--surface);
-    border-radius: var(--radius);
+    border: var(--border-w) solid var(--ink);
+    border-radius: var(--radius-lg);
     box-shadow: var(--shadow-1);
     font-size: 14px;
     color: var(--muted);
+  }
+  .pick-hint .btn {
+    flex: none;
+    white-space: nowrap;
   }
   .form {
     display: grid;
@@ -502,7 +507,7 @@
     padding: var(--space-5);
     overflow: auto;
     background: var(--surface);
-    border-left: 1px solid var(--line);
+    border-left: var(--border-w) solid var(--ink);
   }
   /* narrow screens: map on top, form below, page scrolls */
   @media (max-width: 720px) {
@@ -513,7 +518,7 @@
     }
     .form {
       border-left: 0;
-      border-top: 1px solid var(--line);
+      border-top: var(--border-w) solid var(--ink);
       padding: var(--space-4);
       overflow: visible;
     }
@@ -529,7 +534,7 @@
   }
   h1 {
     margin: 0;
-    font-size: 24px;
+    font-size: 28px;
   }
   .save-state,
   .counter {
@@ -550,8 +555,8 @@
   }
   .field input,
   textarea {
-    padding: var(--space-2);
-    border: 1px solid var(--control-border);
+    padding: var(--space-2) var(--space-3);
+    border: var(--border-w) solid var(--control-border);
     border-radius: var(--radius);
   }
   textarea {
@@ -569,9 +574,10 @@
     display: inline-flex;
     align-items: center;
     gap: 2px;
-    padding: 0 var(--space-1) 0 var(--space-2);
-    background: var(--canvas);
-    border-radius: var(--radius-sm);
+    padding: 0 var(--space-1) 0 var(--space-3);
+    background: var(--chip-visited);
+    border: 1.5px solid var(--ink);
+    border-radius: var(--radius-pill);
   }
   .chips button {
     display: inline-grid;
@@ -591,7 +597,6 @@
   .delete {
     justify-self: start;
     color: var(--danger);
-    border-color: var(--danger);
   }
   .back {
     display: inline-flex;
@@ -605,12 +610,9 @@
   }
   dialog {
     max-width: 420px;
-    border: 0;
-    border-radius: var(--radius-lg);
+    border: var(--border-w) solid var(--ink);
+    border-radius: var(--radius-xl);
     box-shadow: var(--shadow-2);
-  }
-  dialog::backdrop {
-    background: rgb(0 0 0 / 0.4);
   }
   .dialog-actions {
     display: flex;

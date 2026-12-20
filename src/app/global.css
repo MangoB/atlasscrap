@@ -1,39 +1,53 @@
 :root {
-  /* Map palette (contrast and colour-vision checked, see docs/PHASE1.md §5) */
-  --map-water: #c3d9e8;
-  --map-none: #f2eee5;
-  --map-visited: #4c9bd1;
-  --map-lived: #1f5c99;
-  --map-want: #f5c46a;
-  --map-want-stripe: #b86b0e;
-  --map-border: #ffffff;
-  --map-country-border: #7a7466;
+  /* Map palette "sticker passport" (contrast and colour-vision checked, see docs/PHASE1.md §5) */
+  --map-water: #bfe6f5;
+  --map-none: #ffffff;
+  --map-visited: #e03a64;
+  --map-lived: #5b3fd9;
+  --map-want: #ffd54a;
+  --map-want-stripe: #a35c00; /* 5.14:1 on land: the stripe, not the yellow, is the cue */
+  --map-border: #d6cce4; /* province lines (decorative) */
+  --map-country-border: #7d6e93; /* country outline and coast, 4.64:1 on land, 3.5:1 on sea */
 
   /* UI */
-  --ink: #1b2430;
-  --muted: #56606e;
-  --canvas: #f7f5f0;
+  --ink: #2a1e3b;
+  --muted: #5e5270;
+  --canvas: #fff5f8;
   --surface: #ffffff;
-  --primary: #1f5c99;
-  --danger: #b42318;
-  --line: #e3ded3; /* dividers only (decorative) */
-  --control-border: #8a8478; /* 3.7:1 on white, AC-Q2 UI ≥ 3:1 */
+  --primary: #5b3fd9;
+  --primary-hover: #4a2fc4;
+  --on-primary: #ffffff;
+  --danger: #c4231f;
+  --danger-hover: #a51c18;
+  --line: #ece5f2; /* dividers only (decorative) */
+  --control-border: #7d6e93; /* 4.64:1 on white, AC-Q2 UI ≥ 3:1 */
+  --chip-visited: #ffe3ea;
+  --chip-lived: #ece7ff;
+  --chip-want: #fff4cc;
+  --track: #f1ece6;
+  --soft: #f6f2ff; /* hover tint */
+  --blush: #ffb3c6;
+  --backdrop: rgb(42 30 59 / 0.45);
 
+  --font-head: 'Mali', 'Noto Sans Thai Variable', system-ui, sans-serif;
+  --border-w: 2px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 24px;
   --space-6: 32px;
-  --radius-sm: 4px;
-  --radius: 8px;
-  --radius-lg: 12px;
-  --shadow-1: 0 1px 3px rgb(0 0 0 / 0.12);
-  --shadow-2: 0 8px 24px rgb(0 0 0 / 0.16);
+  --radius-sm: 8px;
+  --radius: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 22px;
+  --radius-pill: 999px;
+  --shadow-1: 3px 3px 0 var(--ink); /* sticker: flat offset shadow */
+  --shadow-2: 6px 6px 0 var(--ink);
 
   font-family: 'Noto Sans Thai Variable', system-ui, sans-serif;
   font-size: 16px;
-  line-height: 1.6;
+  line-height: 1.65;
   color: var(--ink);
   background: var(--canvas);
 }
@@ -51,8 +65,9 @@ body {
 h1,
 h2,
 h3 {
-  line-height: 1.3;
-  font-weight: 600;
+  font-family: var(--font-head);
+  line-height: 1.35; /* Mali's Thai marks are tall */
+  font-weight: 700;
 }
 
 button,
@@ -64,8 +79,12 @@ textarea {
 }
 
 :focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+}
+
+::backdrop {
+  background: var(--backdrop);
 }
 
 .visually-hidden {
@@ -80,13 +99,19 @@ textarea {
 .btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-2);
-  min-height: 36px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius);
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: var(--border-w) solid var(--ink);
+  border-radius: var(--radius-pill);
   background: var(--surface);
+  box-shadow: 2px 2px 0 var(--ink);
+  font-weight: 600;
   cursor: pointer;
+  transition:
+    transform 120ms,
+    box-shadow 120ms;
 }
 a:where(.btn) {
   color: inherit; /* :where keeps this below .btn-primary so its white text wins */
@@ -94,24 +119,78 @@ a:where(.btn) {
 }
 .btn[aria-pressed='true'] {
   background: var(--primary);
-  border-color: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
 }
-.btn:hover {
-  border-color: var(--muted);
+@media (hover: hover) {
+  .btn:hover:not(:disabled) {
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+}
+.btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 0 0 0 var(--ink);
+}
+.btn:disabled {
+  border-color: #b8aec6;
+  color: var(--muted);
+  background: #eeeaf2;
+  box-shadow: none;
+  cursor: not-allowed;
 }
 .btn-primary {
   background: var(--primary);
-  border-color: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--primary-hover);
 }
 .btn-danger {
   background: var(--danger);
-  border-color: var(--danger);
-  color: #fff;
+  color: var(--on-primary);
+}
+.btn-danger:hover:not(:disabled) {
+  background: var(--danger-hover);
 }
 .btn-icon {
-  width: 36px;
+  width: 44px;
   padding: 0;
   justify-content: center;
+}
+
+/* text fields: one look everywhere */
+:where(
+  input:not([type='radio'], [type='checkbox'], [type='range'], [type='file']),
+  select,
+  textarea
+) {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: var(--border-w) solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+:where(textarea) {
+  padding: var(--space-2) var(--space-3);
+}
+:where(input, select, textarea):focus-visible {
+  border-color: var(--primary);
+}
+
+/* a sticker card: ink outline + flat offset shadow */
+.sticker {
+  background: var(--surface);
+  border: var(--border-w) solid var(--ink);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }

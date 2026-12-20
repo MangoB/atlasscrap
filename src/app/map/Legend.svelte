@@ -1,12 +1,75 @@
-<script lang="ts">
-  import { t } from '../../lib/i18n/index.svelte';
+<script lang="ts" module>
+  // the level-up toast is only for the user's own marks on the map (not load, import or another tab)
+  let lastMark = 0;
+  export const markedByUser = () => (lastMark = Date.now());
+  // highest rank already celebrated per ladder, so unmarking and re-marking does not repeat it
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- bookkeeping, never rendered
+  const best = new Map<string, number>();
+</script>
 
-  let { count, hint }: { count: string; hint?: string } = $props();
+<script lang="ts">
+  import Star from '@lucide/svelte/icons/star';
+  import { t } from '../../lib/i18n/index.svelte';
+  import { rankOf, type RankScale } from '../../lib/stats/rank';
+  import { showToast } from '../components/toast.svelte';
+
+  let {
+    count,
+    hint,
+    scale,
+    x,
+    total,
+    ready,
+  }: {
+    count: string;
+    hint?: string;
+    scale: RankScale;
+    x: number;
+    total: number;
+    ready: boolean; // statuses have loaded (before that the count reads 0)
+  } = $props();
   const STATUSES = ['visited', 'lived', 'want', 'none'] as const;
+
+  const rank = $derived(rankOf(scale, x, total));
+  const rankName = $derived(t(`rank.${scale}.${rank.level}` as Parameters<typeof t>[0]));
+
+  // celebrate a new best rank right after the user marks a place
+  $effect(() => {
+    if (!ready) return;
+    const key = `${scale}/${total}`;
+    const level = rank.level;
+    const top = best.get(key);
+    if (top !== undefined && level > top && Date.now() - lastMark < 3000)
+      showToast(t('passport.levelup', { rank: rankName }), undefined, 5000, 'levelup');
+    if (top === undefined || level > top) best.set(key, level);
+  });
 </script>
 
 <section class="legend" aria-label={t('legend.title')}>
+  <div class="head">
+    <span class="title">{t('passport.title')}</span>
+    <span class="rank"><Star size={14} aria-hidden="true" />{rankName}</span>
+  </div>
   <p class="count" aria-live="polite">{count}</p>
+  <div
+    class="bar"
+    role="progressbar"
+    aria-label={t('passport.title')}
+    aria-valuemin={0}
+    aria-valuemax={total}
+    aria-valuenow={x}
+    aria-valuetext={t('passport.progress', { x, total, rank: rankName })}
+  >
+    <span style:width="{total ? (x / total) * 100 : 0}%"></span>
+  </div>
+  <p class="next">
+    {rank.toNext
+      ? t('passport.next', {
+          n: rank.toNext,
+          rank: t(`rank.${scale}.${rank.level + 1}` as Parameters<typeof t>[0]),
+        })
+      : t('passport.top')}
+  </p>
   <ul>
     {#each STATUSES as s (s)}
       <li class={s}><span class="swatch" aria-hidden="true"></span>{t(`status.${s}`)}</li>
@@ -20,28 +83,87 @@
     position: absolute;
     left: var(--space-4);
     bottom: var(--space-4);
+    width: min(340px, calc(100% - 2 * var(--space-4)));
     padding: var(--space-3) var(--space-4);
     background: var(--surface);
+    border: var(--border-w) solid var(--ink);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-1);
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  .title {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .rank {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 0 var(--space-2);
+    border: 1.5px solid var(--ink);
+    border-radius: var(--radius-pill);
+    background: var(--chip-lived);
+    font-family: var(--font-head);
+    font-weight: 600;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .count {
+    margin: var(--space-1) 0 var(--space-2);
+    font-family: var(--font-head);
+    font-weight: 700;
+    font-size: 17px;
+    line-height: 1.35;
+  }
+  .bar {
+    height: 14px;
+    border: var(--border-w) solid var(--ink);
+    border-radius: var(--radius-pill);
+    background: var(--track);
+    overflow: hidden;
+  }
+  .bar span {
+    display: block;
+    height: 100%;
+    background:
+      repeating-linear-gradient(45deg, transparent 0 6px, rgb(255 255 255 / 0.35) 6px 12px),
+      var(--map-visited);
+  }
+  .next {
+    margin: var(--space-1) 0 var(--space-2);
+    font-size: 13px;
+    color: var(--muted);
   }
   .keys {
     margin: var(--space-2) 0 0;
     font-size: 12px;
     color: var(--muted);
   }
+  /* phones: a compact card, so the map keeps most of the screen */
   @media (max-width: 700px) {
-    .keys {
-      display: none; /* keyboard shortcuts are a desktop aid */
+    .legend {
+      left: var(--space-3);
+      bottom: var(--space-3);
+      padding: var(--space-2) var(--space-3);
     }
-  }
-  .count {
-    margin: 0 0 var(--space-2);
-    font-weight: 600;
+    .keys,
+    .title,
+    .next {
+      display: none; /* keyboard shortcuts are a desktop aid; the rank chip stays */
+    }
+    .bar {
+      margin-bottom: var(--space-2);
+    }
   }
   ul {
     display: flex;
-    gap: var(--space-4);
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -51,12 +173,15 @@
     display: flex;
     align-items: center;
     gap: var(--space-1);
+    padding: 0 var(--space-2) 0 var(--space-1);
+    border: 1.5px solid var(--control-border);
+    border-radius: var(--radius-pill);
   }
   .swatch {
     width: 14px;
     height: 14px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--map-country-border);
+    border-radius: 50%;
+    border: 1.5px solid var(--ink);
     background: var(--map-none);
   }
   .visited .swatch {
@@ -68,8 +193,8 @@
   .want .swatch {
     background: repeating-linear-gradient(
       45deg,
-      var(--map-want) 0 3px,
-      var(--map-want-stripe) 3px 4.5px
+      var(--map-want) 0 2.5px,
+      var(--map-want-stripe) 2.5px 4px
     );
   }
 </style>

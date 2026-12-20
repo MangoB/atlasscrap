@@ -79,7 +79,7 @@ test('DoD 3: 3 trips, 30 photos (2 HEIC), export, clear, import: everything back
 
   await page.getByRole('button', { name: 'ล้างข้อมูลทั้งหมด' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'ล้างข้อมูล', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'ยินดีต้อนรับสู่ AtlasScrap' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'สวัสดี! มาสะสมแสตมป์กัน' })).toBeVisible();
   await expect(page.getByText('0/195 ประเทศ')).toBeVisible();
 
   await page.getByRole('link', { name: 'กู้คืนจากแบ็กอัป' }).click();
