@@ -13,10 +13,13 @@
 
   const results = $derived(searchPlaces(places, query));
   const label = (p: Place) => {
-    const [main, other] = i18n.locale === 'th' ? [p.name_th, p.name_en] : [p.name_en, p.name_th];
+    const th = i18n.locale === 'th';
     const parent = p.parent && places.find((x) => x.id === p.parent && !x.parent);
-    const where = parent ? ` · ${i18n.locale === 'th' ? parent.name_th : parent.name_en}` : '';
-    return { main, sub: `${other}${where}` };
+    // English UI shows English names only; Thai UI adds the English name as a helper
+    const sub = [th ? p.name_en : '', parent ? (th ? parent.name_th : parent.name_en) : '']
+      .filter(Boolean)
+      .join(' · ');
+    return { main: th ? p.name_th : p.name_en, sub };
   };
 
   async function prepare() {

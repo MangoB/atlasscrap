@@ -184,6 +184,21 @@ test('English names and counters; accent-free search', async ({ page }) => {
   ).toBeVisible();
   await page.getByRole('combobox').fill('sao tome');
   await expect(page.getByRole('option').first()).toContainText('São Tomé');
+
+  // English UI shows no Thai names: search rows, panel, region labels
+  const thai = /[\u0E00-\u0E7F]/;
+  await page.getByRole('combobox').fill('Samut Songkhram');
+  const row = page.getByRole('option').first();
+  await expect(row).toHaveText(/Samut Songkhram\s+Thailand/);
+  await expect(row).not.toHaveText(thai);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#\/map\/THA\?r=TH-75/);
+  const panel = page.getByRole('complementary');
+  await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Samut Songkhram');
+  await expect(panel.locator('header')).not.toHaveText(thai);
+  const shape = page.locator('path.region[data-id="TH-75"]');
+  await expect(shape).toHaveAttribute('aria-label', /^Samut Songkhram · /);
+  await expect(shape).not.toHaveAttribute('aria-label', thai);
 });
 
 test('narrow screen: panel is a bottom sheet and the map keeps its width', async ({ page }) => {
