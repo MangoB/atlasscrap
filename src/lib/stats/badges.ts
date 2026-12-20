@@ -126,7 +126,12 @@ export const BADGES: BadgeDef[] = [
         (r) => r.autoFrom === 'want' && isBeen(r.status) && isKnownRegion(r.regionId),
       ).length,
   },
-  { id: 'regular', icon: 'repeat', steps: [3], value: (d) => maxBy(d.trips, (t) => [...new Set(t.regionIds)]) },
+  {
+    id: 'regular',
+    icon: 'repeat',
+    steps: [3],
+    value: (d) => maxBy(d.trips, (t) => [...new Set(t.regionIds)]),
+  },
   {
     id: 'multiStop',
     icon: 'route',
@@ -179,6 +184,8 @@ export const newlyEarned = (now: readonly BadgeState[], seen: Readonly<Record<st
 export interface Seen {
   seenAt: number;
   tiers: Record<string, number>;
+  /** A stamp was announced and the stamp book has not been opened since (the dot on Stats). */
+  unseen?: boolean;
 }
 
 /**
@@ -197,5 +204,6 @@ export function decideBadges(
   const fresh = newlyEarned(list, tiers);
   if (!quiet && !fresh.length) return undefined;
   for (const b of fresh) tiers[b.id] = b.tier;
-  return { announce: quiet ? [] : fresh, save: { seenAt: now, tiers } };
+  const announce = quiet ? [] : fresh;
+  return { announce, save: { seenAt: now, tiers, unseen: !!seen?.unseen || announce.length > 0 } };
 }

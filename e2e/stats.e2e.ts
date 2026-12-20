@@ -118,11 +118,33 @@ test('badges: a toast for a new stamp once; earlier data stays quiet; the stamp 
   page,
 }) => {
   await page.goto('/');
+  // first visit: sample stamps to try, then a hint bubble and empty stamp slots until the first mark
+  await page
+    .getByRole('group', { name: 'ลองปั๊มแสตมป์' })
+    .getByRole('button', { name: 'เคยอยู่' })
+    .click();
+  await expect(page.locator('.welcome .stamp.lived')).toBeVisible();
   await page.getByRole('button', { name: 'เริ่มเลย' }).click();
+  const hint = page.getByText('ลองคลิกประเทศที่เคยไปดูสิ!');
+  const slots = page.getByRole('link', { name: 'แสตมป์ดวงแรกรออยู่' });
+  await expect(hint).toBeVisible();
+  await expect(slots).toBeVisible();
   await page.goto('/#/map?r=JPN');
   await page.getByRole('complementary').getByRole('radio', { name: /เคยไป/ }).check();
   const toast = page.locator('.toast', { hasText: 'ได้ตราใหม่! นักบินโลก (ทองแดง)' });
   await expect(toast).toBeVisible();
+  await expect(hint).toHaveCount(0);
+  await expect(slots).toHaveCount(0);
+  // a dot on Stats until the stamp book is opened
+  const statsNew = page.getByRole('link', { name: 'สถิติและแสตมป์ (มีตราใหม่)' });
+  await expect(statsNew).toBeVisible();
+  await statsNew.click();
+  await expect(page.getByRole('tab', { name: 'สมุดแสตมป์' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(page.getByRole('link', { name: 'สถิติและแสตมป์', exact: true })).toBeVisible();
+  await page.goto('/#/map?r=JPN');
   await expect(toast.locator('.mascot, svg').first()).toBeVisible();
   await page.reload();
   await expect(page.locator('path.region')).toHaveCount(240);

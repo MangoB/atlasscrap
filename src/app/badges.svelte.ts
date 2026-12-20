@@ -12,7 +12,19 @@ import { navigate } from './router.svelte';
 
 export const SEEN_KEY = 'badgesSeen'; // { seenAt, tiers: { [id]: tier } }
 
-export const badges = $state<{ list: BadgeState[] | undefined }>({ list: undefined });
+export const badges = $state<{ list: BadgeState[] | undefined; unseen: boolean }>({
+  list: undefined,
+  unseen: false,
+});
+let known: Seen | undefined;
+
+/** The stamp book was opened: the dot on Stats goes away. */
+export function markBookSeen() {
+  if (!known?.unseen) return;
+  known = { ...known, unseen: false };
+  badges.unseen = false;
+  db.settings.put({ key: SEEN_KEY, value: known }).catch(() => {});
+}
 
 async function snapshot() {
   const [rows, trips, photos, backup, imported, seen] = await Promise.all([
@@ -66,12 +78,12 @@ let started = false;
 export function watchBadges() {
   if (started || typeof indexedDB === 'undefined') return;
   started = true;
-  let known: Seen | undefined;
   liveQuery(snapshot).subscribe({
     next: ({ list, seen, importedAt }) => {
       badges.list = list;
       known = seen ?? known; // re-read each time: another tab may have announced it already
       const step = decideBadges(list, known, importedAt, Date.now());
+      badges.unseen = !!(step?.save ?? known)?.unseen;
       if (!step) return;
       if (step.announce.length) announce(step.announce);
       known = step.save;

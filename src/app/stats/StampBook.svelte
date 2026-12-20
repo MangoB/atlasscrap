@@ -3,6 +3,7 @@
   import Star from '@lucide/svelte/icons/star';
   import { t } from '../../lib/i18n/index.svelte';
   import type { BadgeState } from '../../lib/stats/badges';
+  import { badges, markBookSeen } from '../badges.svelte';
   import Seal from './Seal.svelte';
 
   let { list }: { list: BadgeState[] } = $props();
@@ -41,6 +42,10 @@
     open = b;
     dialog?.showModal();
   }
+  // looking at the book clears the "new stamp" dot on Stats
+  $effect(() => {
+    if (badges.unseen) markBookSeen();
+  });
 </script>
 
 <p class="summary">
@@ -72,7 +77,8 @@
   bind:this={dialog}
   closedby="any"
   aria-labelledby="seal-title"
-  onclose={() => (open = null)}>
+  onclose={() => (open = null)}
+>
   {#if open}
     <button
       class="btn btn-icon close"

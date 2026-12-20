@@ -11,6 +11,7 @@
   import Star from '@lucide/svelte/icons/star';
   import { t } from '../../lib/i18n/index.svelte';
   import { rankOf, type RankScale } from '../../lib/stats/rank';
+  import { badges } from '../badges.svelte';
   import { showToast, toasts } from '../components/toast.svelte';
 
   let {
@@ -30,6 +31,8 @@
   } = $props();
   const STATUSES = ['visited', 'lived', 'want', 'none'] as const;
 
+  // no stamp yet: empty slots point at the stamp book
+  const noStamps = $derived(!!badges.list && !badges.list.some((b) => b.tier > 0));
   const rank = $derived(rankOf(scale, x, total));
   const rankName = $derived(t(`rank.${scale}.${rank.level}` as Parameters<typeof t>[0]));
 
@@ -72,6 +75,13 @@
         })
       : t('passport.top')}
   </p>
+  {#if noStamps}
+    <a class="slots" href="#/stats?tab=book">
+      <span class="slot" aria-hidden="true"></span><span class="slot" aria-hidden="true"
+      ></span><span class="slot" aria-hidden="true"></span>
+      {t('book.empty')}
+    </a>
+  {/if}
   <ul>
     {#each STATUSES as s (s)}
       <li class={s}><span class="swatch" aria-hidden="true"></span>{t(`status.${s}`)}</li>
@@ -135,6 +145,30 @@
     background:
       repeating-linear-gradient(45deg, transparent 0 6px, rgb(255 255 255 / 0.35) 6px 12px),
       var(--map-visited);
+  }
+  .slots {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 var(--space-2);
+    font-family: var(--font-head);
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .slots:hover {
+    text-decoration: underline;
+  }
+  .slot {
+    width: 24px;
+    height: 24px;
+    flex: none;
+    border: 2px dashed var(--muted);
+    border-radius: 50%;
+  }
+  .slot:last-of-type {
+    margin-right: 4px;
   }
   .next {
     margin: var(--space-1) 0 var(--space-2);

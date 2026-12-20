@@ -114,7 +114,7 @@ describe('decideBadges', () => {
   it('stays quiet on the first run but records what is there', () => {
     expect(decideBadges(list, undefined, 0, 10)).toEqual({
       announce: [],
-      save: { seenAt: 10, tiers: { globetrotter: 1 } },
+      save: { seenAt: 10, tiers: { globetrotter: 1 }, unseen: false },
     });
   });
 
@@ -122,6 +122,13 @@ describe('decideBadges', () => {
     const seen = { seenAt: 5, tiers: {} };
     expect(decideBadges(list, seen, 0, 10)?.announce.map((x) => x.id)).toEqual(['globetrotter']);
     expect(decideBadges(list, { seenAt: 5, tiers: { globetrotter: 1 } }, 0, 10)).toBeUndefined();
+  });
+
+  it('keeps the unseen flag until the book is opened', () => {
+    const step = decideBadges(list, { seenAt: 5, tiers: {} }, 0, 10)!;
+    expect(step.save.unseen).toBe(true);
+    expect(decideBadges([b('globetrotter', 2)], step.save, 0, 20)?.save.unseen).toBe(true);
+    expect(decideBadges(list, undefined, 0, 10)?.save.unseen).toBe(false); // quiet: no dot
   });
 
   it('after an import: quiet, and seenAt moves on so the next badge is announced', () => {

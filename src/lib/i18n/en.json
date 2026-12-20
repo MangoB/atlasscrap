@@ -19,7 +19,6 @@
   "map.display.both": "Photos + colours",
   "map.loading": "Loading map…",
   "map.loadError": "Couldn't load the map",
-  "map.empty": "Click a country to start",
   "map.keys": "Arrows move · Enter selects · 1 visited 2 lived 3 want 0 none · / search",
   "common.retry": "Retry",
   "common.close": "Close",
@@ -163,7 +162,7 @@
   "backup.err.busy": "Another tab is importing. Wait for it to finish, then try again.",
   "welcome.title": "Hi! Let's collect some stamps",
   "welcome.step1": "Click a country or province on the map",
-  "welcome.step2": "Set a status: visited, lived or want to go",
+  "welcome.step2": "Set a status, get a stamp. Try:",
   "welcome.step3": "Add trips with photos and notes",
   "welcome.local": "All your data stays in this browser only; nothing is sent to a server. Keep a .zip backup.",
   "welcome.restore": "Restore from a backup",
@@ -340,5 +339,8 @@
   "badge.toastMore": "{n} new stamps! {name} and more",
   "badge.open": "Open the book",
   "book.summary": "{x}/{n} stamps · {g} gold",
-  "book.empty": "Empty slots: your first stamp is waiting"
+  "book.empty": "Your first stamp is waiting",
+  "welcome.samples": "Try a stamp",
+  "map.hintBubble": "Try clicking a country you've been to!",
+  "nav.statsNew": "Stats and stamps (new stamp)"
 }

@@ -1,5 +1,6 @@
 <script lang="ts">
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+  import Mascot from '../components/Mascot.svelte';
   import TopBar from '../components/TopBar.svelte';
   import MapView, { type MapMask } from './MapView.svelte';
   import RegionPanel from './RegionPanel.svelte';
@@ -340,7 +341,10 @@
       </button>
       {#if remind}
         <BackupReminder never={notices.current?.lastBackupAt === undefined} onlater={snooze} />
-      {:else if empty && !notices.current?.welcome}<p class="hint">{t('map.empty')}</p>{/if}
+      {:else if empty && !notices.current?.welcome}
+        <!-- goes away with the first mark; the bubble's text is the hint, the mascot is decoration -->
+        <p class="hint bubble"><Mascot variant="wave" size={34} />{t('map.hintBubble')}</p>
+      {/if}
       <!-- the previous level stays on screen (and mounted, for the transition) while the next one loads -->
       {#if !level}<p class="hint" role="status">{t('map.loading')}</p>{/if}
       <Legend
@@ -435,6 +439,29 @@
     font-family: var(--font-head);
     font-weight: 600;
     pointer-events: none;
+  }
+  .hint.bubble {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: max-content;
+    max-width: calc(100% - 140px); /* clear of the reset button */
+    padding-left: var(--space-2);
+    animation: nudge 2.4s ease-in-out 600ms 2;
+  }
+  @keyframes nudge {
+    0%,
+    100% {
+      translate: 0 0;
+    }
+    50% {
+      translate: 0 -4px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hint.bubble {
+      animation: none;
+    }
   }
   .crumbs {
     display: flex;

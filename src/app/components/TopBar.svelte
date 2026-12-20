@@ -3,6 +3,7 @@
   import Settings from '@lucide/svelte/icons/settings';
   import Trophy from '@lucide/svelte/icons/trophy';
   import { i18n, setLocale, t } from '../../lib/i18n/index.svelte';
+  import { badges } from '../badges.svelte';
   import { router } from '../router.svelte';
   import Mascot from './Mascot.svelte';
 
@@ -34,13 +35,14 @@
     </button>
   </div>
   <a
-    class="btn btn-icon"
-    href="#/stats"
+    class="btn btn-icon stats"
+    href={badges.unseen ? '#/stats?tab=book' : '#/stats'}
     aria-current={router.route.name === 'stats' ? 'page' : undefined}
-    aria-label={t('nav.stats')}
-    title={t('nav.stats')}
+    aria-label={t(badges.unseen ? 'nav.statsNew' : 'nav.stats')}
+    title={t(badges.unseen ? 'nav.statsNew' : 'nav.stats')}
   >
     <Trophy size={20} strokeWidth={1.75} aria-hidden="true" />
+    {#if badges.unseen}<span class="dot" aria-hidden="true"></span>{/if}
   </a>
   <a
     class="btn btn-icon"
@@ -54,6 +56,19 @@
 </header>
 
 <style>
+  .stats {
+    position: relative;
+  }
+  .dot {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--map-visited);
+    border: 2px solid var(--surface);
+  }
   header {
     display: flex;
     flex-wrap: wrap;
