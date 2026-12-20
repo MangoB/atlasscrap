@@ -70,6 +70,11 @@ test('search finds small countries and provinces in both languages (AC-M5)', asy
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#\/map\/THA\?r=TH-75/);
   await expect(page.locator('path.region')).toHaveCount(77);
+  // a city leads to its province
+  await page.getByRole('combobox').fill('เฉิงตู');
+  await expect(page.getByRole('option').first()).toContainText('เฉิงตู → เสฉวน');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#\/map\/CHN\?r=CN-SC/);
 });
 
 test('keyboard: one tab stop, arrows move, number keys set status (AC-M6)', async ({ page }) => {
@@ -194,6 +199,9 @@ test('English names and counters; accent-free search', async ({ page }) => {
   await page.getByRole('combobox').fill('Samut Songkhram');
   const row = page.getByRole('option').first();
   await expect(row).toHaveText(/Samut Songkhram\s+Thailand/);
+  await page.getByRole('combobox').fill('Pattaya');
+  await expect(page.getByRole('option').first()).toHaveText(/Pattaya → Chon Buri\s+Thailand/);
+  await page.getByRole('combobox').fill('Samut Songkhram');
   await expect(row).not.toHaveText(thai);
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#\/map\/THA\?r=TH-75/);

@@ -1,6 +1,13 @@
 <script lang="ts">
   import { i18n, t } from '../../lib/i18n/index.svelte';
-  import { loadPlaces, searchPlaces, type Place } from './search-index';
+  import {
+    loadAliases,
+    loadPlaces,
+    searchPlaces,
+    type Alias,
+    type Hit,
+    type Place,
+  } from './search-index';
 
   let { onpick, describedby }: { onpick: (place: Place) => void; describedby?: string } = $props();
 
@@ -11,15 +18,21 @@
   let failed = $state(false);
   let input: HTMLInputElement;
 
-  const results = $derived(searchPlaces(places, query));
-  const label = (p: Place) => {
+  let aliases = $state.raw<Alias[]>([]);
+  const results = $derived(searchPlaces(places, query, 8, aliases));
+  const label = (p: Hit) => {
     const th = i18n.locale === 'th';
     const parent = p.parent && places.find((x) => x.id === p.parent && !x.parent);
+    const name = th ? p.name_th : p.name_en;
     // English UI shows English names only; Thai UI adds the English name as a helper
-    const sub = [th ? p.name_en : '', parent ? (th ? parent.name_th : parent.name_en) : '']
+    const sub = [
+      th ? (p.via?.en ?? p.name_en) : '',
+      parent ? (th ? parent.name_th : parent.name_en) : '',
+    ]
       .filter(Boolean)
       .join(' · ');
-    return { main: th ? p.name_th : p.name_en, sub };
+    // a city or spot leads to its province: "เฉิงตู → เสฉวน"
+    return { main: p.via ? `${th ? p.via.th : p.via.en} → ${name}` : name, sub };
   };
 
   async function prepare() {
@@ -27,6 +40,10 @@
     try {
       places = await loadPlaces();
       failed = false;
+      loadAliases().then(
+        (a) => (aliases = a),
+        () => {}, // search still works on region names
+      );
     } catch {
       failed = true; // retried on the next focus
     }
