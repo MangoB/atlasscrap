@@ -25,7 +25,10 @@ test('serves security headers', async ({ request }) => {
   });
   expect(h['x-content-type-options']).toBe('nosniff');
   expect(h['referrer-policy']).toBe('no-referrer');
-  expect(h['permissions-policy']).toBe('camera=(), microphone=(), geolocation=()');
+  expect(h['permissions-policy']).toBe(
+    'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), hid=(), browsing-topics=()',
+  );
+  expect(h['strict-transport-security']).toBe('max-age=31536000');
   expect(h['cross-origin-opener-policy']).toBe('same-origin-allow-popups');
 });
 

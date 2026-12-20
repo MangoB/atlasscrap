@@ -2,6 +2,7 @@
 // libheif-js is LGPL-3.0; it stays a separately loaded module.
 import factory, { type LibHeif } from 'libheif-js/libheif-wasm/libheif.js';
 import wasmUrl from 'libheif-js/libheif-wasm/libheif.wasm?url';
+import { MAX_PIXELS } from './process';
 
 let lib: Promise<LibHeif> | undefined;
 
@@ -27,6 +28,8 @@ export async function decodeHeic(buffer: ArrayBuffer): Promise<ImageBitmap> {
     images = decoder.decode(buffer);
     const image = images.find((i) => i.is_primary()) ?? images[0];
     if (!image) throw new Error('HEIF: no image found');
+    // check the header's size before allocating the pixels (a crafted file could claim a huge one)
+    if (image.get_width() * image.get_height() > MAX_PIXELS) throw new Error('HEIF: too large');
     const pixels = await new Promise<ImageData>((resolve, reject) =>
       image.display(new ImageData(image.get_width(), image.get_height()), (d) =>
         d ? resolve(d) : reject(new Error('HEIF: decode failed')),

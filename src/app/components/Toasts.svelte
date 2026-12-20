@@ -1,5 +1,9 @@
 <script lang="ts">
   import { dismissToast, pauseToasts, toasts } from './toast.svelte';
+  import Mascot from './Mascot.svelte';
+
+  // celebrations get the mascot
+  const CHEER = new Set(['cheer']);
 </script>
 
 <div
@@ -12,7 +16,8 @@
   onfocusout={() => pauseToasts(false)}
 >
   {#each toasts.list as toast (toast.id)}
-    <div class="toast">
+    <div class="toast" class:cheer={toast.key && CHEER.has(toast.key)}>
+      {#if toast.key && CHEER.has(toast.key)}<Mascot variant="wow" size={40} />{/if}
       <span>{toast.message}</span>
       {#if toast.action}
         <button
@@ -53,6 +58,11 @@
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-1);
     animation: rise 180ms ease-out;
+  }
+  .toast.cheer {
+    border-left-color: var(--map-want);
+    padding-left: var(--space-3);
+    gap: var(--space-3);
   }
   .toast .btn {
     white-space: nowrap;

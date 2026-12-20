@@ -17,6 +17,7 @@ import {
   type PhotoRow,
 } from '../db/schema';
 import { LIMITS_ROWS, rowSchemas, TOMBSTONE_LIMIT } from '../db/validate';
+import { DATA_IMPORTED_KEY } from './reminder';
 import {
   BACKUP_APP,
   DATA,
@@ -291,7 +292,7 @@ export async function commitBackup(
   mode: 'merge' | 'replace',
   db: AtlasDb = defaultDb,
 ): Promise<ImportCounts> {
-  const tables = [db.regions, db.trips, db.photos, db.photoBlobs, db.importStaging];
+  const tables = [db.regions, db.trips, db.photos, db.photoBlobs, db.importStaging, db.settings];
   try {
     return await db.transaction('rw', tables, async () => {
       const regionKey = (r: RegionRow) => r.regionId;
@@ -343,6 +344,8 @@ export async function commitBackup(
         await db.photoBlobs.bulkPut(blobs);
       }
       await db.importStaging.clear();
+      // badges stay quiet about what an import brought in
+      await db.settings.put({ key: DATA_IMPORTED_KEY, value: Date.now() });
       return { regions: regions.length, trips: trips.length, photos: photos.length };
     });
   } catch (e) {

@@ -1,6 +1,30 @@
 <script lang="ts">
   import { i18n, setLocale, t } from '../../lib/i18n/index.svelte';
+  import Footprints from '@lucide/svelte/icons/footprints';
+  import Heart from '@lucide/svelte/icons/heart';
+  import House from '@lucide/svelte/icons/house';
   import Mascot from '../components/Mascot.svelte';
+  import Stamp from './Stamp.svelte';
+
+  const SAMPLES = [
+    ['visited', Footprints],
+    ['lived', House],
+    ['want', Heart],
+  ] as const;
+  type Sample = (typeof SAMPLES)[number][0];
+  // a try-out stamp: press a sample and it gets stamped, like on the map
+  let playing: { n: number; x: number; y: number; status: Sample } | null = $state(null);
+  let tries = 0;
+  function play(status: Sample, e: MouseEvent) {
+    const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const box = (e.currentTarget as HTMLElement).parentElement!.getBoundingClientRect();
+    playing = {
+      n: ++tries,
+      x: b.left + b.width / 2 - box.left,
+      y: b.top + b.height / 2 - box.top,
+      status,
+    };
+  }
 
   let { onclose }: { onclose: () => void } = $props();
   let heading: HTMLElement;
@@ -36,7 +60,29 @@
   </div>
   <ol>
     <li>{t('welcome.step1')}</li>
-    <li>{t('welcome.step2')}</li>
+    <li>
+      <div>
+        {t('welcome.step2')}
+        <div class="samples" role="group" aria-label={t('welcome.samples')}>
+          {#each SAMPLES as [status, Icon] (status)}
+            <button class="sample {status}" onclick={(e) => play(status, e)}>
+              <Icon size={18} aria-hidden="true" />{t(`status.${status}`)}
+            </button>
+          {/each}
+          {#if playing}
+            {#key playing.n}
+              <Stamp
+                x={playing.x}
+                y={playing.y}
+                status={playing.status}
+                confetti={false}
+                ondone={() => (playing = null)}
+              />
+            {/key}
+          {/if}
+        </div>
+      </div>
+    </li>
     <li>{t('welcome.step3')}</li>
   </ol>
   <p class="local">{t('welcome.local')}</p>
@@ -50,9 +96,9 @@
   .welcome {
     position: absolute;
     z-index: 5;
-    top: 46%; /* a little high: the Bangkok inset sits low on the right */
+    top: var(--space-5); /* near the top: the Bangkok inset and the passport card sit low */
     left: 50%;
-    transform: translate(-50%, -50%);
+    transform: translateX(-50%);
     width: min(440px, calc(100% - 2 * var(--space-4)));
     max-height: calc(100% - 2 * var(--space-4));
     overflow: auto;
@@ -73,6 +119,57 @@
     margin: 0;
     font-size: 23px;
   }
+  .samples {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: var(--space-1);
+  }
+  .sample {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 34px;
+    padding: 0 10px;
+    border: 2px dashed var(--stamp);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    color: var(--ink); /* text stays ink for contrast; the colour is in the border and icon */
+    font: inherit;
+    font-size: 15px;
+    font-family: var(--font-head);
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    rotate: -4deg;
+    transition: rotate 120ms ease;
+  }
+  .sample :global(svg) {
+    flex: none;
+    color: var(--stamp);
+  }
+  .sample:nth-child(2) {
+    rotate: 3deg;
+  }
+  .sample:hover {
+    rotate: 0deg;
+    border-style: solid;
+  }
+  .sample.visited {
+    --stamp: var(--map-visited);
+  }
+  .sample.lived {
+    --stamp: var(--map-lived);
+  }
+  .sample.want {
+    --stamp: var(--map-want-stripe);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sample {
+      transition: none;
+    }
+  }
   .lang .btn {
     min-height: 36px;
   }
@@ -80,7 +177,7 @@
   .actions {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2);
+    gap: 6px;
   }
   .actions {
     justify-content: end;
@@ -102,6 +199,7 @@
   li::before {
     content: counter(step);
     flex: none;
+    align-self: start;
     display: grid;
     place-items: center;
     width: 28px;

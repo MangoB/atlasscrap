@@ -37,7 +37,16 @@ export function setLocale(locale: Locale) {
 
 /** Translate a key; `{name}` placeholders are filled from params. */
 export function t(key: MessageKey, params: Record<string, string | number> = {}): string {
-  return dictionaries[i18n.locale][key].replace(/\{(\w+)\}/g, (m, k) => String(params[k] ?? m));
+  return tIn(i18n.locale, key, params);
+}
+
+/** Translate into a given language (a share image can be in the other language than the app). */
+export function tIn(
+  locale: Locale,
+  key: MessageKey,
+  params: Record<string, string | number> = {},
+): string {
+  return dictionaries[locale][key].replace(/\{(\w+)\}/g, (m, k) => String(params[k] ?? m));
 }
 
 /** Pick the name for the current locale from a geo feature's properties. */

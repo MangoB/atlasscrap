@@ -9,9 +9,13 @@
 
 <script lang="ts">
   import Star from '@lucide/svelte/icons/star';
+  import Share2 from '@lucide/svelte/icons/share-2';
+  import { openShare } from '../share/share.svelte';
+  import { untrack } from 'svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { rankOf, type RankScale } from '../../lib/stats/rank';
-  import { showToast } from '../components/toast.svelte';
+  import { badges } from '../badges.svelte';
+  import { showToast, toasts } from '../components/toast.svelte';
 
   let {
     count,
@@ -20,6 +24,7 @@
     x,
     total,
     ready,
+    level = null,
   }: {
     count: string;
     hint?: string;
@@ -27,9 +32,12 @@
     x: number;
     total: number;
     ready: boolean; // statuses have loaded (before that the count reads 0)
+    level?: string | null; // the map shown, so a share starts from it
   } = $props();
   const STATUSES = ['visited', 'lived', 'want', 'none'] as const;
 
+  // no stamp yet: empty slots point at the stamp book
+  const noStamps = $derived(!!badges.list && !badges.list.some((b) => b.tier > 0));
   const rank = $derived(rankOf(scale, x, total));
   const rankName = $derived(t(`rank.${scale}.${rank.level}` as Parameters<typeof t>[0]));
 
@@ -39,8 +47,10 @@
     const key = `${scale}/${total}`;
     const level = rank.level;
     const top = best.get(key);
-    if (top !== undefined && level > top && Date.now() - lastMark < 3000)
-      showToast(t('passport.levelup', { rank: rankName }), undefined, 5000, 'levelup');
+    // one cheer at a time: a new-stamp toast from the same mark wins (it replaces this one too)
+    const cheering = untrack(() => toasts.list.some((x) => x.key === 'cheer'));
+    if (top !== undefined && level > top && Date.now() - lastMark < 3000 && !cheering)
+      showToast(t('passport.levelup', { rank: rankName }), undefined, 5000, 'cheer');
     if (top === undefined || level > top) best.set(key, level);
   });
 </script>
@@ -49,6 +59,16 @@
   <div class="head">
     <span class="title">{t('passport.title')}</span>
     <span class="rank"><Star size={14} aria-hidden="true" />{rankName}</span>
+    {#if x > 0}
+      <button
+        class="btn btn-icon share"
+        onclick={() => openShare(level)}
+        aria-label={t('share.open')}
+        title={t('share.open')}
+      >
+        <Share2 size={16} aria-hidden="true" />
+      </button>
+    {/if}
   </div>
   <p class="count" aria-live="polite">{count}</p>
   <div
@@ -70,6 +90,13 @@
         })
       : t('passport.top')}
   </p>
+  {#if noStamps}
+    <a class="slots" href="#/stats?tab=book">
+      <span class="slot" aria-hidden="true"></span><span class="slot" aria-hidden="true"
+      ></span><span class="slot" aria-hidden="true"></span>
+      {t('book.empty')}
+    </a>
+  {/if}
   <ul>
     {#each STATUSES as s (s)}
       <li class={s}><span class="swatch" aria-hidden="true"></span>{t(`status.${s}`)}</li>
@@ -96,7 +123,14 @@
     justify-content: space-between;
     gap: var(--space-2);
   }
+  .share {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    flex: none;
+  }
   .title {
+    flex: 1;
     font-size: 13px;
     color: var(--muted);
   }
@@ -133,6 +167,30 @@
     background:
       repeating-linear-gradient(45deg, transparent 0 6px, rgb(255 255 255 / 0.35) 6px 12px),
       var(--map-visited);
+  }
+  .slots {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 var(--space-2);
+    font-family: var(--font-head);
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .slots:hover {
+    text-decoration: underline;
+  }
+  .slot {
+    width: 24px;
+    height: 24px;
+    flex: none;
+    border: 2px dashed var(--muted);
+    border-radius: 50%;
+  }
+  .slot:last-of-type {
+    margin-right: 4px;
   }
   .next {
     margin: var(--space-1) 0 var(--space-2);

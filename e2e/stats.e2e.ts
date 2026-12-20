@@ -113,3 +113,67 @@ async function seedTripsAndOpen(page: import('@playwright/test').Page) {
   await seedTrips(page, [{ startDate: '2024', regionIds: ['JPN', 'TH-50'], companions: ['Mint'] }]);
   await page.reload();
 }
+
+test('badges: a toast for a new stamp once; earlier data stays quiet; the stamp book', async ({
+  page,
+}) => {
+  await page.goto('/');
+  // first visit: sample stamps to try, then a hint bubble and empty stamp slots until the first mark
+  await page
+    .getByRole('group', { name: 'ลองปั๊มแสตมป์' })
+    .getByRole('button', { name: 'เคยอยู่' })
+    .click();
+  await expect(page.locator('.welcome .stamp.lived')).toBeVisible();
+  await page.getByRole('button', { name: 'เริ่มเลย' }).click();
+  const hint = page.getByText('ลองคลิกประเทศที่เคยไปดูสิ!');
+  const slots = page.getByRole('link', { name: 'แสตมป์ดวงแรกรออยู่' });
+  await expect(hint).toBeVisible();
+  await expect(slots).toBeVisible();
+  await page.goto('/#/map?r=JPN');
+  await page.getByRole('complementary').getByRole('radio', { name: /เคยไป/ }).check();
+  const toast = page.locator('.toast', { hasText: 'ได้ตราใหม่! นักบินโลก (ทองแดง)' });
+  await expect(toast).toBeVisible();
+  await expect(hint).toHaveCount(0);
+  await expect(slots).toHaveCount(0);
+  // a dot on Stats until the stamp book is opened
+  const statsNew = page.getByRole('link', { name: 'สถิติและแสตมป์ (มีตราใหม่)' });
+  await expect(statsNew).toBeVisible();
+  await statsNew.click();
+  await expect(page.getByRole('tab', { name: 'สมุดแสตมป์' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(page.getByRole('link', { name: 'สถิติและแสตมป์', exact: true })).toBeVisible();
+  await page.goto('/#/map?r=JPN');
+  await expect(toast.locator('.mascot, svg').first()).toBeVisible();
+  await page.reload();
+  await expect(page.locator('path.region')).toHaveCount(240);
+  await page.waitForTimeout(500);
+  await expect(page.locator('.toast', { hasText: 'ได้ตราใหม่' })).toHaveCount(0);
+
+  // data that arrives without the user's action (as after an import) is recorded quietly
+  await seedTrips(page, [{ startDate: '2024', regionIds: ['KOR'] }]);
+  await page.evaluate(async () => {
+    const db: IDBDatabase = await new Promise((res) => {
+      const r = indexedDB.open('atlasscrap');
+      r.onsuccess = () => res(r.result);
+    });
+    const tx = db.transaction('settings', 'readwrite');
+    tx.objectStore('settings').put({ key: 'dataImportedAt', value: Date.now() + 1000 });
+    await new Promise((res) => (tx.oncomplete = res));
+    db.close();
+  });
+  await page.reload();
+  await page.waitForTimeout(500);
+  await expect(page.locator('.toast', { hasText: 'ได้ตรา' })).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'สถิติและแสตมป์' }).click();
+  await page.getByRole('tab', { name: 'สมุดแสตมป์' }).click();
+  await expect(page.getByText('2/16 ตรา · ถ้วยทอง 0')).toBeVisible();
+  await page.getByRole('button', { name: 'นักบินโลก, ทองแดง, 2/10' }).click();
+  const dialog = page.getByRole('dialog', { name: 'นักบินโลก' });
+  await expect(dialog).toContainText('ไปมาแล้ว 10 ประเทศ');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('button', { name: 'ตราลับ, ยังไม่ได้' })).toBeVisible();
+});

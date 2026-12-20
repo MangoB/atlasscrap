@@ -6,6 +6,8 @@ export const SNOOZE_KEY = 'backupSnoozedUntil';
 export const LAST_BACKUP_KEY = 'lastBackupAt';
 /** A merge import keeps the rows' old dates: this marks it as a change for the reminder. */
 export const LAST_IMPORT_KEY = 'lastImportAt';
+/** Set in the import's own transaction (both modes), so watchers see the data and this together. */
+export const DATA_IMPORTED_KEY = 'dataImportedAt';
 
 export interface ReminderInput {
   now: number;

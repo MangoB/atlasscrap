@@ -30,7 +30,7 @@ export const thumbPath = (p: Pick<Photo, 'id' | 'mime'>) => `photos/thumb/${p.id
 export const manifestSchema = v.strictObject({
   app: v.string(),
   schemaVersion: v.pipe(v.number(), v.integer(), v.minValue(1)),
-  exportedAt: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  exportedAt: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(8.64e15)), // a valid Date
   appVersion: v.pipe(v.string(), v.maxLength(50)),
   counts: v.strictObject({
     regions: v.pipe(v.number(), v.integer(), v.minValue(0)),
