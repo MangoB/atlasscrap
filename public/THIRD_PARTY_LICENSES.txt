@@ -200,7 +200,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ========================================================================
-@lucide/svelte 1.91.0 (ISC)
+@lucide/svelte 1.94.0 (ISC)
 https://github.com/lucide-icons/lucide.git
 
 ISC License
@@ -248,7 +248,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-@zip.js/zip.js 2.25.1 (BSD-3-Clause)
+@zip.js/zip.js 2.28.0 (BSD-3-Clause)
 git+https://github.com/gildas-lormeau/zip.js.git
 
 BSD 3-Clause License
@@ -353,10 +353,10 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 
 ========================================================================
-d3-color 3.1.0 (ISC)
+d3-color 3.1.1 (ISC)
 https://github.com/d3/d3-color.git
 
-Copyright 2010-2022 Mike Bostock
+Copyright 2010-2026 Mike Bostock
 
 Permission to use, copy, modify, and/or distribute this software for any purpose
 with or without fee is hereby granted, provided that the above copyright notice
@@ -1047,7 +1047,7 @@ permanent authorization for you to choose that version for the
 Library.
 
 ========================================================================
-svelte 5.61.0 (MIT)
+svelte 5.63.0 (MIT)
 git+https://github.com/sveltejs/svelte.git
 
 Copyright (c) 2016-2026 [Svelte Contributors](https://github.com/sveltejs/svelte/graphs/contributors)
