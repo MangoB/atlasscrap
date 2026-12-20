@@ -4,6 +4,8 @@
   import Overview from './Overview.svelte';
   import Timeline from './Timeline.svelte';
   import YearChips from './YearChips.svelte';
+  import StampBook from './StampBook.svelte';
+  import { badges } from '../badges.svelte';
   import { db, isLive, type Photo, type RegionState, type Trip } from '../../lib/db/schema';
   import { isKnownRegion } from '../../lib/geo/regions';
   import { live } from '../../lib/db/live.svelte';
@@ -14,9 +16,8 @@
   import { filter } from '../filter.svelte';
   import type { StatsTab } from '../router.svelte';
 
-  const TABS: StatsTab[] = ['overview', 'timeline'];
+  const TABS: StatsTab[] = ['overview', 'book', 'timeline'];
   let { tab: asked }: { tab: StatsTab } = $props();
-  // the stamp book tab comes with the badges; until then it opens the overview
   const tab = $derived(TABS.includes(asked) ? asked : 'overview');
 
   const rows = live(
@@ -104,17 +105,21 @@
 
   {#if !ready}
     <p role="status">{t('map.loading')}</p>
-  {:else if empty}
+  {:else if empty && tab !== 'book'}
     <div class="empty sticker">
       <Mascot variant="wave" size={64} />
       <p>{t('stats.empty')}</p>
       <a class="btn btn-primary" href="#/map">{t('stats.toMap')}</a>
     </div>
   {:else}
-    <YearChips years={tripYears(allTrips, rows.current ?? [])} />
-    {#if isFiltered(filter)}<p class="note">{t('stats.filterNote')}</p>{/if}
+    {#if tab !== 'book'}
+      <YearChips years={tripYears(allTrips, rows.current ?? [])} />
+      {#if isFiltered(filter)}<p class="note">{t('stats.filterNote')}</p>{/if}
+    {/if}
     <div id="panel-{tab}" role="tabpanel" aria-labelledby="tab-{tab}">
-      {#if tab === 'timeline'}
+      {#if tab === 'book'}
+        {#if badges.list}<StampBook list={badges.list} />{/if}
+      {:else if tab === 'timeline'}
         <Timeline trips={shownTrips} all={allTrips} {places} covers={covers.current ?? new Map()} />
       {:else}
         <Overview {index} trips={shownTrips} {places} {want} />

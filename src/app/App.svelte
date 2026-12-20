@@ -22,6 +22,9 @@
   const statsPage = () => import('./stats/StatsPage.svelte');
   import Toasts from './components/Toasts.svelte';
   import { router } from './router.svelte';
+  import { watchBadges } from './badges.svelte';
+
+  watchBadges();
 </script>
 
 <div class="app">
