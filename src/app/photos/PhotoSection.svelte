@@ -301,7 +301,7 @@
   }
   h2 {
     margin: 0;
-    font-size: 18px;
+    font-size: 20px;
   }
   .hint {
     margin: 0;
@@ -315,6 +315,7 @@
     padding: var(--space-5);
     border: 2px dashed var(--control-border);
     border-radius: var(--radius-lg);
+    background: var(--surface);
     cursor: pointer;
     text-align: center;
   }
@@ -371,13 +372,54 @@
     padding: 0;
     list-style: none;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-    gap: var(--space-3);
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: var(--space-4);
   }
+  /* polaroids: white frame, a slight tilt, a strip of tape (display only) */
   .grid li {
     position: relative;
     display: grid;
     gap: var(--space-1);
+    padding: var(--space-2) var(--space-2) var(--space-1);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow:
+      0 1px 0 rgb(42 30 59 / 0.1),
+      0 6px 14px rgb(42 30 59 / 0.12);
+    rotate: -1.5deg;
+    transition: rotate 150ms;
+  }
+  .grid li:nth-child(4n + 2) {
+    rotate: 1.2deg;
+  }
+  .grid li:nth-child(4n + 3) {
+    rotate: -0.6deg;
+  }
+  .grid li:nth-child(4n) {
+    rotate: 1.8deg;
+  }
+  .grid li:hover,
+  .grid li:focus-within {
+    rotate: 0deg;
+  }
+  .grid li::before {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    top: -8px;
+    left: 50%;
+    width: 52px;
+    height: 16px;
+    translate: -50% 0;
+    rotate: -4deg;
+    background: rgb(255 213 74 / 0.8);
+    pointer-events: none;
+  }
+  .grid li:nth-child(3n + 2)::before {
+    background: rgb(255 179 198 / 0.85);
+  }
+  .grid li:nth-child(3n)::before {
+    background: rgb(196 184 255 / 0.85);
   }
   .grid li.dragging {
     opacity: 0.5;
@@ -386,10 +428,10 @@
     position: relative;
     padding: 0;
     border: 0;
-    border-radius: var(--radius);
+    border-radius: 2px;
     overflow: hidden;
     aspect-ratio: 1;
-    background: var(--map-none, #eee);
+    background: var(--track);
     cursor: zoom-in;
   }
   .thumb img {
@@ -403,14 +445,20 @@
     top: var(--space-1);
     left: var(--space-1);
     padding: 2px var(--space-2);
-    border-radius: var(--radius);
+    border-radius: var(--radius-pill);
     background: var(--ink);
-    color: #fff;
+    color: var(--on-primary);
     font-size: 12px;
   }
   .tools {
     display: flex;
     gap: var(--space-1);
+  }
+  .tools .btn-icon {
+    width: 36px;
+    min-height: 36px;
+    border-width: 1.5px;
+    box-shadow: none;
   }
   .tools .danger {
     margin-left: auto;
@@ -418,12 +466,9 @@
   }
   dialog {
     max-width: 420px;
-    border: 0;
-    border-radius: var(--radius-lg);
+    border: var(--border-w) solid var(--ink);
+    border-radius: var(--radius-xl);
     box-shadow: var(--shadow-2);
-  }
-  dialog::backdrop {
-    background: rgb(0 0 0 / 0.4);
   }
   .dialog-actions {
     display: flex;

@@ -108,32 +108,34 @@
   }
   input {
     width: 100%;
-    height: 36px;
-    padding: 0 var(--space-3);
-    border: 1px solid var(--control-border);
-    border-radius: var(--radius);
+    height: 44px;
+    padding: 0 var(--space-4);
+    border: var(--border-w) solid var(--control-border);
+    border-radius: var(--radius-pill);
     background: var(--surface);
   }
   ul {
     position: absolute;
     z-index: 20;
-    top: calc(100% + 4px);
+    top: calc(100% + 6px);
     left: 0;
     right: 0;
     margin: 0;
-    padding: var(--space-1) 0;
+    padding: var(--space-1);
     list-style: none;
     background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow-2);
+    border: var(--border-w) solid var(--ink);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-1);
   }
   li {
-    padding: var(--space-1) var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
     cursor: pointer;
   }
   li[aria-selected='true'] {
-    background: var(--canvas);
+    background: var(--chip-lived);
+    box-shadow: inset 4px 0 0 var(--primary);
   }
   .sub,
   .none {

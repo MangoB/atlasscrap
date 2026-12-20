@@ -93,7 +93,7 @@
     flex-wrap: wrap;
     gap: var(--space-1);
     padding: var(--space-1);
-    border: 1px solid var(--control-border);
+    border: var(--border-w) solid var(--control-border);
     border-radius: var(--radius);
     background: var(--surface);
   }
@@ -105,9 +105,10 @@
     display: inline-flex;
     align-items: center;
     gap: 2px;
-    padding: 0 var(--space-1) 0 var(--space-2);
-    background: var(--canvas);
-    border-radius: var(--radius-sm);
+    padding: 0 var(--space-1) 0 var(--space-3);
+    background: var(--chip-lived);
+    border: 1.5px solid var(--ink);
+    border-radius: var(--radius-pill);
   }
   li button {
     display: inline-grid;

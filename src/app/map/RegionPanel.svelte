@@ -16,6 +16,7 @@
   import { defaultTitle } from '../../lib/trips';
   import { prefs } from '../prefs.svelte';
   import { loadPlaces, type Place } from './search-index';
+  import Mascot from '../components/Mascot.svelte';
 
   interface Props {
     place: RegionProps;
@@ -127,7 +128,10 @@
         {/each}
       </ul>
     {:else}
-      <p class="none">{t('panel.noTrips')}</p>
+      <div class="empty">
+        <Mascot variant="sleepy" size={36} />
+        <p class="none">{t('panel.noTrips')}</p>
+      </div>
     {/if}
   </section>
 
@@ -148,11 +152,11 @@
   /* beside the map, not over it: the selected region always stays visible */
   aside {
     flex: none;
-    width: 340px;
+    width: 360px;
     overflow: auto;
-    padding: var(--space-4);
+    padding: var(--space-4) var(--space-5);
     background: var(--surface);
-    border-left: 1px solid var(--line);
+    border-left: var(--border-w) solid var(--ink);
   }
   /* narrow screens: a bottom sheet over the lower half, the map keeps its full width */
   @media (max-width: 700px) {
@@ -161,10 +165,10 @@
       inset: auto 0 0;
       width: auto;
       max-height: 50%;
-      border-left: 0;
-      border-top: 1px solid var(--line);
-      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-      box-shadow: var(--shadow-2);
+      padding: var(--space-4);
+      border: var(--border-w) solid var(--ink);
+      border-bottom: 0;
+      border-radius: var(--radius-xl) var(--radius-xl) 0 0;
       z-index: 5;
     }
   }
@@ -176,7 +180,7 @@
   }
   h2 {
     margin: 0;
-    font-size: 20px;
+    font-size: 26px;
   }
   .other {
     margin: 0;
@@ -198,20 +202,45 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    padding: var(--space-2);
-    border: 1px solid var(--control-border);
+    min-height: 52px;
+    padding: var(--space-2) var(--space-3);
+    border: var(--border-w) solid var(--control-border);
     border-radius: var(--radius);
+    font-weight: 600;
     cursor: pointer;
+    transition:
+      transform 120ms,
+      box-shadow 120ms;
+  }
+  .status input {
+    accent-color: var(--primary);
+    margin: 0;
+  }
+  @media (hover: hover) {
+    .status:hover {
+      border-color: var(--ink);
+      background: var(--soft);
+    }
   }
   .status:has(input:checked) {
-    border-color: var(--primary);
-    box-shadow: inset 0 0 0 1px var(--primary);
+    border-color: var(--ink);
+    box-shadow: var(--shadow-1);
+    transform: translate(-1px, -1px);
+  }
+  .visited:has(input:checked) {
+    background: var(--chip-visited);
+  }
+  .lived:has(input:checked) {
+    background: var(--chip-lived);
+  }
+  .want:has(input:checked) {
+    background: var(--chip-want);
   }
   .swatch {
-    width: 16px;
-    height: 16px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--map-country-border);
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 1.5px solid var(--ink);
     background: var(--map-none);
   }
   .visited .swatch {
@@ -234,7 +263,7 @@
   }
   .trips h3 {
     margin: var(--space-4) 0 var(--space-2);
-    font-size: 16px;
+    font-size: 18px;
   }
   .trips ul {
     display: grid;
@@ -260,6 +289,11 @@
   }
   .none {
     margin: 0;
+  }
+  .empty {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
   }
   .actions {
     display: flex;

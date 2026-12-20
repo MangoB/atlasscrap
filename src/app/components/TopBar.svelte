@@ -3,12 +3,15 @@
   import Settings from '@lucide/svelte/icons/settings';
   import { i18n, setLocale, t } from '../../lib/i18n/index.svelte';
   import { router } from '../router.svelte';
+  import Mascot from './Mascot.svelte';
 
   let { breadcrumb, search }: { breadcrumb?: Snippet; search?: Snippet } = $props();
 </script>
 
 <header>
-  <a class="logo" href="#/map">AtlasScrap</a>
+  <a class="logo" href="#/map">
+    <Mascot size={26} /><span class="word">Atlas<span class="scrap">Scrap</span></span>
+  </a>
   {#if breadcrumb}<nav aria-label={t('nav.breadcrumb')}>{@render breadcrumb()}</nav>{/if}
   <div class="search">{@render search?.()}</div>
   <div class="lang" role="group" aria-label={t('lang.label')}>
@@ -46,16 +49,23 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-4);
-    min-height: 56px;
-    padding: 0 var(--space-4);
+    min-height: 64px;
+    padding: var(--space-2) var(--space-4);
     background: var(--surface);
-    border-bottom: 1px solid var(--line);
+    border-bottom: var(--border-w) solid var(--ink);
   }
   .logo {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-family: var(--font-head);
     font-weight: 700;
-    color: var(--primary);
+    font-size: 22px;
+    color: var(--ink);
     text-decoration: none;
-    font-size: 20px;
+  }
+  .scrap {
+    color: var(--map-visited); /* 4.23:1, large bold text only */
   }
   nav {
     min-width: 0;
@@ -68,21 +78,26 @@
   }
   .lang {
     display: flex;
+    border: var(--border-w) solid var(--ink);
+    border-radius: var(--radius-pill);
+    box-shadow: 2px 2px 0 var(--ink);
+    overflow: hidden;
   }
   .lang .btn {
+    min-height: 40px;
+    border: 0;
     border-radius: 0;
+    box-shadow: none;
+    transform: none;
   }
-  .lang .btn:first-child {
-    border-radius: var(--radius) 0 0 var(--radius);
-  }
-  .lang .btn:last-child {
-    border-radius: 0 var(--radius) var(--radius) 0;
-    margin-left: -1px;
+  .lang .btn[aria-pressed='false'] {
+    background: var(--surface);
   }
   /* narrow screens: search gets its own full-width row under the logo and buttons */
   @media (max-width: 700px) {
     header {
       gap: var(--space-2);
+      min-height: 56px;
       padding: var(--space-2) var(--space-3);
     }
     .search {
@@ -91,6 +106,31 @@
     }
     .lang {
       margin-left: auto;
+    }
+    .lang .btn {
+      min-height: 36px;
+      padding: 0 var(--space-3);
+    }
+    .logo {
+      font-size: 20px;
+    }
+  }
+  @media (max-width: 480px) {
+    /* phones: the stamp mascot is the home link; the name stays for screen readers */
+    .word {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .lang .btn {
+      padding: 0 var(--space-2);
+    }
+    .btn-icon {
+      width: 40px;
+      min-height: 40px;
     }
   }
   a.btn {

@@ -171,7 +171,7 @@
   const pct = (p: { done: number; total: number }) => (p.total ? p.done / p.total : undefined);
 </script>
 
-<section class="card" aria-labelledby="backup-title">
+<section class="card sticker" aria-labelledby="backup-title">
   <h2 id="backup-title">{t('backup.title')}</h2>
   <p class="hint">{t('backup.intro')}</p>
   <p class="hint">
@@ -285,6 +285,7 @@
 
 <style>
   .card {
+    padding: var(--space-4) var(--space-5);
     display: grid;
     gap: var(--space-2);
     max-width: 720px;
@@ -334,7 +335,7 @@
     display: grid;
     gap: var(--space-2);
     padding: var(--space-3);
-    border: 1px solid var(--control-border);
+    border: var(--border-w) solid var(--control-border);
     border-radius: var(--radius);
   }
   .summary p {
@@ -358,12 +359,9 @@
   }
   dialog {
     max-width: 440px;
-    border: 0;
-    border-radius: var(--radius-lg);
+    border: var(--border-w) solid var(--ink);
+    border-radius: var(--radius-xl);
     box-shadow: var(--shadow-2);
-  }
-  dialog::backdrop {
-    background: rgb(0 0 0 / 0.4);
   }
   .dialog-actions {
     display: flex;

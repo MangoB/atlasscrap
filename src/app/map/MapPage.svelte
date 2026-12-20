@@ -4,7 +4,7 @@
   import MapView, { type MapMask } from './MapView.svelte';
   import RegionPanel from './RegionPanel.svelte';
   import RegionSearch from './RegionSearch.svelte';
-  import Legend from './Legend.svelte';
+  import Legend, { markedByUser } from './Legend.svelte';
   import {
     db,
     isLive,
@@ -112,18 +112,28 @@
   // follows the level on screen (which can lag the route while the next level loads)
   const statusOf = (id: string) => (loaded?.entry ? index.own(id) : index.effective(id));
 
-  const count = $derived.by(() => {
+  const progress = $derived.by(() => {
     if (entry) {
       const c = countCountry(index, entry.iso3);
-      return t('count.country', {
+      return {
+        scale: 'country' as const,
         x: c.been,
         total: c.total,
-        unit: entry.subdivisionLabel[i18n.locale],
-        want: c.want,
-      });
+        text: t('count.country', {
+          x: c.been,
+          total: c.total,
+          unit: entry.subdivisionLabel[i18n.locale],
+          want: c.want,
+        }),
+      };
     }
     const c = countWorld(index);
-    return t('count.world', { x: c.countries, other: c.otherTerritories, want: c.want });
+    return {
+      scale: 'world' as const,
+      x: c.countries,
+      total: 195,
+      text: t('count.world', { x: c.countries, other: c.otherTerritories, want: c.want }),
+    };
   });
   const empty = $derived(
     !entry &&
@@ -161,8 +171,18 @@
     navigate(mapHash(null, entry.iso3));
   }
   const close = () => navigate(mapHash(country));
-  const setStatus = (id: string, s: Status) =>
-    setRegionStatus(id, s).then(ensurePersisted, () => showToast(t('map.statusFailed')));
+  const setStatus = (id: string, s: Status) => {
+    const before = statusOf(id); // what the map shows: a country can count through its provinces
+    markedByUser(); // before the write: the count can update before the promise resolves
+    return setRegionStatus(id, s).then(
+      () => {
+        // a new or changed stamp; confetti only when the place starts counting
+        if (s !== 'none' && s !== before) view?.stamp(id, s, isBeen(s) && !isBeen(before));
+        ensurePersisted();
+      },
+      () => showToast(t('map.statusFailed')),
+    );
+  };
 
   // ---- first run (AC-F1) and backup reminder (AC-B5); both read device-only settings
   const notices = live(
@@ -297,7 +317,14 @@
       {:else if empty && !notices.current?.welcome}<p class="hint">{t('map.empty')}</p>{/if}
       <!-- the previous level stays on screen (and mounted, for the transition) while the next one loads -->
       {#if !level}<p class="hint" role="status">{t('map.loading')}</p>{/if}
-      <Legend {count} hint={t('map.keys')} />
+      <Legend
+        count={progress.text}
+        scale={progress.scale}
+        x={progress.x}
+        total={progress.total}
+        ready={rows.current !== undefined}
+        hint={t('map.keys')}
+      />
     </div>
     {#if selected}
       {@const isCountry = !entry}
@@ -351,18 +378,22 @@
   }
   .display {
     position: absolute;
-    top: calc(var(--space-4) + 36px + var(--space-2));
+    top: calc(var(--space-4) + 44px + var(--space-3));
     left: var(--space-4);
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    overflow: hidden;
     background: var(--surface);
+    border: var(--border-w) solid var(--ink);
     border-radius: var(--radius);
     box-shadow: var(--shadow-1);
   }
   .display .btn {
     border: 0;
-    min-height: 32px;
+    border-radius: 0;
+    box-shadow: none;
+    transform: none;
+    min-height: 36px;
   }
   .hint {
     position: absolute;
@@ -372,8 +403,11 @@
     margin: 0;
     padding: var(--space-2) var(--space-4);
     background: var(--surface);
-    border-radius: var(--radius);
+    border: var(--border-w) solid var(--ink);
+    border-radius: var(--radius-pill);
     box-shadow: var(--shadow-1);
+    font-family: var(--font-head);
+    font-weight: 600;
     pointer-events: none;
   }
   .crumbs {

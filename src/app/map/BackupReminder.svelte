@@ -25,8 +25,9 @@
     gap: var(--space-2);
     padding: var(--space-2) var(--space-3);
     background: var(--surface);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow-2);
+    border: var(--border-w) solid var(--ink);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-1);
   }
   /* narrow screens: below the reset-view button instead of over it */
   @media (max-width: 700px) {

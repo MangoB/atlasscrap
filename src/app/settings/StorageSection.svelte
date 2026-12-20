@@ -27,7 +27,7 @@
   const ratio = $derived(usage !== undefined && quota ? usage / quota : undefined);
 </script>
 
-<section class="card" aria-labelledby="storage-title">
+<section class="card sticker" aria-labelledby="storage-title">
   <h2 id="storage-title">{t('storage.title')}</h2>
   {#if !supported}
     <p class="hint">{t('storage.unknown')}</p>
@@ -56,6 +56,7 @@
 
 <style>
   .card {
+    padding: var(--space-4) var(--space-5);
     display: grid;
     gap: var(--space-2);
     max-width: 720px;
