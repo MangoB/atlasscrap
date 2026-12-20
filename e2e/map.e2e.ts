@@ -20,6 +20,10 @@ test('world map: 240 areas, tooltip, select, status, counter, persists (AC-M1, A
   await expect(page.getByText('คลิกประเทศเพื่อเริ่ม')).toBeVisible();
   await expect(page.locator('path.region[tabindex="0"]')).toBeFocused(); // then the map
   await expect(page.getByText('0/195 ประเทศ · ดินแดนอื่นๆ 0 · อยากไป 0')).toBeVisible();
+  // flat world map: Antarctica stays a clickable strip at the bottom edge
+  const map = (await page.locator('.map > svg').boundingBox())!;
+  const ata = (await region(page, 'ATA').boundingBox())!;
+  expect(ata.y).toBeLessThan(map.y + map.height - 5);
 
   await region(page, 'BRA').hover();
   await expect(page.locator('.tip')).toHaveText('บราซิล (Brazil) · ไม่มี');
@@ -66,6 +70,11 @@ test('search finds small countries and provinces in both languages (AC-M5)', asy
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#\/map\/THA\?r=TH-75/);
   await expect(page.locator('path.region')).toHaveCount(77);
+  // a city leads to its province
+  await page.getByRole('combobox').fill('เฉิงตู');
+  await expect(page.getByRole('option').first()).toContainText('เฉิงตู → เสฉวน');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#\/map\/CHN\?r=CN-SC/);
 });
 
 test('keyboard: one tab stop, arrows move, number keys set status (AC-M6)', async ({ page }) => {
@@ -190,6 +199,9 @@ test('English names and counters; accent-free search', async ({ page }) => {
   await page.getByRole('combobox').fill('Samut Songkhram');
   const row = page.getByRole('option').first();
   await expect(row).toHaveText(/Samut Songkhram\s+Thailand/);
+  await page.getByRole('combobox').fill('Pattaya');
+  await expect(page.getByRole('option').first()).toHaveText(/Pattaya → Chon Buri\s+Thailand/);
+  await page.getByRole('combobox').fill('Samut Songkhram');
   await expect(row).not.toHaveText(thai);
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#\/map\/THA\?r=TH-75/);

@@ -13,7 +13,7 @@
   import { SvelteSet } from 'svelte/reactivity';
   import { THUMB_EDGE } from '../../lib/photos/process';
   import type { Status } from '../../lib/db/schema';
-  import { makeProjection, type CountryEntry, type Level } from '../../lib/geo/load';
+  import { mainPart, makeProjection, type CountryEntry, type Level } from '../../lib/geo/load';
   import { i18n, t } from '../../lib/i18n/index.svelte';
   import type { MapDisplay } from '../../lib/db/services';
   import { maskRect, type Bounds, type MaskRect } from '../../lib/mask/math';
@@ -64,6 +64,7 @@
   const uid = $props.id(); // clipPath ids: unique per map (the trip page has its own), never from data
 
   const WIDTH = 1000;
+  const ANTARCTIC_STRIP = 24;
   const PAD = 16;
   const MIN_HIT = 6; // regions smaller than this (viewBox units) get an invisible hit circle
   const HIT_PX = 16; // its diameter on screen, whatever the zoom or window size
@@ -82,17 +83,24 @@
       : { type: 'Sphere' as const };
     projection.fitWidth(WIDTH - 2 * PAD, subject);
     const path = geoPath(projection);
-    const [[, y0], [, y1]] = path.bounds(subject);
+    // world: the height stops a strip below Antarctica's coast, so it stays clickable at the
+    // bottom edge instead of filling a wide band on the flat map
+    let [[, y0], [, y1]] = path.bounds(subject);
+    const ata = entry ? undefined : level.features.find((f) => f.properties.id === 'ATA');
+    if (ata) y1 = Math.min(y1, path.bounds(ata)[0][1] + ANTARCTIC_STRIP);
     projection.translate([projection.translate()[0] + PAD, projection.translate()[1] - y0 + PAD]);
     const regions = level.features.map((f) => {
-      const [[bx0, by0], [bx1, by1]] = path.bounds(f);
+      // only a region crossing the 180° line is wider than half the map (mainPart is costly)
+      const full = path.bounds(f);
+      const main = full[1][0] - full[0][0] > WIDTH / 2 ? mainPart(f) : f;
+      const [[bx0, by0], [bx1, by1]] = main === f ? full : path.bounds(main);
       const small = Math.max(bx1 - bx0, by1 - by0) < MIN_HIT;
       return {
         id: f.properties.id,
         p: f.properties,
         d: path(f) ?? '',
         small,
-        c: path.centroid(f),
+        c: path.centroid(main),
         b: [
           [bx0, by0],
           [bx1, by1],
@@ -296,9 +304,9 @@
   let raf = 0;
 
   const fitTransform = (id: string) => {
-    const f = level.features.find((x) => x.properties.id === id);
-    if (!f) return zoomIdentity;
-    const [[x0, y0], [x1, y1]] = scene.path.bounds(f);
+    const r = scene.regions.find((x) => x.id === id);
+    if (!r) return zoomIdentity;
+    const [[x0, y0], [x1, y1]] = r.b;
     const k = Math.min(40, 0.9 / Math.max((x1 - x0) / WIDTH, (y1 - y0) / scene.height));
     return zoomIdentity
       .translate(WIDTH / 2, scene.height / 2)

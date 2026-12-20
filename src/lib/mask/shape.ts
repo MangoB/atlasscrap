@@ -1,5 +1,5 @@
 import { geoPath } from 'd3-geo';
-import { makeProjection, type CountryEntry, type RegionFeature } from '../geo/load';
+import { mainPart, makeProjection, type CountryEntry, type RegionFeature } from '../geo/load';
 import type { Bounds } from './math';
 
 /**
@@ -12,13 +12,14 @@ export function fitShape(
   size: number,
   pad: number,
 ): { d: string; b: Bounds } {
+  const main = mainPart(feature);
   const projection = makeProjection(entry).fitExtent(
     [
       [pad, pad],
       [size - pad, size - pad],
     ],
-    feature,
+    main,
   );
   const path = geoPath(projection);
-  return { d: path(feature) ?? '', b: path.bounds(feature) as Bounds };
+  return { d: path(feature) ?? '', b: path.bounds(main) as Bounds };
 }

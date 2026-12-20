@@ -1,7 +1,7 @@
 {
   "world": {
     "file": "geo/world.topo.json",
-    "projection": "equalEarth"
+    "projection": "patterson"
   },
   "countries": [
     {

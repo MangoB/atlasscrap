@@ -1,0 +1,682 @@
+[
+  {
+    "id": "CN-SC",
+    "en": ["Chengdu"],
+    "th": ["เฉิงตู"]
+  },
+  {
+    "id": "CN-SC",
+    "en": ["Jiuzhaigou"],
+    "th": ["จิ่วจ้ายโกว", "จิ่วไจ้โกว"]
+  },
+  {
+    "id": "CN-SC",
+    "en": ["Leshan"],
+    "th": ["เล่อซาน"]
+  },
+  {
+    "id": "CN-SC",
+    "en": ["Emeishan", "Mount Emei"],
+    "th": ["ง้อไบ๊", "เอ๋อเหมยซาน"]
+  },
+  {
+    "id": "CN-SC",
+    "en": ["Daocheng", "Yading"],
+    "th": ["เต้าเฉิง", "ย่าติง"]
+  },
+  {
+    "id": "CN-YN",
+    "en": ["Kunming"],
+    "th": ["คุนหมิง"]
+  },
+  {
+    "id": "CN-YN",
+    "en": ["Lijiang"],
+    "th": ["ลี่เจียง"]
+  },
+  {
+    "id": "CN-YN",
+    "en": ["Dali"],
+    "th": ["ต้าหลี่"]
+  },
+  {
+    "id": "CN-YN",
+    "en": ["Shangri-La", "Zhongdian"],
+    "th": ["แชงกรีลา", "แชงกรีล่า", "จงเตี้ยน"]
+  },
+  {
+    "id": "CN-YN",
+    "en": ["Xishuangbanna", "Jinghong"],
+    "th": ["สิบสองปันนา", "เชียงรุ่ง"]
+  },
+  {
+    "id": "CN-GX",
+    "en": ["Guilin"],
+    "th": ["กุ้ยหลิน"]
+  },
+  {
+    "id": "CN-GX",
+    "en": ["Yangshuo"],
+    "th": ["หยางซั่ว", "หยางซัว"]
+  },
+  {
+    "id": "CN-GX",
+    "en": ["Nanning"],
+    "th": ["หนานหนิง"]
+  },
+  {
+    "id": "CN-GX",
+    "en": ["Beihai"],
+    "th": ["เป่ยไห่"]
+  },
+  {
+    "id": "CN-GD",
+    "en": ["Guangzhou", "Canton"],
+    "th": ["กว่างโจว", "กวางโจว", "กวางเจา"]
+  },
+  {
+    "id": "CN-GD",
+    "en": ["Shenzhen"],
+    "th": ["เซินเจิ้น"]
+  },
+  {
+    "id": "CN-GD",
+    "en": ["Zhuhai"],
+    "th": ["จูไห่"]
+  },
+  {
+    "id": "CN-GD",
+    "en": ["Shantou"],
+    "th": ["ซัวเถา", "ซ่านโถว"]
+  },
+  {
+    "id": "CN-GD",
+    "en": ["Chaozhou"],
+    "th": ["แต้จิ๋ว", "เฉาโจว"]
+  },
+  {
+    "id": "CN-GD",
+    "en": ["Foshan"],
+    "th": ["ฝอซาน"]
+  },
+  {
+    "id": "CN-HI",
+    "en": ["Sanya"],
+    "th": ["ซานย่า"]
+  },
+  {
+    "id": "CN-HI",
+    "en": ["Haikou"],
+    "th": ["ไหโข่ว", "ไห่โข่ว"]
+  },
+  {
+    "id": "CN-FJ",
+    "en": ["Xiamen"],
+    "th": ["เซี่ยเหมิน", "เอ้หมึง"]
+  },
+  {
+    "id": "CN-FJ",
+    "en": ["Fuzhou"],
+    "th": ["ฝูโจว"]
+  },
+  {
+    "id": "CN-FJ",
+    "en": ["Quanzhou"],
+    "th": ["เฉวียนโจว", "จวนจิว"]
+  },
+  {
+    "id": "CN-FJ",
+    "en": ["Wuyishan"],
+    "th": ["อู่อี๋ซาน"]
+  },
+  {
+    "id": "CN-ZJ",
+    "en": ["Hangzhou"],
+    "th": ["หางโจว"]
+  },
+  {
+    "id": "CN-ZJ",
+    "en": ["Ningbo"],
+    "th": ["หนิงโป", "หนิงปัว"]
+  },
+  {
+    "id": "CN-ZJ",
+    "en": ["Wuzhen"],
+    "th": ["อูเจิ้น", "อู๋เจิ้น"]
+  },
+  {
+    "id": "CN-ZJ",
+    "en": ["Yiwu"],
+    "th": ["อี้อู", "อี้อู๋"]
+  },
+  {
+    "id": "CN-ZJ",
+    "en": ["Wenzhou"],
+    "th": ["เวินโจว"]
+  },
+  {
+    "id": "CN-JS",
+    "en": ["Nanjing"],
+    "th": ["หนานจิง", "นานกิง"]
+  },
+  {
+    "id": "CN-JS",
+    "en": ["Suzhou"],
+    "th": ["ซูโจว"]
+  },
+  {
+    "id": "CN-JS",
+    "en": ["Wuxi"],
+    "th": ["อู๋ซี"]
+  },
+  {
+    "id": "CN-JS",
+    "en": ["Yangzhou"],
+    "th": ["หยางโจว"]
+  },
+  {
+    "id": "CN-JS",
+    "en": ["Zhouzhuang"],
+    "th": ["โจวจวง"]
+  },
+  {
+    "id": "CN-AH",
+    "en": ["Huangshan", "Yellow Mountain"],
+    "th": ["หวงซาน", "ภูเขาเหลือง"]
+  },
+  {
+    "id": "CN-AH",
+    "en": ["Hefei"],
+    "th": ["เหอเฝย"]
+  },
+  {
+    "id": "CN-SD",
+    "en": ["Qingdao"],
+    "th": ["ชิงเต่า"]
+  },
+  {
+    "id": "CN-SD",
+    "en": ["Jinan"],
+    "th": ["จี่หนาน"]
+  },
+  {
+    "id": "CN-SD",
+    "en": ["Qufu"],
+    "th": ["ชวีฟู่"]
+  },
+  {
+    "id": "CN-SD",
+    "en": ["Tai'an", "Mount Tai"],
+    "th": ["ไท่อัน", "ไท่ซาน"]
+  },
+  {
+    "id": "CN-SD",
+    "en": ["Yantai"],
+    "th": ["เหยียนไถ"]
+  },
+  {
+    "id": "CN-HE",
+    "en": ["Shijiazhuang"],
+    "th": ["สือเจียจวง"]
+  },
+  {
+    "id": "CN-HE",
+    "en": ["Chengde"],
+    "th": ["เฉิงเต๋อ"]
+  },
+  {
+    "id": "CN-HE",
+    "en": ["Qinhuangdao"],
+    "th": ["ฉินหวงเต่า"]
+  },
+  {
+    "id": "CN-LN",
+    "en": ["Dalian"],
+    "th": ["ต้าเหลียน"]
+  },
+  {
+    "id": "CN-LN",
+    "en": ["Shenyang"],
+    "th": ["เสิ่นหยาง"]
+  },
+  {
+    "id": "CN-JL",
+    "en": ["Changchun"],
+    "th": ["ฉางชุน"]
+  },
+  {
+    "id": "CN-JL",
+    "en": ["Changbaishan"],
+    "th": ["ฉางไป๋ซาน"]
+  },
+  {
+    "id": "CN-HL",
+    "en": ["Harbin"],
+    "th": ["ฮาร์บิน"]
+  },
+  {
+    "id": "CN-HL",
+    "en": ["Mohe"],
+    "th": ["โม่เหอ"]
+  },
+  {
+    "id": "CN-NM",
+    "en": ["Hohhot"],
+    "th": ["ฮูฮอต", "ฮูเหอเฮ่าเท่อ"]
+  },
+  {
+    "id": "CN-NM",
+    "en": ["Hulunbuir", "Hailar"],
+    "th": ["ฮูหลุนเป้ยเอ่อร์", "ไห่ลาเอ่อร์"]
+  },
+  {
+    "id": "CN-SN",
+    "en": ["Xi'an"],
+    "th": ["ซีอาน", "ซีอัน"]
+  },
+  {
+    "id": "CN-SN",
+    "en": ["Huashan", "Mount Hua"],
+    "th": ["หัวซาน"]
+  },
+  {
+    "id": "CN-SX",
+    "en": ["Taiyuan"],
+    "th": ["ไท่หยวน"]
+  },
+  {
+    "id": "CN-SX",
+    "en": ["Pingyao"],
+    "th": ["ผิงเหยา"]
+  },
+  {
+    "id": "CN-SX",
+    "en": ["Datong"],
+    "th": ["ต้าถง"]
+  },
+  {
+    "id": "CN-SX",
+    "en": ["Wutaishan"],
+    "th": ["อู่ไถซาน"]
+  },
+  {
+    "id": "CN-HA",
+    "en": ["Zhengzhou"],
+    "th": ["เจิ้งโจว"]
+  },
+  {
+    "id": "CN-HA",
+    "en": ["Luoyang"],
+    "th": ["ลั่วหยาง"]
+  },
+  {
+    "id": "CN-HA",
+    "en": ["Kaifeng"],
+    "th": ["ไคเฟิง"]
+  },
+  {
+    "id": "CN-HA",
+    "en": ["Shaolin", "Dengfeng"],
+    "th": ["เส้าหลิน"]
+  },
+  {
+    "id": "CN-HB",
+    "en": ["Wuhan"],
+    "th": ["อู่ฮั่น"]
+  },
+  {
+    "id": "CN-HB",
+    "en": ["Yichang"],
+    "th": ["อี๋ชาง"]
+  },
+  {
+    "id": "CN-HN",
+    "en": ["Zhangjiajie"],
+    "th": ["จางเจียเจี้ย"]
+  },
+  {
+    "id": "CN-HN",
+    "en": ["Changsha"],
+    "th": ["ฉางซา"]
+  },
+  {
+    "id": "CN-HN",
+    "en": ["Fenghuang"],
+    "th": ["เฟิ่งหวง", "เมืองโบราณฟ่งหวง"]
+  },
+  {
+    "id": "CN-JX",
+    "en": ["Nanchang"],
+    "th": ["หนานชาง"]
+  },
+  {
+    "id": "CN-JX",
+    "en": ["Jingdezhen"],
+    "th": ["จิ่งเต๋อเจิ้น"]
+  },
+  {
+    "id": "CN-JX",
+    "en": ["Wuyuan"],
+    "th": ["อู้หยวน"]
+  },
+  {
+    "id": "CN-GZ",
+    "en": ["Guiyang"],
+    "th": ["กุ้ยหยาง"]
+  },
+  {
+    "id": "CN-GZ",
+    "en": ["Huangguoshu"],
+    "th": ["หวงกั่วซู่"]
+  },
+  {
+    "id": "CN-CQ",
+    "en": ["Wulong"],
+    "th": ["อู่หลง"]
+  },
+  {
+    "id": "CN-GS",
+    "en": ["Lanzhou"],
+    "th": ["หลานโจว"]
+  },
+  {
+    "id": "CN-GS",
+    "en": ["Dunhuang"],
+    "th": ["ตุนหวง"]
+  },
+  {
+    "id": "CN-GS",
+    "en": ["Zhangye"],
+    "th": ["จางเย่"]
+  },
+  {
+    "id": "CN-QH",
+    "en": ["Xining"],
+    "th": ["ซีหนิง"]
+  },
+  {
+    "id": "CN-QH",
+    "en": ["Qinghai Lake"],
+    "th": ["ทะเลสาบชิงไห่"]
+  },
+  {
+    "id": "CN-NX",
+    "en": ["Yinchuan"],
+    "th": ["อิ๋นชวน"]
+  },
+  {
+    "id": "CN-XZ",
+    "en": ["Lhasa"],
+    "th": ["ลาซา"]
+  },
+  {
+    "id": "CN-XZ",
+    "en": ["Shigatse"],
+    "th": ["ชิกัตเซ"]
+  },
+  {
+    "id": "CN-XZ",
+    "en": ["Nyingchi"],
+    "th": ["หลินจือ"]
+  },
+  {
+    "id": "CN-XJ",
+    "en": ["Urumqi"],
+    "th": ["อุรุมชี", "อูรุมชี"]
+  },
+  {
+    "id": "CN-XJ",
+    "en": ["Kashgar"],
+    "th": ["คาชการ์", "คาสือ"]
+  },
+  {
+    "id": "CN-XJ",
+    "en": ["Kanas"],
+    "th": ["คานาส", "คานาสือ"]
+  },
+  {
+    "id": "TH-20",
+    "en": ["Pattaya"],
+    "th": ["พัทยา"]
+  },
+  {
+    "id": "TH-20",
+    "en": ["Si Racha", "Sriracha"],
+    "th": ["ศรีราชา"]
+  },
+  {
+    "id": "TH-20",
+    "en": ["Ko Lan", "Koh Larn"],
+    "th": ["เกาะล้าน"]
+  },
+  {
+    "id": "TH-20",
+    "en": ["Bang Saen"],
+    "th": ["บางแสน"]
+  },
+  {
+    "id": "TH-77",
+    "en": ["Hua Hin"],
+    "th": ["หัวหิน"]
+  },
+  {
+    "id": "TH-77",
+    "en": ["Pran Buri"],
+    "th": ["ปราณบุรี"]
+  },
+  {
+    "id": "TH-76",
+    "en": ["Cha-am"],
+    "th": ["ชะอำ"]
+  },
+  {
+    "id": "TH-84",
+    "en": ["Ko Samui", "Koh Samui"],
+    "th": ["เกาะสมุย", "สมุย"]
+  },
+  {
+    "id": "TH-84",
+    "en": ["Ko Pha-ngan", "Koh Phangan"],
+    "th": ["เกาะพะงัน", "พะงัน"]
+  },
+  {
+    "id": "TH-84",
+    "en": ["Ko Tao", "Koh Tao"],
+    "th": ["เกาะเต่า"]
+  },
+  {
+    "id": "TH-84",
+    "en": ["Khao Sok"],
+    "th": ["เขาสก"]
+  },
+  {
+    "id": "TH-23",
+    "en": ["Ko Chang", "Koh Chang"],
+    "th": ["เกาะช้าง"]
+  },
+  {
+    "id": "TH-23",
+    "en": ["Ko Kut", "Koh Kood"],
+    "th": ["เกาะกูด"]
+  },
+  {
+    "id": "TH-23",
+    "en": ["Ko Mak", "Koh Mak"],
+    "th": ["เกาะหมาก"]
+  },
+  {
+    "id": "TH-21",
+    "en": ["Ko Samet", "Koh Samet"],
+    "th": ["เกาะเสม็ด"]
+  },
+  {
+    "id": "TH-58",
+    "en": ["Pai"],
+    "th": ["ปาย"]
+  },
+  {
+    "id": "TH-81",
+    "en": ["Ko Phi Phi", "Phi Phi"],
+    "th": ["เกาะพีพี", "พีพี"]
+  },
+  {
+    "id": "TH-81",
+    "en": ["Ao Nang"],
+    "th": ["อ่าวนาง"]
+  },
+  {
+    "id": "TH-81",
+    "en": ["Ko Lanta", "Koh Lanta"],
+    "th": ["เกาะลันตา", "ลันตา"]
+  },
+  {
+    "id": "TH-81",
+    "en": ["Railay"],
+    "th": ["ไร่เลย์"]
+  },
+  {
+    "id": "TH-82",
+    "en": ["Khao Lak"],
+    "th": ["เขาหลัก"]
+  },
+  {
+    "id": "TH-82",
+    "en": ["Similan Islands"],
+    "th": ["หมู่เกาะสิมิลัน", "สิมิลัน"]
+  },
+  {
+    "id": "TH-91",
+    "en": ["Ko Lipe", "Koh Lipe"],
+    "th": ["เกาะหลีเป๊ะ", "หลีเป๊ะ"]
+  },
+  {
+    "id": "TH-90",
+    "en": ["Hat Yai"],
+    "th": ["หาดใหญ่"]
+  },
+  {
+    "id": "TH-83",
+    "en": ["Patong"],
+    "th": ["ป่าตอง"]
+  },
+  {
+    "id": "TH-30",
+    "en": ["Khao Yai"],
+    "th": ["เขาใหญ่"]
+  },
+  {
+    "id": "TH-30",
+    "en": ["Korat"],
+    "th": ["โคราช"]
+  },
+  {
+    "id": "TH-19",
+    "en": ["Muak Lek"],
+    "th": ["มวกเหล็ก"]
+  },
+  {
+    "id": "TH-71",
+    "en": ["Sangkhla Buri"],
+    "th": ["สังขละบุรี"]
+  },
+  {
+    "id": "TH-71",
+    "en": ["Erawan Falls"],
+    "th": ["น้ำตกเอราวัณ"]
+  },
+  {
+    "id": "TH-63",
+    "en": ["Mae Sot"],
+    "th": ["แม่สอด"]
+  },
+  {
+    "id": "TH-63",
+    "en": ["Umphang"],
+    "th": ["อุ้มผาง"]
+  },
+  {
+    "id": "TH-50",
+    "en": ["Doi Inthanon"],
+    "th": ["ดอยอินทนนท์"]
+  },
+  {
+    "id": "TH-50",
+    "en": ["Chiang Dao"],
+    "th": ["เชียงดาว"]
+  },
+  {
+    "id": "TH-50",
+    "en": ["Mon Cham"],
+    "th": ["ม่อนแจ่ม"]
+  },
+  {
+    "id": "TH-57",
+    "en": ["Chiang Saen"],
+    "th": ["เชียงแสน"]
+  },
+  {
+    "id": "TH-57",
+    "en": ["Mae Sai"],
+    "th": ["แม่สาย"]
+  },
+  {
+    "id": "TH-57",
+    "en": ["Doi Mae Salong"],
+    "th": ["ดอยแม่สลอง"]
+  },
+  {
+    "id": "TH-55",
+    "en": ["Bo Kluea"],
+    "th": ["บ่อเกลือ"]
+  },
+  {
+    "id": "TH-42",
+    "en": ["Chiang Khan"],
+    "th": ["เชียงคาน"]
+  },
+  {
+    "id": "TH-42",
+    "en": ["Phu Kradueng"],
+    "th": ["ภูกระดึง"]
+  },
+  {
+    "id": "TH-67",
+    "en": ["Khao Kho"],
+    "th": ["เขาค้อ"]
+  },
+  {
+    "id": "TH-64",
+    "en": ["Si Satchanalai"],
+    "th": ["ศรีสัชนาลัย"]
+  },
+  {
+    "id": "TH-70",
+    "en": ["Damnoen Saduak"],
+    "th": ["ดำเนินสะดวก"]
+  },
+  {
+    "id": "TH-70",
+    "en": ["Suan Phueng"],
+    "th": ["สวนผึ้ง"]
+  },
+  {
+    "id": "TH-75",
+    "en": ["Amphawa"],
+    "th": ["อัมพวา"]
+  },
+  {
+    "id": "TH-24",
+    "en": ["Bang Pakong"],
+    "th": ["บางปะกง"]
+  },
+  {
+    "id": "TH-11",
+    "en": ["Bang Pu"],
+    "th": ["บางปู"]
+  },
+  {
+    "id": "TH-85",
+    "en": ["Ko Phayam"],
+    "th": ["เกาะพยาม"]
+  }
+]

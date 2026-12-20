@@ -1,7 +1,15 @@
 import { feature, mesh } from 'topojson-client';
 import type { Topology, GeometryCollection } from 'topojson-specification';
 import type { Feature, FeatureCollection, MultiLineString, Geometry } from 'geojson';
-import { geoConicEqualArea, geoEqualEarth, geoMercator, type GeoProjection } from 'd3-geo';
+import {
+  geoArea,
+  geoBounds,
+  geoCentroid,
+  geoConicEqualArea,
+  geoMercator,
+  type GeoProjection,
+} from 'd3-geo';
+import { geoPatterson } from 'd3-geo-projection';
 import registry from './registry.json';
 
 export interface RegionProps {
@@ -48,11 +56,28 @@ export function loadLevel(file: string): Promise<Level> {
 }
 
 export function makeProjection(entry?: CountryEntry): GeoProjection {
-  if (!entry) return geoEqualEarth();
+  // world: flat Patterson, so far-north/south places stay upright and the map fills a wide screen
+  if (!entry) return geoPatterson();
   if (entry.projection === 'mercator') return geoMercator();
   const params = entry.projectionParams as {
     parallels: [number, number];
     rotate: [number, number];
   };
   return geoConicEqualArea().parallels(params.parallels).rotate(params.rotate);
+}
+
+/**
+ * The part of a region that fits a box: a region crossing the 180° line (New Zealand's Chatham
+ * Islands, Alaska's Aleutians, Russia's Chukotka, Fiji) keeps only the polygons on the side of
+ * its largest one, otherwise its box spans the whole world map. Other regions are unchanged.
+ */
+export function mainPart(f: RegionFeature): RegionFeature {
+  const g = f.geometry;
+  const [[w], [e]] = geoBounds(f);
+  if (g.type !== 'MultiPolygon' || w <= e) return f;
+  const parts = g.coordinates.map((c) => ({ type: 'Polygon' as const, coordinates: c }));
+  const largest = parts.reduce((a, b) => (geoArea(b) > geoArea(a) ? b : a));
+  const east = geoCentroid(largest)[0] >= 0;
+  const kept = parts.filter((p) => geoCentroid(p)[0] >= 0 === east);
+  return { ...f, geometry: { type: 'MultiPolygon', coordinates: kept.map((p) => p.coordinates) } };
 }
