@@ -32,6 +32,7 @@ const norm = (s: string) =>
     .toLocaleLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
+    .replace(/['’\-\s]/g, '') // "xian" finds Xi'an, "chaam" finds Cha-am
     .normalize('NFC');
 
 export interface Alias {
@@ -47,7 +48,13 @@ let aliases: Promise<Alias[]> | undefined;
 
 /** City and tourist-spot names that lead to their province (lazy: only search needs them). */
 export function loadAliases(): Promise<Alias[]> {
-  aliases ??= import('../../lib/geo/aliases.json').then((m) => m.default as Alias[]);
+  aliases ??= import('../../lib/geo/aliases.json').then(
+    (m) => m.default as Alias[],
+    (e) => {
+      aliases = undefined; // retried on the next search
+      throw e;
+    },
+  );
   return aliases;
 }
 

@@ -36,14 +36,15 @@
   };
 
   async function prepare() {
+    if (!aliases.length)
+      loadAliases().then(
+        (a) => (aliases = a),
+        () => {}, // search still works on region names; retried on the next focus
+      );
     if (places.length) return;
     try {
       places = await loadPlaces();
       failed = false;
-      loadAliases().then(
-        (a) => (aliases = a),
-        () => {}, // search still works on region names
-      );
     } catch {
       failed = true; // retried on the next focus
     }
