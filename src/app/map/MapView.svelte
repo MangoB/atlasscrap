@@ -13,7 +13,7 @@
   import { SvelteSet } from 'svelte/reactivity';
   import { THUMB_EDGE } from '../../lib/photos/process';
   import type { Status } from '../../lib/db/schema';
-  import { makeProjection, type CountryEntry, type Level } from '../../lib/geo/load';
+  import { mainPart, makeProjection, type CountryEntry, type Level } from '../../lib/geo/load';
   import { i18n, t } from '../../lib/i18n/index.svelte';
   import type { MapDisplay } from '../../lib/db/services';
   import { maskRect, type Bounds, type MaskRect } from '../../lib/mask/math';
@@ -82,17 +82,26 @@
       : { type: 'Sphere' as const };
     projection.fitWidth(WIDTH - 2 * PAD, subject);
     const path = geoPath(projection);
-    const [[, y0], [, y1]] = path.bounds(subject);
+    // world: the height stops just below the southern tip of the land, so Antarctica is a strip
+    // at the bottom edge (still clickable) instead of a wide band on the flat map
+    const [[, y0], [, y1]] = path.bounds(
+      entry
+        ? subject
+        : {
+            type: 'FeatureCollection',
+            features: level.features.filter((f) => f.properties.id !== 'ATA'),
+          },
+    );
     projection.translate([projection.translate()[0] + PAD, projection.translate()[1] - y0 + PAD]);
     const regions = level.features.map((f) => {
-      const [[bx0, by0], [bx1, by1]] = path.bounds(f);
+      const [[bx0, by0], [bx1, by1]] = path.bounds(mainPart(f));
       const small = Math.max(bx1 - bx0, by1 - by0) < MIN_HIT;
       return {
         id: f.properties.id,
         p: f.properties,
         d: path(f) ?? '',
         small,
-        c: path.centroid(f),
+        c: path.centroid(mainPart(f)),
         b: [
           [bx0, by0],
           [bx1, by1],
@@ -298,7 +307,7 @@
   const fitTransform = (id: string) => {
     const f = level.features.find((x) => x.properties.id === id);
     if (!f) return zoomIdentity;
-    const [[x0, y0], [x1, y1]] = scene.path.bounds(f);
+    const [[x0, y0], [x1, y1]] = scene.path.bounds(mainPart(f));
     const k = Math.min(40, 0.9 / Math.max((x1 - x0) / WIDTH, (y1 - y0) / scene.height));
     return zoomIdentity
       .translate(WIDTH / 2, scene.height / 2)
