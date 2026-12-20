@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { mapHash, parseHash } from '../src/app/router.svelte';
 
 describe('parseHash', () => {
+  it('parses stats routes; an unknown tab is the overview', () => {
+    expect(parseHash('#/stats')).toEqual({ name: 'stats', tab: 'overview' });
+    expect(parseHash('#/stats?tab=timeline')).toEqual({ name: 'stats', tab: 'timeline' });
+    expect(parseHash('#/stats?tab=<script>')).toEqual({ name: 'stats', tab: 'overview' });
+  });
   it('parses map routes', () => {
     expect(parseHash('')).toEqual({ name: 'map', country: null, region: null });
     expect(parseHash('#/map/THA?r=TH-50')).toEqual({

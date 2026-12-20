@@ -37,9 +37,10 @@ export function tripMatches(t: Trip, f: TripFilter): boolean {
 }
 
 /**
- * Region rows as seen through the filter: a place is "been" only through a matching trip
- * (it keeps "lived" when the user set lived). Hand-set places without such a trip, and want,
- * are left out. With no filter the rows are returned unchanged.
+ * Region rows as seen through the filter: a place is "been" through a matching trip (it keeps
+ * "lived" when the user set lived). A place marked visited/lived without any trip counts in the
+ * year it was marked (Mango, 20 Dec 2026), and only when no companion is chosen. Want is left out.
+ * With no filter the rows are returned unchanged.
  */
 export function filteredRows(
   rows: readonly RegionRow[],
@@ -64,6 +65,17 @@ export function filteredRows(
       });
     }
   }
+  // marked by hand, no trip at all: its date is when it was marked
+  // shortcut: updatedAt also moves when a photo is set later; a markedAt field would need schema v2
+  if (f.with === null) {
+    const named = new Set(trips.flatMap((t) => t.regionIds));
+    for (const r of own.values()) {
+      if (!isBeen(r.status) || named.has(r.regionId) || out.has(r.regionId)) continue;
+      const y = markedYear(r);
+      if (!f.years || (y >= f.years[0] && y <= f.years[1]))
+        out.set(r.regionId, { ...r, updatedAt: 0 });
+    }
+  }
   // a country the user set as lived stays lived when a matching trip went to one of its provinces
   const lifted = new Set([...out.values()].map((r) => r.parentId));
   for (const r of own.values())
@@ -72,22 +84,20 @@ export function filteredRows(
   return [...out.values()];
 }
 
-/** Places marked visited/lived that no trip names: they only show under "all years". */
-export function untrippedCount(rows: readonly RegionRow[], trips: readonly Trip[]): number {
-  const named = new Set(trips.flatMap((t) => t.regionIds));
-  let n = 0;
-  for (const r of rows)
-    if (isLive<RegionState>(r) && isBeen(r.status) && !named.has(r.regionId)) n++;
-  return n;
-}
+/** The (local) year a place without trips was marked. */
+export const markedYear = (r: RegionState) => new Date(r.updatedAt).getFullYear();
 
-/** Years that have at least one trip, newest first. */
-export function tripYears(trips: readonly Trip[]): number[] {
+/** Years to filter by: years with trips, and years places without trips were marked; newest first. */
+export function tripYears(trips: readonly Trip[], rows: readonly RegionRow[] = []): number[] {
   const years = new Set<number>();
   for (const t of trips) {
     const [a, b] = tripSpan(t);
     for (let y = a; y <= b; y++) years.add(y);
   }
+  const named = new Set(trips.flatMap((t) => t.regionIds));
+  for (const r of rows)
+    if (isLive<RegionState>(r) && isBeen(r.status) && !named.has(r.regionId))
+      years.add(markedYear(r));
   return [...years].sort((a, b) => b - a);
 }
 
@@ -123,11 +133,14 @@ export interface YearGroup {
   newPlaces: number;
 }
 
-/** Trips grouped by start year, newest first; within a year, newest first (compareTrips). */
-export function groupByYear(trips: readonly Trip[]): YearGroup[] {
+/**
+ * Trips grouped by start year, newest first; within a year, newest first (compareTrips).
+ * "New" places are judged against all trips, so a filter does not make old places new again.
+ */
+export function groupByYear(trips: readonly Trip[], all: readonly Trip[] = trips): YearGroup[] {
   const sorted = [...trips].sort(compareTrips);
   const firstYear = new Map<string, number>();
-  for (const t of sorted.toReversed())
+  for (const t of [...all].sort(compareTrips).toReversed())
     for (const id of t.regionIds) if (!firstYear.has(id)) firstYear.set(id, t.year);
   const groups = new Map<number, YearGroup>();
   for (const t of sorted) {
@@ -135,6 +148,9 @@ export function groupByYear(trips: readonly Trip[]): YearGroup[] {
     g.trips.push(t);
     groups.set(t.year, g);
   }
-  for (const y of firstYear.values()) groups.get(y)!.newPlaces++;
+  for (const y of firstYear.values()) {
+    const g = groups.get(y);
+    if (g) g.newPlaces++;
+  }
   return [...groups.values()];
 }

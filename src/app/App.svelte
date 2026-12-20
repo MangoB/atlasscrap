@@ -19,6 +19,7 @@
   });
   // settings carries the zip library: loaded only when opened
   const settingsPage = () => import('./settings/SettingsPage.svelte');
+  const statsPage = () => import('./stats/StatsPage.svelte');
   import Toasts from './components/Toasts.svelte';
   import { router } from './router.svelte';
 </script>
@@ -31,6 +32,13 @@
     {#key router.route.id ?? `new:${router.visit}`}
       <TripPage id={router.route.id} regions={router.route.regions} />
     {/key}
+  {:else if router.route.name === 'stats'}
+    {#await statsPage() then { default: StatsPage }}
+      <StatsPage tab={router.route.tab} />
+    {:catch}
+      <TopBar />
+      <p class="load-failed" role="alert">{t('common.loadFailed')}</p>
+    {/await}
   {:else}
     {#await settingsPage() then { default: SettingsPage }}
       <SettingsPage />

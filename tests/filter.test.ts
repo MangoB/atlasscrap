@@ -8,15 +8,15 @@ import {
   rankCompanions,
   tripMatches,
   tripYears,
-  untrippedCount,
 } from '../src/lib/stats/filter';
 import { countCountry, countWorld, indexStatuses } from '../src/lib/stats/status';
 
-const r = (regionId: string, status: Status): RegionRow => ({
+const MARKED_2021 = new Date(2021, 5, 1).getTime();
+const r = (regionId: string, status: Status, updatedAt = MARKED_2021): RegionRow => ({
   regionId,
   parentId: parentOf(regionId),
   status,
-  updatedAt: 1,
+  updatedAt,
 });
 let n = 0;
 const trip = (
@@ -71,7 +71,7 @@ describe('filteredRows', () => {
     expect(idx.own('TH-50')).toBe('lived');
     expect(idx.own('JPN')).toBe('visited');
     expect(idx.own('TH-10')).toBe('none'); // other year
-    expect(idx.own('FRA')).toBe('none'); // hand-set, no trip
+    expect(idx.own('FRA')).toBe('none'); // marked by hand in 2021, no trip
     expect(idx.own('ITA')).toBe('none'); // want ignores filters on the map
     expect(idx.effective('THA')).toBe('lived'); // province lifts its country
     expect(countWorld(idx)).toEqual({ countries: 2, otherTerritories: 0, want: 0 });
@@ -113,8 +113,13 @@ describe('filteredRows', () => {
     expect(indexStatuses(out).own('KOR')).toBe('visited'); // deleted row = never set; the trip counts
     expect(countWorld(indexStatuses(out)).countries).toBe(2); // XX-99 is not on any map
   });
-  it('counts hand-set places without a trip', () => {
-    expect(untrippedCount(rows, trips)).toBe(1); // FRA
+  it('a place marked without a trip counts in the year it was marked, not under a companion', () => {
+    const in2021 = indexStatuses(filteredRows(rows, trips, { years: [2021, 2021], with: null }));
+    expect(in2021.own('FRA')).toBe('visited');
+    expect(in2021.own('TH-50')).toBe('none'); // it has a trip (2024): the trip decides
+    const withPloy = indexStatuses(filteredRows(rows, trips, { years: null, with: 'ploy' }));
+    expect(withPloy.own('FRA')).toBe('none');
+    expect(tripYears(trips, rows)).toEqual([2024, 2023, 2021]);
   });
 });
 
@@ -149,6 +154,9 @@ describe('tripYears / rankCompanions / groupByYear', () => {
       [2024, 2, 2],
       [2023, 1, 2],
     ]);
+    // a filter (here: 2024 only) does not make places seen earlier new again
+    const all = [trip('2023-05', ['JPN']), trip('2024', ['JPN', 'ITA'])];
+    expect(groupByYear([all[1]], all).map((x) => x.newPlaces)).toEqual([1]);
     // within a year, a partial date sorts as its earliest day: 2024-02-01 before 2024 (= 2024-01-01)
     expect(g[0].trips[0].startDate).toBe('2024-02-01');
   });
