@@ -468,9 +468,12 @@
 
   /** Moves the camera only when a place is outside the view (zoomed in). */
   function reveal(id: string) {
-    const at = stampPoint(id); // Okinawa itself is far off the frame: its inset copy is what to show
-    if (!at || !z) return;
-    const [cx, cy] = at;
+    const r = scene.regions.find((x) => x.id === id);
+    if (!r || !z) return;
+    let cx = (r.b[0][0] + r.b[1][0]) / 2;
+    let cy = (r.b[0][1] + r.b[1][1]) / 2;
+    // Okinawa itself is off the frame even at 1x: its inset copy is what to show
+    if (cx < 0 || cx > WIDTH || cy < 0 || cy > scene.height) [cx, cy] = stampPoint(id) ?? [cx, cy];
     const [x, y] = zoomTransform(svg).apply([cx, cy]);
     if (x < 0 || x > WIDTH || y < 0 || y > scene.height) z.translateTo(select(svg), cx, cy);
   }
