@@ -351,7 +351,7 @@
   async function dropGone() {
     const found = await db.photos.bulkGet(items.map((it) => it.photo.id)).catch(() => []);
     items = items.filter((_, i) => isLive<Photo>(found[i]));
-    active = 0;
+    activate(0); // also hands its position to the zoom behaviour
     adding = false;
     if (items.length) toStage();
     else step = 'pick';
