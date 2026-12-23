@@ -6,6 +6,7 @@
   import { i18n, setLocale, t } from '../../lib/i18n/index.svelte';
   import { prefs, setEra } from '../prefs.svelte';
   import BackupSection from './BackupSection.svelte';
+  import DriveSection from './DriveSection.svelte';
   import InstallSection from './InstallSection.svelte';
   import StorageSection from './StorageSection.svelte';
 
@@ -86,6 +87,7 @@
   </section>
 
   <BackupSection bind:this={backup} />
+  <DriveSection onrestore={(file) => backup.importFile(file)} />
   <InstallSection />
   <StorageSection />
 

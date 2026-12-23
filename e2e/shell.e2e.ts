@@ -11,11 +11,11 @@ test('serves security headers', async ({ request }) => {
   );
   expect(csp).toEqual({
     'default-src': "'none'",
-    'script-src': "'self' 'wasm-unsafe-eval'",
+    'script-src': "'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client",
     'style-src': "'self'",
     'img-src': "'self' blob:",
     'font-src': "'self'",
-    'connect-src': "'self'",
+    'connect-src': "'self' https://www.googleapis.com",
     'worker-src': "'self'",
     'manifest-src': "'self'",
     'base-uri': "'none'",

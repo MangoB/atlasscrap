@@ -20,15 +20,46 @@
       <ul>
         <li>สถานที่ที่คุณทำเครื่องหมาย ทริป วันที่ บันทึก ชื่อเพื่อนร่วมทาง รูป และการตั้งค่า</li>
         <li>
-          ทั้งหมดเก็บในพื้นที่ของเบราว์เซอร์บนเครื่องนี้เท่านั้น รูปถูกย่อและตัดข้อมูลแฝง เช่น พิกัด GPS ออกก่อนเก็บ
-          เก็บไว้เฉพาะวันเวลาที่ถ่าย
+          ทั้งหมดเก็บในพื้นที่ของเบราว์เซอร์บนเครื่องนี้ (เว้นแต่คุณส่งออก แชร์ หรือแบ็กอัปขึ้น Drive) รูปถูกย่อและตัดข้อมูลแฝง
+          เช่น พิกัด GPS ออกก่อนเก็บ เก็บไว้เฉพาะวันเวลาที่ถ่าย
         </li>
         <li>ไฟล์ของแอปและแผนที่ถูกเก็บไว้ในเครื่องด้วย เพื่อให้เปิดได้แบบออฟไลน์</li>
       </ul>
       <h2>สิ่งที่แอปไม่ทำ</h2>
       <ul>
         <li>ไม่มีบัญชีผู้ใช้ ไม่มีโฆษณา ไม่มีคุกกี้ติดตาม และไม่มีระบบเก็บสถิติการใช้งาน</li>
-        <li>ไม่ส่ง ไม่ขาย และไม่แบ่งปันข้อมูลของคุณให้ใคร</li>
+        <li>
+          ไม่ขายและไม่แบ่งปันข้อมูลของคุณให้ใคร ข้อมูลออกจากเครื่องเมื่อคุณส่งออก แชร์ หรือใช้ Google Drive เท่านั้น
+        </li>
+      </ul>
+      <h2>Google Drive (เลือกใช้หรือไม่ก็ได้)</h2>
+      <ul>
+        <li>แอปติดต่อ Google เมื่อคุณกดใช้ Google Drive ในหน้าตั้งค่าเท่านั้น</li>
+        <li>
+          แอปขอสิทธิ์ <code>drive.file</code> ซึ่งเห็นและจัดการได้เฉพาะไฟล์ที่แอปนี้สร้าง ไม่เห็นไฟล์อื่นใน Drive ของคุณ
+          ใช้เพื่ออัปโหลด แสดงรายการ ดาวน์โหลด และย้ายแบ็กอัปเก่าไปถังขยะ
+        </li>
+        <li>
+          ไฟล์แบ็กอัปส่งจากเบราว์เซอร์ของคุณไปยัง Drive ของคุณโดยตรง ผู้พัฒนาไม่ได้รับไฟล์ ชื่อ อีเมล หรือรหัสผ่านของคุณ
+        </li>
+        <li>แต่ละไฟล์มีรหัสสุ่มของเบราว์เซอร์นี้กำกับ เพื่อให้รู้ว่าชุดไหนมาจากเบราว์เซอร์ใด</li>
+        <li>สิทธิ์ชั่วคราวจาก Google อยู่ในหน่วยความจำของหน้าเว็บ และหายไปเมื่อปิดหน้า</li>
+        <li>
+          ยกเลิกสิทธิ์ได้ที่
+          <a href="https://myaccount.google.com/connections" rel="noopener noreferrer"
+            >บัญชี Google ของคุณ</a
+          >
+          และลบไฟล์แบ็กอัปได้ใน Drive
+        </li>
+        <li>
+          การใช้ข้อมูลจาก Google API เป็นไปตาม
+          <a
+            href="https://developers.google.com/terms/api-services-user-data-policy"
+            rel="noopener noreferrer"
+            >Google API Services User Data Policy</a
+          >
+          รวมถึงข้อกำหนด Limited Use
+        </li>
       </ul>
       <h2>ผู้ให้บริการโฮสต์</h2>
       <p>
@@ -67,16 +98,53 @@
         <ul>
           <li>The places you mark, trips, dates, notes, companions' names, photos and settings.</li>
           <li>
-            All of it stays in this browser's storage on this device. Photos are made smaller, and
-            hidden data such as GPS coordinates is removed before they are stored; only the date and
-            time taken is kept.
+            All of it stays in this browser's storage on this device unless you export, share or
+            back it up. Photos are made smaller, and hidden data such as GPS coordinates is removed
+            before they are stored; only the date and time taken is kept.
           </li>
           <li>The app's own files and maps are kept too, so that it opens offline.</li>
         </ul>
         <h2>What the app does not do</h2>
         <ul>
           <li>No accounts, no ads, no tracking cookies and no usage analytics.</li>
-          <li>It does not send, sell or share your data with anyone.</li>
+          <li>
+            It does not sell your data or share it with anyone. Your data leaves the device only
+            when you export it, share it or use Google Drive.
+          </li>
+        </ul>
+        <h2>Google Drive (optional)</h2>
+        <ul>
+          <li>The app contacts Google only when you choose to use Google Drive in Settings.</li>
+          <li>
+            It asks for the <code>drive.file</code> permission, which covers only files this app
+            created; it cannot see anything else in your Drive. It is used to upload, list and
+            download backups, and to move old ones to the trash.
+          </li>
+          <li>
+            Backup files go straight from your browser to your own Drive. The developer never
+            receives the files, your name, your email or your password.
+          </li>
+          <li>
+            Each file carries a random id for this browser, to tell which browser it came from.
+          </li>
+          <li>
+            Google's temporary permission is held in the page's memory and is gone when you close
+            it.
+          </li>
+          <li>
+            Withdraw the permission in
+            <a href="https://myaccount.google.com/connections" rel="noopener noreferrer"
+              >your Google Account</a
+            >, and delete the backup files in Drive.
+          </li>
+          <li>
+            AtlasScrap's use of information received from Google APIs adheres to the
+            <a
+              href="https://developers.google.com/terms/api-services-user-data-policy"
+              rel="noopener noreferrer"
+              >Google API Services User Data Policy</a
+            >, including the Limited Use requirements.
+          </li>
         </ul>
         <h2>Hosting</h2>
         <p>

@@ -49,6 +49,7 @@
     bottom: var(--space-5);
     transform: translateX(-50%);
     display: grid;
+    grid-template-columns: minmax(0, 1fr); /* a long toast wraps, it never leaves the screen */
     gap: var(--space-2);
     z-index: 30;
   }
@@ -69,6 +70,7 @@
   }
   .toast > span {
     flex: 1;
+    min-width: 0;
   }
   .close {
     display: grid;

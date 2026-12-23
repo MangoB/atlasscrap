@@ -31,15 +31,20 @@ export interface ExportOptions {
   db?: AtlasDb;
   signal?: AbortSignal;
   onProgress?: (done: number, total: number) => void;
+  /** Gets the time this backup covers. Default: noted at once as the last backup (for the reminder). */
+  record?: (coversUntil: number) => unknown;
 }
+
+export const noteBackup = (at: number, db = defaultDb) =>
+  db.settings.put({ key: LAST_BACKUP_KEY, value: at });
 
 /**
  * Streams the backup into `out` (e.g. a file from showSaveFilePicker), or returns it as a Blob when `out`
- * is omitted. Records the time in the device settings for the backup reminder.
+ * is omitted.
  */
 export async function exportBackup(
   out?: WritableStream<Uint8Array>,
-  { db = defaultDb, signal, onProgress }: ExportOptions = {},
+  { db = defaultDb, signal, onProgress, record = (at) => noteBackup(at, db) }: ExportOptions = {},
 ): Promise<Blob | undefined> {
   const startedAt = Date.now(); // before the read: later edits are not in this backup
   // one read transaction: rows and photo files from the same moment (blobs are handles, not bytes)
@@ -112,7 +117,7 @@ export async function exportBackup(
     }
     const result = await zip.close();
     // newest row at least: with a clock set back, rows can be "newer" than the export
-    await db.settings.put({ key: LAST_BACKUP_KEY, value: Math.max(startedAt, newest) });
+    await record(Math.max(startedAt, newest));
     return out ? undefined : (result as Blob);
   } catch (e) {
     if (out) await out.abort(e).catch(() => {});

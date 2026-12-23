@@ -7,8 +7,8 @@
   import { backupFileName } from '../../lib/backup/format';
   import { db } from '../../lib/db/schema';
   import { live } from '../../lib/db/live.svelte';
-  import { i18n, t } from '../../lib/i18n/index.svelte';
-  import { prefs } from '../prefs.svelte';
+  import { t } from '../../lib/i18n/index.svelte';
+  import { formatWhen } from './when';
   import { createImporter } from './importer';
   import { ensurePersisted } from '../storage';
   import { LAST_IMPORT_KEY } from '../../lib/backup/reminder';
@@ -22,12 +22,6 @@
     () => 0,
     () => db.settings.get(LAST_BACKUP_KEY),
   );
-
-  const when = (ms: number) =>
-    new Intl.DateTimeFormat(
-      i18n.locale === 'th' ? (prefs.era === 'be' ? 'th-TH' : 'th-TH-u-ca-gregory') : 'en-GB',
-      { dateStyle: 'long', timeStyle: 'short' },
-    ).format(ms);
 
   // ---- export (AC-B1)
   let exporting = $state<{ done: number; total: number } | null>(null);
@@ -94,7 +88,12 @@
   async function pick(e: Event & { currentTarget: HTMLInputElement }) {
     const file = e.currentTarget.files?.[0];
     e.currentTarget.value = '';
-    if (!file) return;
+    if (file) await importFile(file);
+  }
+  /** Reads a backup file and shows what it holds; the user then chooses merge or replace.
+   * False: another file is being read or imported. */
+  export async function importFile(file: File): Promise<boolean> {
+    if (reading || importing) return false;
     await importer?.cancel();
     importMsg = importErr = '';
     summary = null;
@@ -111,6 +110,7 @@
     } finally {
       reading = null;
     }
+    return true;
   }
   const CODES = [
     'not-zip',
@@ -166,7 +166,8 @@
   // a reload during an earlier import can leave staged photos behind
   onMount(() => void discardStaged().catch(() => {}));
   let summaryEl: HTMLElement | undefined = $state();
-  $effect(() => summaryEl?.focus()); // the next step is here: move there (and screen readers read it)
+  let errorEl: HTMLElement | undefined = $state();
+  $effect(() => (summaryEl ?? errorEl)?.focus()); // the next step is here: move there (and screen readers read it)
 
   const pct = (p: { done: number; total: number }) => (p.total ? p.done / p.total : undefined);
 </script>
@@ -176,7 +177,7 @@
   <p class="hint">{t('backup.intro')}</p>
   <p class="hint">
     {last.current
-      ? t('backup.last', { when: when(last.current.value as number) })
+      ? t('backup.last', { when: formatWhen(last.current.value as number) })
       : t('backup.never')}
   </p>
 
@@ -225,7 +226,7 @@
           trips: summary.trips,
           photos: summary.photos,
           regions: summary.regions,
-          when: when(summary.exportedAt),
+          when: formatWhen(summary.exportedAt),
         })}
       </p>
       <fieldset>
@@ -252,7 +253,9 @@
     </div>
   {/if}
   <p role="status" class="msg">{importing ? t('backup.applying') : importMsg}</p>
-  {#if importErr}<p role="alert" class="error">{importErr}</p>{/if}
+  {#if importErr}<p role="alert" class="error" tabindex="-1" bind:this={errorEl}>
+      {importErr}
+    </p>{/if}
 </section>
 
 <dialog bind:this={confirm} aria-labelledby="replace-title">
@@ -306,6 +309,7 @@
     gap: var(--space-2);
   }
   label.btn {
+    position: relative; /* holds the hidden input: else it stretches the page */
     cursor: pointer;
   }
   label.btn:focus-within {
