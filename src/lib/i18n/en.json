@@ -227,7 +227,7 @@
   "picker.empty": "This place's trips have no photos yet",
   "picker.alt": "Photo {n} from {trip}",
   "editor.title": "Adjust photo · {place}",
-  "editor.back": "Choose another photo",
+  "editor.back": "Other photo",
   "editor.hint": "Drag to move · mouse wheel or pinch to zoom",
   "editor.keys": "arrow keys, +/− zoom, [ ] rotate, 0 resets",
   "editor.zoom": "Zoom",
