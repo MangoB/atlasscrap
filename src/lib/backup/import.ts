@@ -56,7 +56,9 @@ export class ImportError extends Error {
 
 /** Older backups are upgraded step by step: MIGRATIONS[n] turns version n data into n + 1. */
 type Data = { regions: unknown; trips: unknown; photos: unknown };
-const MIGRATIONS: Record<number, (d: Data) => Data> = {};
+const MIGRATIONS: Record<number, (d: Data) => Data> = {
+  1: (d) => d, // 2 adds mask.collage; every version 1 row is still valid
+};
 
 export interface Staged {
   regions: RegionRow[];

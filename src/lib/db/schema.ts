@@ -18,12 +18,20 @@ export interface RegionState {
   updatedAt: number;
 }
 
-export interface RegionMask {
+/** One photo in a place's shape; the numbers are explained in lib/mask/math.ts. */
+export interface RegionPhoto {
   photoId: string;
   offsetX: number;
   offsetY: number;
   scale: number;
   rotation?: number;
+}
+
+export type CollageLayout = 'cols' | 'rows' | 'grid';
+
+/** The first photo, plus up to three more (Phase 5). Read and built with lib/mask/photos.ts. */
+export interface RegionMask extends RegionPhoto {
+  collage?: { layout: CollageLayout; more: RegionPhoto[] };
 }
 
 export interface Trip {

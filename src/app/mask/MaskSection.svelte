@@ -5,7 +5,9 @@
   import { clearMask, setMask } from '../../lib/db/services';
   import type { CountryEntry, RegionFeature } from '../../lib/geo/load';
   import { t } from '../../lib/i18n/index.svelte';
+  import { pieces } from '../../lib/mask/collage';
   import { maskRect } from '../../lib/mask/math';
+  import { MAX_PHOTOS, photosOf, toMask } from '../../lib/mask/photos';
   import { fitShape } from '../../lib/mask/shape';
   import { showToast } from '../components/toast.svelte';
   import { photoSrc } from '../photos/photoSrc';
@@ -26,21 +28,32 @@
     async () => {
       const row = await db.regions.get(regionId);
       const mask = isLive<RegionState>(row) ? row.mask : undefined;
-      const photo = mask ? await db.photos.get(mask.photoId) : undefined;
-      return { mask, photo: isLive<Photo>(photo) ? photo : undefined };
+      const found = await db.photos.bulkGet(mask ? photosOf(mask).map((m) => m.photoId) : []);
+      return { mask, photos: found.filter((p): p is Photo => isLive<Photo>(p)) };
     },
   );
   const mask = $derived(data.current?.mask);
-  const photo = $derived(data.current?.photo);
+  const photos = $derived(data.current?.photos ?? []);
   const P = 112;
   const shape = $derived(fitShape(entry, feature, P, 4));
-  const rect = $derived(
-    mask && photo ? maskRect(shape.b, { w: photo.width, h: photo.height }, mask) : null,
-  );
+  // missing photos are left out, as on the map
+  const shown = $derived.by(() => {
+    const list = (mask ? photosOf(mask) : []).flatMap((m) => {
+      const p = photos.find((x) => x.id === m.photoId);
+      return p ? [{ m, p }] : [];
+    });
+    const parts =
+      list.length > 1 ? pieces(shape.rings, mask?.collage?.layout ?? 'grid', list.length) : [shape];
+    return list.map(({ m, p }, i) => ({
+      m,
+      d: parts[i].d,
+      rect: maskRect(parts[i].b, { w: p.width, h: p.height }, m),
+    }));
+  });
 
-  let open = $state<'pick' | 'edit' | null>(null);
+  let open = $state<'pick' | 'add' | 'edit' | null>(null);
   let opener: HTMLElement | null = null;
-  function show(step: 'pick' | 'edit', e: MouseEvent) {
+  function show(step: 'pick' | 'add' | 'edit', e: MouseEvent) {
     opener = e.currentTarget as HTMLElement;
     open = step;
   }
@@ -64,14 +77,22 @@
 
   let confirm: HTMLDialogElement;
   async function remove() {
-    if (photo && !photo.tripId) return confirm.showModal(); // deleted with it: ask first
+    if (photos.some((p) => !p.tripId)) return confirm.showModal(); // deleted with it: ask first
+    const had = photos;
     const before = await clearMask(regionId).catch(() => undefined);
     refocus = !!before; // only once it really left
-    if (!before || !photo) return; // a missing photo: nothing to undo
+    // a photo already missing before cannot come back; the others can
+    const undo =
+      before &&
+      toMask(
+        photosOf(before).filter((m) => had.some((p) => p.id === m.photoId)),
+        before.collage?.layout,
+      );
+    if (!undo) return;
     showToast(t('mask.removed', { place }), {
       label: t('common.undo'),
       run: () =>
-        setMask(regionId, before).then(
+        setMask(regionId, undo).then(
           () => {},
           () => showToast(t('mask.failed')),
         ),
@@ -91,40 +112,43 @@
   {#if data.current && !allowed}
     <!-- the photo is kept, only hidden: changing the status back shows it again -->
     <p class="none" role="status">
-      {t(!mask ? 'mask.needsVisit' : photo ? 'mask.hiddenByStatus' : 'mask.missing')}
+      {t(!mask ? 'mask.needsVisit' : photos.length ? 'mask.hiddenByStatus' : 'mask.missing')}
     </p>
     {#if mask}<button class="btn choose" onclick={remove}>{t('mask.remove')}</button>{/if}
   {:else if data.current}
-    {#if mask && photo}
+    {#if mask && photos.length}
       <svg
         class="preview"
         viewBox="0 0 {P} {P}"
         role="img"
         aria-label={t('mask.preview', { place })}
       >
-        <clipPath id="{uid}-c"><path d={shape.d} /></clipPath>
-        {#if rect}
-          <g clip-path="url(#{uid}-c)">
-            {#key photo.id}
+        {#each shown as { m, d, rect }, i (`${i}/${m.photoId}`)}
+          {#if rect}
+            <clipPath id="{uid}-c{i}"><path {d} /></clipPath>
+            <g clip-path="url(#{uid}-c{i})">
               <image
                 x={rect.x}
                 y={rect.y}
                 width={rect.w}
                 height={rect.h}
                 preserveAspectRatio="none"
-                transform={mask.rotation
-                  ? `rotate(${mask.rotation} ${rect.cx} ${rect.cy})`
-                  : undefined}
-                {@attach photoSrc(photo.id, 'thumb')}
+                transform={m.rotation ? `rotate(${m.rotation} ${rect.cx} ${rect.cy})` : undefined}
+                {@attach photoSrc(m.photoId, 'thumb')}
               />
-            {/key}
-          </g>
-        {/if}
+            </g>
+          {/if}
+        {/each}
         <path class="edge" d={shape.d} />
       </svg>
       <div class="buttons">
         <button class="btn" onclick={(e) => show('edit', e)}>{t('mask.adjust')}</button>
-        <button class="btn" onclick={(e) => show('pick', e)}>{t('mask.change')}</button>
+        {#if shown.length < 2}
+          <button class="btn" onclick={(e) => show('pick', e)}>{t('mask.change')}</button>
+        {/if}
+        {#if shown.length < MAX_PHOTOS}
+          <button class="btn" onclick={(e) => show('add', e)}>{t('mask.add')}</button>
+        {/if}
         <button class="btn" onclick={remove}>{t('mask.remove')}</button>
       </div>
     {:else if mask}
@@ -149,7 +173,7 @@
     {feature}
     {entry}
     current={mask}
-    start={open === 'edit' && photo ? 'edit' : 'pick'}
+    start={photos.length ? open : 'pick'}
     onclose={closed}
   />
 {/if}

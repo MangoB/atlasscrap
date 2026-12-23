@@ -274,7 +274,7 @@ File
 
 ```
 atlasscrap-backup-2026-12-14.zip
-├─ manifest.json        { app: 'atlasscrap', schemaVersion: 1, exportedAt, counts, appVersion }
+├─ manifest.json        { app: 'atlasscrap', schemaVersion: 2, exportedAt, counts, appVersion }
 ├─ data/regions.json
 ├─ data/trips.json
 ├─ data/photos.json

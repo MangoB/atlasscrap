@@ -4,7 +4,9 @@
 import { geoPath } from 'd3-geo';
 import type { Status } from '../db/schema';
 import { mainPart, makeProjection, type CountryEntry, type RegionFeature } from '../geo/load';
-import { maskRect, type MaskPose } from '../mask/math';
+import { pieces, ringsOf } from '../mask/collage';
+import type { PlacePhotos } from '../mask/photos';
+import { maskRect, type Bounds } from '../mask/math';
 import { isBeen } from '../stats/status';
 
 export type ShareSize = 'story' | 'square';
@@ -38,7 +40,7 @@ export interface MapArt {
   entry?: CountryEntry;
   status: (id: string) => Status;
   /** Photos in shapes, already limited to places shown as been there. */
-  masks: Map<string, { photoId: string; pose: MaskPose; w: number; h: number }>;
+  masks: Map<string, PlacePhotos>;
 }
 
 export interface ShareScene {
@@ -228,28 +230,37 @@ async function drawMap(
   if (opts.photos !== false)
     for (const s of shapes) {
       const id = s.f.properties.id;
-      const m = map.masks.get(id);
-      if (!m || !isBeen(map.status(id))) continue;
-      const blob = await scene.photo(m.photoId);
-      check(scene);
-      if (!blob) continue; // a missing file keeps the colour
-      const full = path.bounds(s.f);
-      const wide = full[1][0] - full[0][0] > half;
-      const rect = maskRect(wide ? path.bounds(mainPart(s.f)) : full, m, m.pose);
-      if (!rect) continue;
-      const bmp = await createImageBitmap(blob).catch(() => null);
-      if (!bmp) continue;
-      if (scene.alive && !scene.alive()) {
+      const place = map.masks.get(id);
+      if (!place || !isBeen(map.status(id))) continue;
+      const full = path.bounds(s.f) as Bounds;
+      const main = full[1][0] - full[0][0] > half ? mainPart(s.f) : s.f;
+      const n = place.photos.length;
+      const parts =
+        n > 1
+          ? pieces(ringsOf(projection, main), place.layout ?? 'grid', n).map((q) => ({
+              p: new Path2D(q.d),
+              b: q.b,
+            }))
+          : [{ p: s.p, b: main === s.f ? full : (path.bounds(main) as Bounds) }];
+      for (const [i, m] of place.photos.entries()) {
+        const rect = maskRect(parts[i].b, m, m);
+        if (!rect) continue;
+        const blob = await scene.photo(m.photoId);
+        check(scene);
+        const bmp = blob && (await createImageBitmap(blob).catch(() => null));
+        if (!bmp) continue; // a missing file keeps the colour
+        if (scene.alive && !scene.alive()) {
+          bmp.close();
+          throw new Stale();
+        }
+        ctx.save();
+        ctx.clip(parts[i].p);
+        ctx.translate(rect.cx, rect.cy);
+        ctx.rotate(((m.rotation ?? 0) * Math.PI) / 180);
+        ctx.drawImage(bmp, -rect.w / 2, -rect.h / 2, rect.w, rect.h);
+        ctx.restore();
         bmp.close();
-        throw new Stale();
       }
-      ctx.save();
-      ctx.clip(s.p);
-      ctx.translate(rect.cx, rect.cy);
-      ctx.rotate(((m.pose.rotation ?? 0) * Math.PI) / 180);
-      ctx.drawImage(bmp, -rect.w / 2, -rect.h / 2, rect.w, rect.h);
-      ctx.restore();
-      bmp.close();
     }
   ctx.strokeStyle = map.entry ? c.border : c.countryBorder;
   ctx.lineWidth = map.entry ? 1.5 : 1;

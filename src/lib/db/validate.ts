@@ -3,6 +3,7 @@
 import * as v from 'valibot';
 import { checkTripDates, localToday, parsePartial } from '../dates';
 import { isRegionId, parentOf } from '../geo/regions';
+import { MAX_PHOTOS } from '../mask/photos';
 import { LIMITS, normalizeCompanions } from '../trips';
 
 const DAY = 86_400_000;
@@ -50,6 +51,14 @@ export function rowSchemas(now = Date.now()) {
       [P in K]: typeof id;
     } & { updatedAt: typeof time; deleted: v.LiteralSchema<true, undefined> });
 
+  const inShape = {
+    photoId: uuid,
+    // in widths/heights of the piece: a zoomed photo in a thin one can be far off (2,195 measured)
+    offsetX: v.pipe(v.number(), v.minValue(-10_000), v.maxValue(10_000)),
+    offsetY: v.pipe(v.number(), v.minValue(-10_000), v.maxValue(10_000)),
+    scale: v.pipe(v.number(), v.minValue(0.01), v.maxValue(100)),
+    rotation: v.optional(v.pipe(v.number(), v.minValue(-360), v.maxValue(360))),
+  };
   const region = v.pipe(
     v.strictObject({
       regionId,
@@ -59,12 +68,17 @@ export function rowSchemas(now = Date.now()) {
       color: v.optional(v.pipe(v.string(), v.regex(/^#[0-9a-fA-F]{6}$/))),
       mask: v.optional(
         v.strictObject({
-          photoId: uuid,
-          // in widths/heights of the shape: a zoomed photo in a thin one can be far off (2,195 measured)
-          offsetX: v.pipe(v.number(), v.minValue(-10_000), v.maxValue(10_000)),
-          offsetY: v.pipe(v.number(), v.minValue(-10_000), v.maxValue(10_000)),
-          scale: v.pipe(v.number(), v.minValue(0.01), v.maxValue(100)),
-          rotation: v.optional(v.pipe(v.number(), v.minValue(-360), v.maxValue(360))),
+          ...inShape,
+          collage: v.optional(
+            v.strictObject({
+              layout: v.picklist(['cols', 'rows', 'grid']),
+              more: v.pipe(
+                v.array(v.strictObject(inShape)),
+                v.minLength(1),
+                v.maxLength(MAX_PHOTOS - 1),
+              ),
+            }),
+          ),
         }),
       ),
       updatedAt: time,
