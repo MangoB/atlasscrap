@@ -168,7 +168,7 @@
       }
     });
 
-  const size = (n: number) => `${Math.max(0.1, n / 1024 / 1024).toFixed(1)} MB`;
+  const size = (n: number) => `${(n && Math.max(0.1, n / 1024 / 1024)).toFixed(1)} MB`;
 </script>
 
 <svelte:window onbeforeunload={(e) => progress && e.preventDefault()} />
