@@ -12,10 +12,11 @@ import { navigate } from './router.svelte';
 
 export const SEEN_KEY = 'badgesSeen'; // { seenAt, tiers: { [id]: tier } }
 
-export const badges = $state<{ list: BadgeState[] | undefined; unseen: boolean }>({
-  list: undefined,
-  unseen: false,
-});
+export const badges = $state<{
+  list: BadgeState[] | undefined;
+  unseen: boolean;
+  at: Record<string, number>; // when each tier was earned (tierKey), where known
+}>({ list: undefined, unseen: false, at: {} });
 let known: Seen | undefined;
 
 /** The stamp book was opened: the dot on Stats goes away. */
@@ -86,6 +87,7 @@ export function watchBadges() {
       known = seen ?? known; // re-read each time: another tab may have announced it already
       const step = decideBadges(list, known, importedAt, Date.now());
       badges.unseen = !!(step?.save ?? known)?.unseen;
+      badges.at = (step?.save ?? known)?.at ?? {};
       if (!step) return;
       if (step.announce.length) announce(step.announce);
       known = step.save;

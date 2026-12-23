@@ -18,7 +18,7 @@
   onfocusout={() => pauseToasts(false)}
 >
   {#each toasts.list as toast (toast.id)}
-    <div class="toast" class:cheer={toast.key && CHEER.has(toast.key)}>
+    <div class={['toast', { cheer: toast.key && CHEER.has(toast.key) }]}>
       {#if toast.key && CHEER.has(toast.key)}<Mascot variant="wow" size={40} />{/if}
       <span>{toast.message}</span>
       {#if toast.action}

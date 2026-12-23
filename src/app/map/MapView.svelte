@@ -608,7 +608,7 @@
     viewBox="0 0 {WIDTH} {scene.height}"
     role="group"
     aria-label={label}
-    class:morphing
+    class={{ morphing }}
     {onpointerover}
     {onpointermove}
     onpointerleave={() => (tip = null)}
@@ -637,8 +637,7 @@
       {#if scene.sphere}<path class="sphere" d={scene.sphere} />{/if}
       {#each scene.regions as r (r.id)}
         <path
-          class="region {fillOf(r.id)}"
-          class:selected={r.id === selected}
+          class={['region', fillOf(r.id), { selected: r.id === selected }]}
           d={r.d}
           data-id={r.id}
           role="button"
@@ -650,15 +649,15 @@
       {#if display !== 'color'}
         <g class="masks" aria-hidden="true">
           {#each scene.regions as r, i (r.id)}
-            {@const m = maskOf(r.id)}
-            {@const rect = m && rectOf(m, r.b)}
+            {const m = $derived(maskOf(r.id))}
+            {const rect = $derived(m && rectOf(m, r.b))}
             {#if m && rect}
               {@render masked(`${uid}-m${i}`, r.d, m, rect, sharp.has(r.id))}
             {/if}
           {/each}
         </g>
       {/if}
-      <path class="borders" class:country={!entry} d={scene.borders} />
+      <path class={['borders', { country: !entry }]} d={scene.borders} />
       <path class="outline" d={scene.outline} />
       {#each scene.regions as r (r.id)}
         {#if r.small}
@@ -666,7 +665,7 @@
         {/if}
       {/each}
       {#if scene.inset}
-        {@const inset = scene.inset}
+        {const inset = $derived(scene.inset)}
         <g class="inset" aria-hidden="true">
           <rect
             class="shadow"
@@ -693,8 +692,7 @@
           </text>
           {#each inset.regions as r (r.id)}
             <path
-              class="copy {fillOf(r.id)}"
-              class:selected={r.id === selected}
+              class={['copy', fillOf(r.id), { selected: r.id === selected }]}
               d={r.d}
               data-id={r.id}
             />
@@ -702,8 +700,8 @@
           {#if display !== 'color'}
             <g class="masks">
               {#each inset.regions as r, i (r.id)}
-                {@const m = maskOf(r.id)}
-                {@const rect = m && rectOf(m, r.b)}
+                {const m = $derived(maskOf(r.id))}
+                {const rect = $derived(m && rectOf(m, r.b))}
                 {#if m && rect}
                   {@render masked(`${uid}-i${i}`, r.d, m, rect, false)}
                 {/if}
@@ -711,8 +709,7 @@
             </g>
             {#each inset.regions as r (r.id)}
               {#if shows(r.id)}<path
-                  class="copy-edge"
-                  class:selected={r.id === selected}
+                  class={['copy-edge', { selected: r.id === selected }]}
                   d={r.d}
                 />{/if}
             {/each}

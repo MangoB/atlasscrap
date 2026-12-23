@@ -80,8 +80,8 @@
     );
 </script>
 
-<aside aria-labelledby="panel-title" class:expanded>
-  <header onpointerdown={(e) => (swipeFrom = e.clientY)} onpointerup={swipeEnd}>
+<aside aria-labelledby="panel-title" class={{ expanded }}>
+  <header role="presentation" onpointerdown={(e) => (swipeFrom = e.clientY)} onpointerup={swipeEnd}>
     <div class="names">
       <h2 id="panel-title">{main}</h2>
       {#if i18n.locale === 'th'}<p class="other" lang="en">{place.name_en}</p>{/if}
@@ -143,7 +143,7 @@
     {#if trips.length}
       <ul>
         {#each trips as trip (trip.id)}
-          {@const year = displayYear(trip.year, i18n.locale, prefs.era)}
+          {const year = $derived(displayYear(trip.year, i18n.locale, prefs.era))}
           <li>
             <a href="#/trip/{trip.id}">{tripName(trip, year)}</a>
             <span class="year">{year}</span>

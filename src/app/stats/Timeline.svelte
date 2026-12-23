@@ -63,7 +63,7 @@
         </h2>
         <ol class="trips">
           {#each g.trips as tr (tr.id)}
-            {@const cover = coverOf(tr)}
+            {const cover = $derived(coverOf(tr))}
             <li>
               <a class="trip sticker" href="#/trip/{tr.id}">
                 <span class="cover">

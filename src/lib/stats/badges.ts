@@ -184,9 +184,13 @@ export const newlyEarned = (now: readonly BadgeState[], seen: Readonly<Record<st
 export interface Seen {
   seenAt: number;
   tiers: Record<string, number>;
+  /** When each tier was reached on this device, by tierKey; unknown for an import or before Dec 2026. */
+  at?: Record<string, number>;
   /** A stamp was announced and the stamp book has not been opened since (the dot on Stats). */
   unseen?: boolean;
 }
+
+export const tierKey = (id: string, tier: number) => `${id}.${tier}`;
 
 /**
  * What the watcher does with a new snapshot: which badges to announce and what to store. Silent on
@@ -203,7 +207,11 @@ export function decideBadges(
   const tiers = { ...(seen?.tiers ?? {}) };
   const fresh = newlyEarned(list, tiers);
   if (!quiet && !fresh.length) return undefined;
-  for (const b of fresh) tiers[b.id] = b.tier;
   const announce = quiet ? [] : fresh;
-  return { announce, save: { seenAt: now, tiers, unseen: !!seen?.unseen || announce.length > 0 } };
+  const at = { ...(seen?.at ?? {}) };
+  for (const b of announce)
+    for (let n = (tiers[b.id] ?? 0) + 1; n <= b.tier; n++) at[tierKey(b.id, n)] = now;
+  for (const b of fresh) tiers[b.id] = b.tier;
+  const unseen = !!seen?.unseen || announce.length > 0;
+  return { announce, save: { seenAt: now, tiers, at, unseen } };
 }

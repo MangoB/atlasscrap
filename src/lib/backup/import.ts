@@ -3,7 +3,8 @@
 // transaction, the spike's PrematureCommitError), then commitBackup swaps them in with one transaction (AC-B4).
 import { BlobReader, ZipReader, configure, type Entry, type FileEntry } from '@zip.js/zip.js';
 import * as v from 'valibot';
-import { DISPLAY_EDGE, THUMB_EDGE } from '../photos/process';
+import { stripMetadata } from '../photos/metadata';
+import { DISPLAY_EDGE, THUMB_EDGE, toStored } from '../photos/process';
 import { imageSize } from './imageSize';
 import { mergeTable, type Rec } from '../db/merge';
 import {
@@ -232,15 +233,13 @@ export async function readBackup(
       // from the header, before anything decodes it: a tiny file can claim a 1 GB bitmap
       checkSize(display, DISPLAY_EDGE);
       checkSize(thumb, THUMB_EDGE);
-      const thumbBlob = new Blob([thumb as BlobPart], { type: p.mime });
-      await checkThumb(thumbBlob);
+      const files = await cleanFiles(display, thumb, p);
+      await checkThumb(files.thumb);
+      // never above what the schema allows, or later backups would fail
+      p.bytes = Math.min(files.display.size + files.thumb.size, ZIP_LIMITS.displayBytes);
       batch.push(
-        {
-          photoId: p.id,
-          variant: 'display',
-          blob: new Blob([display as BlobPart], { type: p.mime }),
-        },
-        { photoId: p.id, variant: 'thumb', blob: thumbBlob },
+        { photoId: p.id, variant: 'display', blob: files.display },
+        { photoId: p.id, variant: 'thumb', blob: files.thumb },
       );
       if (batch.length >= 40) await flush();
       onProgress?.(i + 1, live.length);
@@ -252,6 +251,27 @@ export async function readBackup(
     throw e;
   } finally {
     await zip.close().catch(() => {});
+  }
+}
+
+/** Both files without EXIF, GPS or anything else that is not the picture. Updates `p` if redrawn. */
+async function cleanFiles(display: Uint8Array, thumb: Uint8Array, p: Photo) {
+  const d = stripMetadata(display);
+  const t = stripMetadata(thumb);
+  const blob = (b: Uint8Array) => new Blob([b as BlobPart], { type: p.mime });
+  if (d && t) return { display: blob(d), thumb: blob(t) };
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(blob(display), { imageOrientation: 'from-image' });
+  } catch {
+    throw new ImportError('unsafe', 'photo cannot be cleaned');
+  }
+  try {
+    const { width, height, mime, ...files } = await toStored(bitmap);
+    Object.assign(p, { width, height, mime });
+    return files;
+  } finally {
+    bitmap.close();
   }
 }
 

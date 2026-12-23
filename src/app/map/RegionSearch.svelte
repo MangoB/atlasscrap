@@ -106,7 +106,7 @@
   {#if open && query.trim()}
     <ul id="region-search-list" role="listbox" aria-label={t('search.label')}>
       {#each results as p, i (p.id)}
-        {@const l = label(p)}
+        {const l = $derived(label(p))}
         <!-- mousedown: pick before the input's blur closes the list -->
         <li
           id="opt-{p.id}"

@@ -316,7 +316,7 @@
   <div class="body">
     <figure class="frame {size}">
       <figcaption class="visually-hidden">{t('share.preview')}</figcaption>
-      <canvas bind:this={preview} aria-hidden="true" class:hidden={!file && !scene}></canvas>
+      <canvas bind:this={preview} aria-hidden="true" class={{ hidden: !file && !scene }}></canvas>
       {#if failed}<p role="alert">{t('share.failed')}</p>{:else if !file}<p
           class="wait"
           role="status"

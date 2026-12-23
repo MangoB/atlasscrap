@@ -59,6 +59,19 @@ async function encode(bitmap: ImageBitmap, edge: number, quality: number) {
   return { blob, width: canvas.width, height: canvas.height };
 }
 
+/** The two stored sizes, drawn again from pixels: nothing but the picture is in them. */
+export async function toStored(bitmap: ImageBitmap) {
+  const display = await encode(bitmap, DISPLAY_EDGE, 0.8);
+  const thumb = await encode(bitmap, THUMB_EDGE, 0.75);
+  return {
+    width: display.width,
+    height: display.height,
+    mime: display.blob.type as ProcessedPhoto['mime'],
+    display: display.blob,
+    thumb: thumb.blob,
+  };
+}
+
 function hex(buffer: ArrayBuffer): string {
   return [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
@@ -96,17 +109,7 @@ export async function processPhoto(file: File): Promise<ProcessedPhoto> {
   try {
     // shortcut: checked after decoding, so a bomb still costs one decode; read header sizes first if this bites
     if (bitmap.width * bitmap.height > MAX_PIXELS) throw new PhotoError('unsupported');
-    const display = await encode(bitmap, DISPLAY_EDGE, 0.8);
-    const thumb = await encode(bitmap, THUMB_EDGE, 0.75);
-    return {
-      sha256,
-      ...date,
-      width: display.width,
-      height: display.height,
-      mime: display.blob.type as ProcessedPhoto['mime'],
-      display: display.blob,
-      thumb: thumb.blob,
-    };
+    return { sha256, ...date, ...(await toStored(bitmap)) };
   } finally {
     bitmap.close(); // frees the decoded pixels now (measured: ~130 MB less peak for 10 photos)
   }

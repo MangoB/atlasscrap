@@ -13,7 +13,7 @@ Requires Node.js 22+.
 npm install
 npm run dev        # start the dev server
 npm run lint       # ESLint + Prettier check
-npm run check      # type-check (svelte-check)
+npm run check      # type-check (svelte-check on TypeScript 7)
 npm test           # unit tests (vitest)
 npm run build      # production build into dist/
 ```
@@ -43,6 +43,8 @@ npm test           # unit + integration (vitest)
 npm run e2e        # end-to-end in Chromium against the production build served by wrangler (with _headers)
 python3 scripts/fixtures/make.py   # regenerate synthetic test images (pip install pillow pillow-heif piexif)
 ```
+
+`typescript` stays on 6 for ESLint only, until typescript-eslint supports 7. Set `CHROMIUM_PATH` to run the e2e tests in a Chromium that is already installed.
 
 Test images in `tests/fixtures/` are synthetic; never commit personal photos (the repository is public).
 

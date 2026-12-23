@@ -22,6 +22,8 @@ export const test = base.extend<{
         );
       });
       page.on('console', (m) => {
+        // the browser asks for the tab icon itself, past the service worker: expected when offline
+        if (/ERR_INTERNET_DISCONNECTED/.test(m.text()) && /favicon/.test(m.location().url)) return;
         if (m.type() === 'error' && !allowedErrors.some((re) => re.test(m.text())))
           problems.push(`console: ${m.text()}`);
       });
