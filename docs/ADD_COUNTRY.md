@@ -32,7 +32,7 @@ Check, against an official list:
 ## 3. Names
 
 - Thai names: `scripts/geo/names-th.json`, one line per region id. A missing one fails `geo:verify`.
-- Cities and sights people search for: `src/lib/geo/aliases.json` (`id`, `en`, `th`; list several Thai spellings).
+- Cities and sights people search for: `src/lib/geo/aliases.json` (`id`, `en`, `th`). List every common Thai spelling, also of the region's own name (โอซาก้า for โอซากะ): search matches letters, not sounds.
 
 ## 4. Islands (only if needed, `scripts/geo/build.mjs`)
 
@@ -51,6 +51,8 @@ npm run geo:build    # also regenerates src/lib/geo/ids.ts; other countries' fil
 npm run geo:verify
 npm test && npm run e2e
 ```
+
+Also add the `iso2` to the country map in `e2e/seed.ts`, and the count to README and `tests/stats.test.ts`.
 
 Then open `#/map/XXX` on a wide and a narrow window: the mainland fills the frame, the inset covers no land, small regions can be selected. The stats page, search and share images pick the country up by themselves.
 

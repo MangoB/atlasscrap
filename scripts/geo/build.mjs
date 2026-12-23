@@ -23,7 +23,7 @@ const EXCLUDE = new Set(['CN-X01~']);
 // Natural Earth draws the Amami islands in Okinawa; they belong to Kagoshima.
 const MOVE = [{ from: 'JP-47', to: 'JP-46', box: [128.3, 26.95, 130.5, 28.6] }];
 // Far, tiny islands left out: they would stretch a prefecture's frame (and its photo) over open sea.
-// Ogasawara, Iwo and Minamitori (Tokyo); Daito and the uninhabited islets near 25.8 N (Okinawa).
+// Tokyo's islands south of 34 N (Mikurajima, Hachijojima, Ogasawara, Iwo, Minamitori); Daito and the uninhabited islets near 25.8 N (Okinawa).
 const DROP = [
   { id: 'JP-13', box: [135, 20, 155, 34] },
   { id: 'JP-47', box: [130.6, 25, 132, 26.5] },

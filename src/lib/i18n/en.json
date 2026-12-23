@@ -1,6 +1,6 @@
 {
   "app.tagline": "Your travel map and photo scrapbook",
-  "lang.label": "Language",
+  "lang.label": "Language / ภาษา",
   "nav.breadcrumb": "Location",
   "nav.settings": "Settings",
   "trip.title": "Trip",
@@ -19,7 +19,7 @@
   "map.display.both": "Photos + colours",
   "map.loading": "Loading map…",
   "map.loadError": "Couldn't load the map",
-  "map.keys": "Arrows move · Enter selects · 1 visited 2 lived 3 want 0 none · / search",
+  "map.keys": "Arrows move · Enter selects · 1 visited 2 lived 3 want 0 none · + − zoom · / search",
   "common.retry": "Retry",
   "common.close": "Close",
   "count.world": "{x}/195 countries · Other territories {other} · Want to go {want}",
@@ -377,5 +377,9 @@
   "share.newPlaces": "{n} new places",
   "share.buddy": "Most trips with {name}",
   "share.titleAll": "My map",
-  "share.titleYear": "My {year}"
+  "share.titleYear": "My {year}",
+  "map.zoomIn": "Zoom in",
+  "map.zoomOut": "Zoom out",
+  "panel.expand": "Expand panel",
+  "passport.details": "Passport details"
 }

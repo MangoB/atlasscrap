@@ -44,4 +44,9 @@
     font: inherit;
     font-size: 14px;
   }
+  @media (pointer: coarse) {
+    .caption {
+      font-size: 16px; /* smaller makes iOS zoom the page on focus */
+    }
+  }
 </style>

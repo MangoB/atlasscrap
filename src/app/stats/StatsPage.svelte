@@ -205,5 +205,10 @@
     h1 {
       font-size: 1.5rem;
     }
+    .tabs a {
+      padding: 0 var(--space-3);
+      font-size: 0.9375rem;
+      white-space: nowrap;
+    }
   }
 </style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { i18n, t } from '../../lib/i18n/index.svelte';
   import {
     loadAliases,
@@ -67,6 +68,9 @@
       open = true;
       const n = results.length;
       if (n) active = (active + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
+      void tick().then(() =>
+        document.getElementById(`opt-${results[active]?.id}`)?.scrollIntoView({ block: 'nearest' }),
+      );
     } else if (e.key === 'Enter' && open && results[active]) {
       e.preventDefault();
       pick(results[active]);
@@ -148,6 +152,17 @@
     border: var(--border-w) solid var(--ink);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-1);
+  }
+  /* phones: as wide as the screen, short enough to end above the on-screen keyboard */
+  @media (max-width: 700px) {
+    ul {
+      position: fixed;
+      top: 60px;
+      left: var(--space-3);
+      right: var(--space-3);
+      max-height: min(45dvh, 260px);
+      overflow-y: auto;
+    }
   }
   li {
     padding: var(--space-2) var(--space-3);

@@ -8,6 +8,8 @@
 </script>
 
 <script lang="ts">
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import ChevronUp from '@lucide/svelte/icons/chevron-up';
   import Star from '@lucide/svelte/icons/star';
   import Share2 from '@lucide/svelte/icons/share-2';
   import { openShare } from '../share/share.svelte';
@@ -25,6 +27,7 @@
     total,
     ready,
     level = null,
+    compact = false,
   }: {
     count: string;
     hint?: string;
@@ -33,7 +36,9 @@
     total: number;
     ready: boolean; // statuses have loaded (before that the count reads 0)
     level?: string | null; // the map shown, so a share starts from it
+    compact?: boolean; // little room: one short card until it is opened
   } = $props();
+  let open = $state(false); // compact card only
   const STATUSES = ['visited', 'lived', 'want', 'none'] as const;
 
   // no stamp yet: empty slots point at the stamp book
@@ -55,7 +60,7 @@
   });
 </script>
 
-<section class="legend" aria-label={t('legend.title')}>
+<section class="legend" class:compact class:open aria-label={t('legend.title')}>
   <div class="head">
     <span class="title">{t('passport.title')}</span>
     <span class="rank"><Star size={14} aria-hidden="true" />{rankName}</span>
@@ -67,6 +72,20 @@
         title={t('share.open')}
       >
         <Share2 size={16} aria-hidden="true" />
+      </button>
+    {/if}
+    {#if compact}
+      <button
+        class="btn btn-icon toggle"
+        onclick={() => (open = !open)}
+        aria-expanded={open}
+        aria-label={t('passport.details')}
+        title={t('passport.details')}
+      >
+        {#if open}<ChevronDown size={18} aria-hidden="true" />{:else}<ChevronUp
+            size={18}
+            aria-hidden="true"
+          />{/if}
       </button>
     {/if}
   </div>
@@ -202,22 +221,6 @@
     font-size: 12px;
     color: var(--muted);
   }
-  /* phones: a compact card, so the map keeps most of the screen */
-  @media (max-width: 700px) {
-    .legend {
-      left: var(--space-3);
-      bottom: var(--space-3);
-      padding: var(--space-2) var(--space-3);
-    }
-    .keys,
-    .title,
-    .next {
-      display: none; /* keyboard shortcuts are a desktop aid; the rank chip stays */
-    }
-    .bar {
-      margin-bottom: var(--space-2);
-    }
-  }
   ul {
     display: flex;
     flex-wrap: wrap;
@@ -254,5 +257,48 @@
       var(--map-want) 0 2.5px,
       var(--map-want-stripe) 2.5px 4px
     );
+  }
+  .toggle {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    flex: none;
+  }
+  /* compact: count and bar only, so the map keeps the space; the button shows the rest */
+  .compact {
+    left: var(--space-3);
+    bottom: var(--space-3);
+    width: min(340px, calc(100% - 2 * var(--space-3)));
+    padding: var(--space-2) var(--space-3);
+  }
+  .compact :is(.keys, .title) {
+    display: none; /* keyboard shortcuts are an aid for the full card */
+  }
+  .compact .head {
+    float: right;
+    margin-left: var(--space-2);
+  }
+  .compact:not(.open) :is(.next, .slots, ul, .share, .rank) {
+    display: none;
+  }
+  .compact .count {
+    margin: 0 0 var(--space-1);
+    font-size: 15px;
+    min-height: 36px;
+    align-content: center;
+  }
+  .compact .bar {
+    clear: both;
+    height: 10px;
+  }
+  /* phones: a strip under the map, so it covers no place */
+  @media (max-width: 700px) {
+    .legend {
+      position: static;
+      width: auto;
+      border-width: var(--border-w) 0 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
   }
 </style>

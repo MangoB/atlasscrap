@@ -9,6 +9,8 @@
     type ZoomBehavior,
     type ZoomTransform,
   } from 'd3-zoom';
+  import Minus from '@lucide/svelte/icons/minus';
+  import Plus from '@lucide/svelte/icons/plus';
   import { untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { THUMB_EDGE } from '../../lib/photos/process';
@@ -73,7 +75,8 @@
   const ANTARCTIC_STRIP = 24;
   const PAD = 16;
   const MIN_HIT = 6; // regions smaller than this (viewBox units) get an invisible hit circle
-  const HIT_PX = 16; // its diameter on screen, whatever the zoom or window size
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  const HIT_PX = coarse ? 24 : 16; // its diameter on screen, whatever the zoom or window size
   const KEY_STATUS: Record<string, Status> = {
     '1': 'visited',
     '2': 'lived',
@@ -143,6 +146,7 @@
     const path = geoPath(proj);
     return {
       ...box,
+      path,
       label: spec.label,
       regions: features.map((f) => ({ id: f.properties.id, d: path(f) ?? '', b: path.bounds(f) })),
     };
@@ -219,7 +223,7 @@
     untrack(() => {
       const hadFocus =
         svg.contains(document.activeElement) ||
-        (document.activeElement === document.body && (inMap || autofocus));
+        (document.activeElement === document.body && (inMap || (autofocus && !coarse)));
       // panning stops with the map's edge at the middle of the view (never dragged fully away)
       z?.translateExtent([
         [-WIDTH / 2, -scene.height / 2],
@@ -442,18 +446,39 @@
   /** Where a stamp lands: the enlarged inset copy if there is one, else the largest part of the shape
    * (France's centroid with French Guiana falls in the Atlantic). */
   function stampPoint(id: string): [number, number] | null {
-    const copy = scene.inset?.regions.find((r) => r.id === id);
-    if (copy) return [(copy.b[0][0] + copy.b[1][0]) / 2, (copy.b[0][1] + copy.b[1][1]) / 2];
+    const path = scene.inset?.regions.some((r) => r.id === id) ? scene.inset.path : scene.path;
     const f = level.features.find((x) => x.properties.id === id);
     if (!f) return null;
-    if (f.geometry.type !== 'MultiPolygon') return scene.path.centroid(f);
+    if (f.geometry.type !== 'MultiPolygon') return path.centroid(f);
     const parts = f.geometry.coordinates.map((coordinates) => ({
       type: 'Polygon' as const,
       coordinates,
     }));
-    const big = parts.reduce((a, b) => (scene.path.area(b) > scene.path.area(a) ? b : a));
-    return scene.path.centroid(big);
+    const big = parts.reduce((a, b) => (path.area(b) > path.area(a) ? b : a));
+    return path.centroid(big);
   }
+
+  /** Buttons and + / − keys: the same as wheel or pinch, for people who cannot use those. */
+  function zoomBy(factor: number) {
+    select(svg)
+      .transition()
+      .duration(reduced() ? 0 : 200)
+      .call(z.scaleBy, factor);
+  }
+
+  /** Moves the camera only when the middle of a place is outside the view (zoomed in, or off the frame). */
+  function reveal(id: string) {
+    const r = scene.regions.find((x) => x.id === id);
+    if (!r || !z) return;
+    const cx = (r.b[0][0] + r.b[1][0]) / 2;
+    const cy = (r.b[0][1] + r.b[1][1]) / 2;
+    const [x, y] = zoomTransform(svg).apply([cx, cy]);
+    if (x < 0 || x > WIDTH || y < 0 || y > scene.height) z.translateTo(select(svg), cx, cy);
+  }
+  // a place chosen by tap, search or link stays in sight
+  $effect(() => {
+    if (selected) untrack(() => reveal(selected));
+  });
 
   export function resetView() {
     select(svg)
@@ -466,7 +491,11 @@
     (e.target as Element).closest?.<SVGElement>('[data-id]')?.dataset.id ?? null;
   const propsOf = (id: string) => scene.regions.find((r) => r.id === id)?.p;
 
+  // touch: a tooltip would stay behind the finger; the panel says the same
+  let byKeyboard = !coarse;
+  let byTouch = false;
   function onpointerover(e: PointerEvent) {
+    if (e.pointerType === 'touch') return;
     const id = regionId(e);
     const p = id && propsOf(id);
     tip = id && p ? { id, x: e.clientX, y: e.clientY } : null;
@@ -481,24 +510,38 @@
     const p = id && propsOf(id);
     if (!id || !p) return;
     focusId = id;
+    if (!byKeyboard || !(e.target as Element).matches(':focus-visible')) return;
+    reveal(id); // before the tip: moving the camera hides it
     const r = (e.target as Element).getBoundingClientRect();
     tip = { id, x: r.left + r.width / 2, y: r.top };
   }
   // Double-click is read from the click count, with the id of the FIRST click: selecting can
   // open the side panel and move the map, so the second click may land on another shape.
+  // Touch browsers may not count taps, so a second tap soon after and close by counts as well.
   let firstClick: string | null = null;
   let firstAt = 0;
+  let firstPos = [0, 0];
+  const isSecond = (e: MouseEvent) =>
+    e.detail === 2 ||
+    (byTouch &&
+      e.timeStamp - firstAt < 350 &&
+      Math.hypot(e.clientX - firstPos[0], e.clientY - firstPos[1]) < 24);
   function onclick(e: MouseEvent) {
     const id = regionId(e);
-    if (e.detail === 2 && firstClick) return ondrill?.(firstClick);
+    if (firstClick && isSecond(e)) {
+      const first = firstClick;
+      firstClick = null;
+      return ondrill?.(first);
+    }
     firstClick = id;
     firstAt = e.timeStamp;
+    firstPos = [e.clientX, e.clientY];
     if (id) onselect(id);
   }
   // The panel opens beside the map and can now cover the clicked point: a second click that
   // lands outside the map still finishes the double-click instead of pressing what is there.
   function onwindowclick(e: MouseEvent) {
-    if (e.detail !== 2 || !firstClick || svg.contains(e.target as Node)) return;
+    if (!firstClick || !isSecond(e) || svg.contains(e.target as Node)) return;
     if (e.timeStamp - firstAt > 800) return;
     e.preventDefault();
     e.stopPropagation();
@@ -519,6 +562,10 @@
     if (e.key === 'Backspace') {
       e.preventDefault();
       return onup?.();
+    }
+    if ((e.key === '+' || e.key === '=' || e.key === '-') && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      return zoomBy(e.key === '-' ? 1 / 1.6 : 1.6);
     }
     if (!id) return;
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
@@ -541,7 +588,14 @@
   }
 </script>
 
-<svelte:window onclickcapture={onwindowclick} />
+<svelte:window
+  onclickcapture={onwindowclick}
+  onkeydowncapture={() => (byKeyboard = true)}
+  onpointerdowncapture={(e) => {
+    byTouch = e.pointerType === 'touch';
+    byKeyboard = !byTouch;
+  }}
+/>
 
 <div class="map">
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions (events delegated from the focusable region paths) -->
@@ -692,6 +746,26 @@
       <Stamp {...stampAt} ondone={() => (stampAt = null)} />
     {/key}
   {/if}
+  <div class="zoom">
+    <button
+      type="button"
+      class="btn btn-icon"
+      onclick={() => zoomBy(1.6)}
+      aria-label={t('map.zoomIn')}
+      title={t('map.zoomIn')}
+    >
+      <Plus size={20} aria-hidden="true" />
+    </button>
+    <button
+      type="button"
+      class="btn btn-icon"
+      onclick={() => zoomBy(1 / 1.6)}
+      aria-label={t('map.zoomOut')}
+      title={t('map.zoomOut')}
+    >
+      <Minus size={20} aria-hidden="true" />
+    </button>
+  </div>
   {#if tip && !morphing}
     <div class="tip" role="presentation" style:left="{tip.x}px" style:top="{tip.y}px">
       {tipText}
@@ -714,6 +788,14 @@
     height: 100%;
     cursor: grab;
     touch-action: none;
+  }
+  .zoom {
+    position: absolute;
+    right: var(--space-4);
+    top: var(--map-zoom-top, auto);
+    bottom: var(--map-zoom-bottom, var(--space-4));
+    display: grid;
+    gap: var(--space-2);
   }
   .sphere {
     fill: var(--map-water);

@@ -88,7 +88,7 @@
   .lightbox {
     width: min(96vw, 1400px);
     max-width: none;
-    height: min(94vh, 1000px);
+    height: min(94dvh, 1000px);
     max-height: none;
     padding: var(--space-3);
     border: 0;

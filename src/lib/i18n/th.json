@@ -1,6 +1,6 @@
 {
   "app.tagline": "แผนที่การเดินทางและสมุดภาพของคุณ",
-  "lang.label": "ภาษา",
+  "lang.label": "ภาษา / Language",
   "nav.breadcrumb": "ตำแหน่ง",
   "nav.settings": "ตั้งค่า",
   "trip.title": "ทริป",
@@ -19,7 +19,7 @@
   "map.display.both": "รูป+สี",
   "map.loading": "กำลังโหลดแผนที่…",
   "map.loadError": "โหลดแผนที่ไม่ได้",
-  "map.keys": "ลูกศรย้ายพื้นที่ · Enter เลือก · 1 เคยไป 2 เคยอยู่ 3 อยากไป 0 ไม่มี · / ค้นหา",
+  "map.keys": "ลูกศรย้ายพื้นที่ · Enter เลือก · 1 เคยไป 2 เคยอยู่ 3 อยากไป 0 ไม่มี · + − ซูม · / ค้นหา",
   "common.retry": "ลองอีกครั้ง",
   "common.close": "ปิด",
   "count.world": "{x}/195 ประเทศ · ดินแดนอื่นๆ {other} · อยากไป {want}",
@@ -377,5 +377,9 @@
   "share.newPlaces": "{n} ที่ใหม่",
   "share.buddy": "ไปกับ {name} บ่อยสุด",
   "share.titleAll": "แผนที่ของฉัน",
-  "share.titleYear": "ปี {year} ของฉัน"
+  "share.titleYear": "ปี {year} ของฉัน",
+  "map.zoomIn": "ซูมเข้า",
+  "map.zoomOut": "ซูมออก",
+  "panel.expand": "ขยายแผง",
+  "passport.details": "รายละเอียดพาสปอร์ต"
 }

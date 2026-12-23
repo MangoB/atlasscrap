@@ -71,7 +71,7 @@
   /* phones: the bottom holds the passport card or the region sheet, so toasts drop in from the top */
   @media (max-width: 700px) {
     .toasts {
-      top: 128px; /* below the two-row top bar */
+      top: 68px; /* below the top bar */
       bottom: auto;
       width: calc(100vw - 2 * var(--space-3));
     }

@@ -219,5 +219,5 @@ test('narrow screen: panel is a bottom sheet and the map keeps its width', async
   const svg = (await page.locator('svg[role="group"]').boundingBox())!;
   expect(svg.width).toBeGreaterThan(380);
   await expect(page.getByRole('combobox')).toBeVisible();
-  expect((await page.getByRole('combobox').boundingBox())!.width).toBeGreaterThan(300);
+  expect((await page.getByRole('combobox').boundingBox())!.width).toBeGreaterThan(200);
 });
