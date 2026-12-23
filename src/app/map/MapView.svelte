@@ -466,12 +466,11 @@
       .call(z.scaleBy, factor);
   }
 
-  /** Moves the camera only when the middle of a place is outside the view (zoomed in, or off the frame). */
+  /** Moves the camera only when a place is outside the view (zoomed in). */
   function reveal(id: string) {
-    const r = scene.regions.find((x) => x.id === id);
-    if (!r || !z) return;
-    const cx = (r.b[0][0] + r.b[1][0]) / 2;
-    const cy = (r.b[0][1] + r.b[1][1]) / 2;
+    const at = stampPoint(id); // Okinawa itself is far off the frame: its inset copy is what to show
+    if (!at || !z) return;
+    const [cx, cy] = at;
     const [x, y] = zoomTransform(svg).apply([cx, cy]);
     if (x < 0 || x > WIDTH || y < 0 || y > scene.height) z.translateTo(select(svg), cx, cy);
   }
@@ -524,6 +523,7 @@
   const isSecond = (e: MouseEvent) =>
     e.detail === 2 ||
     (byTouch &&
+      !entry && // provinces do not open: two quick taps are two choices
       e.timeStamp - firstAt < 350 &&
       Math.hypot(e.clientX - firstPos[0], e.clientY - firstPos[1]) < 24);
   function onclick(e: MouseEvent) {

@@ -1,5 +1,7 @@
 <script lang="ts">
   import { dismissToast, pauseToasts, toasts } from './toast.svelte';
+  import X from '@lucide/svelte/icons/x';
+  import { t } from '../../lib/i18n/index.svelte';
   import Mascot from './Mascot.svelte';
 
   // celebrations get the mascot
@@ -28,6 +30,12 @@
           }}
         >
           {toast.action.label}
+        </button>
+      {/if}
+      {#if toast.key !== 'versionchange'}
+        <!-- it can cover a control, so there is a way to put it away (not when a reload is the only way on) -->
+        <button class="close" aria-label={t('toast.close')} onclick={() => dismissToast(toast.id)}>
+          <X size={18} aria-hidden="true" />
         </button>
       {/if}
     </div>
@@ -59,6 +67,26 @@
     box-shadow: var(--shadow-1);
     animation: rise 180ms ease-out;
   }
+  .toast > span {
+    flex: 1;
+  }
+  .close {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    margin-left: calc(-1 * var(--space-3));
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: none;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .close:hover {
+    background: var(--soft);
+  }
   .toast.cheer {
     border-left-color: var(--map-want);
     padding-left: var(--space-3);
@@ -74,6 +102,10 @@
       top: 68px; /* below the top bar */
       bottom: auto;
       width: calc(100vw - 2 * var(--space-3));
+    }
+    /* at most two at a time: the map stays in sight */
+    .toast:nth-last-child(n + 3) {
+      display: none;
     }
   }
   @keyframes rise {

@@ -381,5 +381,6 @@
   "map.zoomIn": "Zoom in",
   "map.zoomOut": "Zoom out",
   "panel.expand": "Expand panel",
-  "passport.details": "Passport details"
+  "passport.details": "Passport details",
+  "toast.close": "Dismiss"
 }

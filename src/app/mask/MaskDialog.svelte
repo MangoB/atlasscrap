@@ -516,6 +516,9 @@
     gap: var(--space-2);
     margin-top: var(--space-3);
   }
+  .zoom .btn {
+    flex: none;
+  }
   .zoom label {
     flex: 1;
     display: flex;

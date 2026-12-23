@@ -381,5 +381,6 @@
   "map.zoomIn": "ซูมเข้า",
   "map.zoomOut": "ซูมออก",
   "panel.expand": "ขยายแผง",
-  "passport.details": "รายละเอียดพาสปอร์ต"
+  "passport.details": "รายละเอียดพาสปอร์ต",
+  "toast.close": "ปิดข้อความ"
 }
