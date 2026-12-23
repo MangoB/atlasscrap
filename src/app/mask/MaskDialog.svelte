@@ -3,6 +3,8 @@
   // place's shape (AC-K2–K7). Nothing is written until Save; a cancelled upload is deleted again.
   import { select } from 'd3-selection';
   import { zoom, zoomIdentity, type ZoomBehavior } from 'd3-zoom';
+  import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+  import RotateCw from '@lucide/svelte/icons/rotate-cw';
   import Upload from '@lucide/svelte/icons/upload';
   import { onDestroy, untrack } from 'svelte';
   import { db, isLive, type Photo, type RegionMask, type Trip } from '../../lib/db/schema';
@@ -25,6 +27,7 @@
     MAX_SCALE,
     poseFromZoom,
     RESET,
+    turn,
     zoomFromPose,
     type MaskPose,
   } from '../../lib/mask/math';
@@ -125,9 +128,10 @@
     message = '';
     pose = clampMask(shape.b, { w: p.width, h: p.height }, from ?? RESET);
     step = 'edit';
-    // the button that led here is gone: start on the stage (AC-K6)
-    requestAnimationFrame(() => stage?.focus());
+    toStage();
   }
+  // the button that led here is gone: start on the stage (AC-K6)
+  const toStage = () => requestAnimationFrame(() => stage?.focus());
   function back() {
     step = 'pick';
     const id = chosen?.id;
@@ -177,13 +181,16 @@
     const v = zoomFromPose(p, shape.b);
     return zoomIdentity.translate(v.x, v.y).scale(v.k);
   };
+  // zooming and dragging keep the rotation
+  const posed = (tr: { k: number; x: number; y: number }) =>
+    clampMask(shape.b, aspect, { ...poseFromZoom(tr, shape.b), rotation: pose.rotation });
   // set up once per stage: reading pose here would re-run it on every zoom event
   const zoomable = (el: SVGSVGElement) => untrack(() => setupZoom(el));
   function setupZoom(el: SVGSVGElement) {
     z = zoom<SVGSVGElement, unknown>()
       .scaleExtent([1, MAX_SCALE])
-      .constrain((tr) => toTransform(clampMask(shape.b, aspect, poseFromZoom(tr, shape.b))))
-      .on('zoom', (e) => (pose = clampMask(shape.b, aspect, poseFromZoom(e.transform, shape.b))));
+      .constrain((tr) => toTransform(posed(tr)))
+      .on('zoom', (e) => (pose = posed(e.transform)));
     select(el).call(z).on('dblclick.zoom', null);
     z.transform(select(el), toTransform(pose));
     return () => {
@@ -191,6 +198,7 @@
     };
   }
   const rect = $derived(chosen ? maskRect(shape.b, aspect, pose) : null);
+  const rotation = $derived(pose.rotation ?? 0);
   const by = (fn: (zb: ZoomBehavior<SVGSVGElement, unknown>, s: ReturnType<typeof sel>) => void) =>
     z && stage && fn(z, sel(stage));
   const sel = (el: SVGSVGElement) => select(el);
@@ -204,7 +212,15 @@
   }
   const zoomBy = (f: number) => by((zb, s) => zb.scaleBy(s, f, [0, 0]));
   const zoomTo = (k: number) => by((zb, s) => zb.scaleTo(s, k, [0, 0]));
-  const reset = () => by((zb, s) => zb.transform(s, zoomIdentity));
+  function rotateTo(deg: number) {
+    pose = clampMask(shape.b, aspect, { ...pose, rotation: deg });
+    by((zb, s) => zb.transform(s, toTransform(pose)));
+  }
+  const rotateBy = (deg: number) => rotateTo(turn(pose.rotation, deg));
+  function reset() {
+    pose = { ...RESET };
+    by((zb, s) => zb.transform(s, zoomIdentity));
+  }
   function onstagekey(e: KeyboardEvent) {
     const step = e.shiftKey ? 0.1 : 0.02;
     const moves: Record<string, [number, number]> = {
@@ -216,6 +232,8 @@
     if (e.key in moves) nudge(...moves[e.key]);
     else if (e.key === '+' || e.key === '=') zoomBy(1.1);
     else if (e.key === '-') zoomBy(1 / 1.1);
+    else if (e.key === '[') rotateBy(-5);
+    else if (e.key === ']') rotateBy(5);
     else if (e.key === '0') reset();
     else return;
     e.preventDefault();
@@ -234,7 +252,7 @@
     busy = true;
     try {
       const p = clampMask(shape.b, aspect, pose);
-      await setMask(regionId, { ...current, photoId: chosen.id, ...p });
+      await setMask(regionId, { photoId: chosen.id, ...p });
       ensurePersisted();
       showToast(t('mask.saved', { place }));
       close();
@@ -313,7 +331,13 @@
     </div>
   {:else if step === 'edit' && chosen}
     <h2 id="{uid}-title">{t('editor.title', { place })}</h2>
-    <p class="hint" id="{uid}-hint">{t('editor.hint')}</p>
+    <div class="top">
+      <p class="hint" id="{uid}-hint">
+        {t('editor.hint')}
+        <span class="keys">· {t('editor.keys')}</span>
+      </p>
+      <button class="btn" onclick={reset}>{t('editor.reset')}</button>
+    </div>
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a focusable stage: keys move and zoom the photo) -->
     <svg
       bind:this={stage}
@@ -338,6 +362,7 @@
               width={rect.w}
               height={rect.h}
               preserveAspectRatio="none"
+              transform={`rotate(${rotation} ${rect.cx} ${rect.cy})`}
               {@attach photoSrc(chosen.id, 'display')}
             />
             <g clip-path="url(#{uid}-clip)">
@@ -347,6 +372,7 @@
                 width={rect.w}
                 height={rect.h}
                 preserveAspectRatio="none"
+                transform={`rotate(${rotation} ${rect.cx} ${rect.cy})`}
                 {@attach photoSrc(chosen.id, 'display')}
               />
             </g>
@@ -379,7 +405,37 @@
         +
       </button>
       <output class="pct" aria-live="polite">{Math.round(pose.scale * 100)}%</output>
-      <button class="btn" onclick={reset}>{t('editor.reset')}</button>
+    </div>
+    <div class="zoom">
+      <button
+        class="btn btn-icon"
+        onclick={() => rotateBy(-90)}
+        aria-label={t('editor.rotateLeft')}
+        title={t('editor.rotateLeft')}
+      >
+        <RotateCcw size={18} aria-hidden="true" />
+      </button>
+      <label>
+        <span class="visually-hidden">{t('editor.rotate')}</span>
+        <input
+          type="range"
+          min="-180"
+          max="180"
+          step="1"
+          value={Math.round(rotation)}
+          aria-valuetext="{Math.round(rotation)}°"
+          oninput={(e) => rotateTo(Number(e.currentTarget.value))}
+        />
+      </label>
+      <button
+        class="btn btn-icon"
+        onclick={() => rotateBy(90)}
+        aria-label={t('editor.rotateRight')}
+        title={t('editor.rotateRight')}
+      >
+        <RotateCw size={18} aria-hidden="true" />
+      </button>
+      <output class="pct" aria-live="polite">{Math.round(rotation)}°</output>
     </div>
     <p class="msg" role="alert">{message}</p>
     <div class="dialog-actions">
@@ -394,7 +450,16 @@
     <p>{t('mask.replaceBody')}</p>
     <div class="dialog-actions">
       <!-- svelte-ignore a11y_autofocus -->
-      <button class="btn" autofocus onclick={() => (step = 'edit')}>{t('common.cancel')}</button>
+      <button
+        class="btn"
+        autofocus
+        onclick={() => {
+          step = 'edit';
+          toStage();
+        }}
+      >
+        {t('common.cancel')}
+      </button>
       <button class="btn btn-danger" disabled={busy} onclick={() => save(true)}>
         {t('mask.replaceConfirm')}
       </button>
@@ -491,11 +556,30 @@
     display: block;
     width: 100%;
     aspect-ratio: 1;
-    max-height: 60dvh;
+    /* the controls and Save stay in view; on a phone held sideways the dialog scrolls instead */
+    max-height: max(200px, min(60dvh, 100dvh - 370px));
     background: var(--map-water);
     border-radius: var(--radius);
     cursor: grab;
     touch-action: none;
+  }
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+  }
+  .top .hint {
+    margin: 0;
+  }
+  .top .btn {
+    flex: none;
+  }
+  @media (pointer: coarse) {
+    .keys {
+      display: none;
+    }
   }
   .stage:focus-visible {
     outline: 3px solid var(--primary);
@@ -533,8 +617,12 @@
   }
   .dialog-actions {
     display: flex;
+    flex-wrap: wrap;
     justify-content: end;
     gap: var(--space-2);
+  }
+  .dialog-actions .btn {
+    white-space: nowrap;
   }
   .back {
     margin-right: auto;
@@ -547,7 +635,7 @@
     display: none;
   }
   .pct {
-    min-width: 4ch;
+    min-width: 5ch;
     text-align: end;
     font-variant-numeric: tabular-nums;
   }
@@ -563,6 +651,10 @@
       max-height: 100dvh;
       margin: 0;
       border-radius: 0;
+    }
+    /* the zoom and rotation rows stay in view above the buttons */
+    .stage {
+      max-height: max(200px, 100dvh - 310px);
     }
     /* many photos: Cancel and Save stay in reach */
     .dialog-actions {

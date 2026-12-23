@@ -112,6 +112,9 @@
                 width={rect.w}
                 height={rect.h}
                 preserveAspectRatio="none"
+                transform={mask.rotation
+                  ? `rotate(${mask.rotation} ${rect.cx} ${rect.cy})`
+                  : undefined}
                 {@attach photoSrc(photo.id, 'thumb')}
               />
             {/key}

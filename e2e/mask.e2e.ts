@@ -152,6 +152,11 @@ test('choose a trip photo, position it, adjust, cancel, remove with undo (AC-K1,
   await page.mouse.move(b.x + b.width / 2 + 40, b.y + b.height / 2 + 60, { steps: 5 });
   await page.mouse.up();
   await page.getByRole('slider', { name: 'ซูม' }).fill('200');
+  await page.getByRole('slider', { name: 'หมุนรูป' }).fill('30');
+  await page.getByRole('button', { name: 'หมุนขวา 90°' }).click();
+  await stage.focus();
+  await page.keyboard.press(']');
+  await expect(page.getByRole('slider', { name: 'หมุนรูป' })).toHaveValue('125');
   await page.screenshot({ path: 'test-results/mask-editor.png' });
   await expect(page.getByRole('slider', { name: 'ซูม' })).toHaveAttribute('aria-valuetext', '200%');
   await page.getByRole('button', { name: 'บันทึก', exact: true }).click();
@@ -161,7 +166,10 @@ test('choose a trip photo, position it, adjust, cancel, remove with undo (AC-K1,
     scale: number;
     offsetX: number;
     offsetY: number;
+    rotation: number;
   };
+  expect(saved.rotation).toBe(125);
+  await expect(page.locator('.masks image')).toHaveAttribute('transform', /^rotate\(125 /);
   expect(saved.scale).toBeCloseTo(2);
   expect(saved.offsetX !== 0 || saved.offsetY !== 0).toBe(true);
   await expect(page.locator('.masks image')).toHaveCount(1);
@@ -174,6 +182,7 @@ test('choose a trip photo, position it, adjust, cancel, remove with undo (AC-K1,
   await stage.focus();
   await page.keyboard.press('0');
   await expect(page.getByRole('slider', { name: 'ซูม' })).toHaveAttribute('aria-valuetext', '100%');
+  await expect(page.getByRole('slider', { name: 'หมุนรูป' })).toHaveValue('0');
   await page.keyboard.press('+');
   await page.keyboard.press('Shift+ArrowRight');
   await page.keyboard.press('Escape'); // cancels the dialog only
@@ -314,4 +323,17 @@ test('a photo that is gone shows the colour; photos mode never strands the map (
   await expect(page.locator('.masks image')).toHaveCount(0);
   await expect(page.getByRole('group', { name: 'การแสดงผลแผนที่' })).toBeHidden();
   await expect(page.locator('path.region[data-id="FRA"]')).toHaveClass(/visited/);
+});
+
+test('on a phone held sideways the photo stays visible in the editor', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'เริ่มเลย' }).click();
+  await seedMasks(page, ['TH-50'], 'visited');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('/#/map/THA?r=TH-50');
+  await page.reload();
+  await page.getByRole('button', { name: 'ปรับตำแหน่ง' }).click();
+  const stage = page.locator('dialog .stage');
+  await expect(stage).toBeVisible();
+  expect((await stage.boundingBox())!.height).toBeGreaterThanOrEqual(200);
 });
