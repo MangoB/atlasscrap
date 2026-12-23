@@ -103,9 +103,16 @@ describe('backup row validation (R3)', () => {
     for (const patch of bad)
       expect(ok(S.trips, [{ ...trip, ...patch }]), JSON.stringify(patch)).toBe(false);
     expect(ok(S.trips, [{ ...trip, companions: ['😀'.repeat(80)] }])).toBe(true);
-    expect(ok(S.regions, [{ ...region, parentId: 'CHN' }])).toBe(false);
-    expect(ok(S.regions, [{ ...region, regionId: 'JPN', parentId: 'THA' }])).toBe(false);
-    expect(ok(S.regions, [{ ...region, regionId: 'JP-13', parentId: null }])).toBe(true);
+  });
+
+  it('works parentId out from the id, so rows from before a country had provinces stay valid', () => {
+    const parent = (row: object) => {
+      const r = v.safeParse(S.regions, [{ ...region, ...row }]);
+      return r.success && (r.output[0] as { parentId: string | null }).parentId;
+    };
+    expect(parent({ regionId: 'JP-13', parentId: null })).toBe('JPN');
+    expect(parent({ regionId: 'JPN', parentId: 'THA' })).toBeNull();
+    expect(parent({ regionId: 'KR-11', parentId: null })).toBeNull(); // no province map yet
   });
 
   it('caps row counts', () => {

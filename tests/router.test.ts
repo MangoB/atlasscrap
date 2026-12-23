@@ -37,7 +37,7 @@ describe('parseHash', () => {
     expect(parseHash('#/map/__proto__')).toEqual(world);
     expect(parseHash('#/map/%3Cimg%3E')).toEqual(world);
     expect(parseHash('#/map/THA#r')).toEqual(world);
-    expect(parseHash('#/map/JPN')).toEqual(world); // no province data: world level
+    expect(parseHash('#/map/KOR')).toEqual(world); // no province data: world level
     expect(parseHash('#/map/%E0%A4%A')).toEqual(world); // bad escape
     expect(parseHash('#/map/THA?r=')).toEqual({ name: 'map', country: 'THA', region: null });
     expect(parseHash('#/map?r=<b>')).toEqual(world);

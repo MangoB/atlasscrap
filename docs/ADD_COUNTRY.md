@@ -40,7 +40,11 @@ Check, against an official list:
 - `DROP`: leaves out far, tiny islands that would stretch a region's frame. A photo is fitted to that frame, so without this a photo in Tokyo would be spread over 1,000 km of sea.
 - Add one point inside each island that must survive simplification to `ISLANDS` in `scripts/geo/verify.mjs`.
 
-## 5. Build and check
+## 5. Data people already have
+
+Nothing to migrate. Region ids of a country without a map are kept, and `parentId` is worked out again on export and import (`src/lib/db/validate.ts`), so older rows and backups stay valid.
+
+## 6. Build and check
 
 ```sh
 npm run geo:build    # also regenerates src/lib/geo/ids.ts; other countries' files must not change

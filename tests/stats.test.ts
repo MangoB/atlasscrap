@@ -26,19 +26,21 @@ describe('countries195 (AC-M4)', () => {
 });
 
 describe('ids', () => {
-  it('maps have 240 / 77 / 31 ids', () => {
+  it('maps have 240 / 77 / 31 / 47 ids', () => {
     expect(WORLD_IDS).toHaveLength(240);
     expect(SUBDIVISION_IDS.THA).toHaveLength(77);
     expect(SUBDIVISION_IDS.CHN).toHaveLength(31);
+    expect(SUBDIVISION_IDS.JPN).toHaveLength(47);
   });
   it('parentOf and id checks', () => {
     expect(parentOf('TH-50')).toBe('THA');
     expect(parentOf('CN-GD')).toBe('CHN');
-    expect(parentOf('JP-13')).toBeNull(); // no province data for Japan
+    expect(parentOf('JP-13')).toBe('JPN');
+    expect(parentOf('KR-11')).toBeNull(); // no province data for South Korea
     expect(parentOf('THA')).toBeNull();
     expect(isKnownRegion('TH-50')).toBe(true);
-    expect(isKnownRegion('JP-13')).toBe(false);
-    expect(isRegionId('JP-13')).toBe(true);
+    expect(isKnownRegion('KR-11')).toBe(false);
+    expect(isRegionId('KR-11')).toBe(true);
     for (const bad of ['th-50', 'TH50', '../x', 'TH-50"', '<svg>', 'ABCD', ''])
       expect(isRegionId(bad), bad).toBe(false);
   });
@@ -100,7 +102,7 @@ describe('counts (AC-M4)', () => {
     ]);
     expect(countCountry(idx, 'THA')).toEqual({ been: 2, want: 1, total: 77 });
     expect(countCountry(idx, 'CHN')).toEqual({ been: 1, want: 0, total: 31 });
-    expect(countCountry(idx, 'JPN')).toEqual({ been: 0, want: 0, total: 0 });
+    expect(countCountry(idx, 'KOR')).toEqual({ been: 0, want: 0, total: 0 });
   });
   it('country-only trip counts the country, not provinces', () => {
     const idx = indexStatuses([r('THA', 'visited')]);
