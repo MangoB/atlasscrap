@@ -38,6 +38,7 @@ describe('stripMetadata: JPEG', () => {
       seg(0xed, bytes('Photoshop SECRET')),
       seg(0xe2, bytes('MPF\0SECRET')),
       seg(0xe0, bytes('JFXX\0SECRET')),
+      seg(0xdc, bytes('Exif\0\0SECRET')),
       DQT,
       SOF,
       SCAN,

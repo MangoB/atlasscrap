@@ -409,6 +409,21 @@ describe('QA 1G fixes', () => {
     expect(await code(readBackup(z, { db: fresh() }))).toBe('unsafe');
   });
 
+  it('a damaged photo with nothing left after cleaning is refused; sizes come from the file', async () => {
+    const a = fresh();
+    const [p1] = await seed(a);
+    const replace = async (blob: Blob) => {
+      await a.photoBlobs.put({ photoId: p1, variant: 'display', blob });
+      const b = fresh();
+      return { b, read: readBackup((await exportBackup(undefined, { db: a }))!, { db: b }) };
+    };
+    const cut = new Uint8Array(await webpOf(4, 3).arrayBuffer());
+    cut[4] = 4; // the RIFF size ends before the picture
+    expect(await code((await replace(new Blob([cut]))).read)).toBe('unsafe');
+    const { photos } = await (await replace(webpOf(40, 30))).read;
+    expect(photos.find((p) => p.id === p1)).toMatchObject({ width: 40, height: 30 });
+  });
+
   it('commit refuses photos whose staged files vanished (another tab cleared staging)', async () => {
     const a = fresh();
     await seed(a, 'a');

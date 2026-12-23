@@ -52,13 +52,13 @@ function stripJpeg(b: Uint8Array): Uint8Array | null {
     if (m === 0xd9) break;
     const end = i + 2 + ((b[i + 2] << 8) | b[i + 3]);
     if (m < 0xc0 || (m >= 0xd0 && m <= 0xd8) || end < i + 4 || end > b.length) return null;
-    const isApp = m >= 0xe0 && m <= 0xef;
     const ok =
       // JFIF without a thumbnail, the ICC profile, Adobe's colour transform
       (m === 0xe0 && end === i + 18 && ascii(b, i + 4, 4) === 'JFIF') ||
       (m === 0xe2 && ascii(b, i + 4, 11) === 'ICC_PROFILE') ||
       (m === 0xee && end === i + 16 && ascii(b, i + 4, 5) === 'Adobe') ||
-      (!isApp && m < 0xf0); // tables, frame and scan headers; not comments (fe)
+      // tables, frame and scan headers; not comments (fe) or rare ones a viewer skips over
+      (m < 0xe0 && ![0xc8, 0xdc, 0xde, 0xdf].includes(m));
     if (m === 0xe1 && ascii(b, i + 4, 4) === 'Exif' && turned(b.subarray(i + 10, end))) return null;
     let stop = end;
     if (m === 0xda) {

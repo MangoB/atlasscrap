@@ -132,10 +132,12 @@ function checkMagic(bytes: Uint8Array, mime: Photo['mime']) {
   if (!ok) throw new ImportError('unsafe', 'photo is not the declared type');
 }
 
-function checkSize(bytes: Uint8Array, edge: number) {
+function checkSize(bytes: Uint8Array, edge: number, max: number) {
+  if (bytes.length > max) throw new ImportError('unsafe', 'photo size');
   const size = imageSize(bytes);
   if (!size || size.width < 1 || size.height < 1 || Math.max(size.width, size.height) > edge)
     throw new ImportError('unsafe', 'photo size');
+  return size;
 }
 
 /** Validates the whole backup and stages its photos. Nothing outside importStaging changes. */
@@ -231,8 +233,8 @@ export async function readBackup(
       checkMagic(display, p.mime);
       checkMagic(thumb, p.mime);
       // from the header, before anything decodes it: a tiny file can claim a 1 GB bitmap
-      checkSize(display, DISPLAY_EDGE);
-      checkSize(thumb, THUMB_EDGE);
+      checkSize(display, DISPLAY_EDGE, ZIP_LIMITS.displayBytes);
+      checkSize(thumb, THUMB_EDGE, ZIP_LIMITS.thumbBytes);
       const files = await cleanFiles(display, thumb, p);
       await checkThumb(files.thumb);
       // never above what the schema allows, or later backups would fail
@@ -254,12 +256,17 @@ export async function readBackup(
   }
 }
 
-/** Both files without EXIF, GPS or anything else that is not the picture. Updates `p` if redrawn. */
+/** Both files without EXIF, GPS or anything else that is not the picture. Sets `p`'s size from them. */
 async function cleanFiles(display: Uint8Array, thumb: Uint8Array, p: Photo) {
   const d = stripMetadata(display);
   const t = stripMetadata(thumb);
   const blob = (b: Uint8Array) => new Blob([b as BlobPart], { type: p.mime });
-  if (d && t) return { display: blob(d), thumb: blob(t) };
+  if (d && t) {
+    // again on what is left: a damaged file can lose its picture here and would spoil later backups
+    checkSize(t, THUMB_EDGE, ZIP_LIMITS.thumbBytes);
+    Object.assign(p, checkSize(d, DISPLAY_EDGE, ZIP_LIMITS.displayBytes));
+    return { display: blob(d), thumb: blob(t) };
+  }
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(blob(display), { imageOrientation: 'from-image' });
