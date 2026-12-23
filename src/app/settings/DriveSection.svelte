@@ -15,6 +15,7 @@
   } from '../../lib/drive/api';
   import { DriveError } from '../../lib/drive/error';
   import { t, type MessageKey } from '../../lib/i18n/index.svelte';
+  import { isCurrent, tokenExpiry } from '../../lib/drive/auth';
   import { account, connect, signInEnded, signOut } from '../account.svelte';
   import SignIn from '../components/SignIn.svelte';
   import { formatWhen } from './when';
@@ -79,14 +80,15 @@
 
   // signed in, here or in the top bar: show what is in the Drive
   async function load() {
+    if (tokenExpiry() <= Date.now()) return signInEnded(); // never a popup without a press
     err = null;
+    const token = await connect();
     try {
-      const token = await connect();
       mine = await installId();
       const found = await listBackups(token);
-      if (account.signedIn) files = found;
+      if (isCurrent(token)) files = found;
     } catch (e) {
-      fail(e);
+      if (isCurrent(token)) fail(e);
     }
   }
   $effect(() => {
@@ -94,9 +96,19 @@
     else files = null; // another account may be next
   });
 
+  // signed out here or in the top bar: a transfer of that account stops (the end of the hour does not
+  // stop one: an upload outlives its sign-in)
+  const signOutsBefore = account.signOuts;
+  $effect(() => {
+    if (account.signOuts === signOutsBefore) return;
+    untrack(() => {
+      ctl?.abort();
+      paused = null;
+      msg = err = null;
+    });
+  });
+
   async function leave() {
-    paused = null;
-    msg = err = null;
     await signOut();
     await tick();
     section.querySelector<HTMLElement>('.sign-in .btn')?.focus();
@@ -140,7 +152,8 @@
       progress = null; // nothing left to wait for or cancel
       // tidying up is not part of the backup: if it fails, the next backup does it
       await trashOld(token, mine).catch(() => {});
-      files = await listBackups(token).catch(() => files);
+      const found = await listBackups(token).catch(() => undefined);
+      if (found && isCurrent(token)) files = found;
     });
 
   const restore = (d: Download) =>
@@ -167,7 +180,7 @@
         if (signal.aborted || (e instanceof DriveError && ['gone', 'failed'].includes(e.code)))
           paused = null;
         if (e instanceof DriveError && e.code === 'gone')
-          files = files!.filter((f) => f.id !== d.file.id);
+          files = files?.filter((f) => f.id !== d.file.id) ?? null;
         throw e;
       }
     });

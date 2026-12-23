@@ -3,10 +3,18 @@
   import { account, cancelSignIn, signIn } from '../account.svelte';
   import { t } from '../../lib/i18n/index.svelte';
 
+  import { tick } from 'svelte';
+
   let { ondone }: { ondone?: () => void } = $props();
 
+  let main: HTMLButtonElement;
+  // the other buttons go away when pressed: focus must not get lost
+  const refocus = () => tick().then(() => main?.focus());
+
   async function press(choose = false) {
-    if (await signIn(choose)) ondone?.();
+    const done = signIn(choose);
+    if (choose) void refocus();
+    if (await done) ondone?.();
   }
 </script>
 
@@ -16,11 +24,20 @@
   </p>
   <div class="row">
     <!-- stays enabled: a second press opens Google's window again when it got lost behind others -->
-    <button type="button" class="btn btn-primary" onclick={() => press()}>
+    <button type="button" class="btn btn-primary" bind:this={main} onclick={() => press()}>
       {t(account.email ? 'account.again' : 'account.signIn')}
     </button>
     {#if account.connecting}
-      <button type="button" class="btn" onclick={cancelSignIn}>{t('common.cancel')}</button>
+      <button
+        type="button"
+        class="btn"
+        onclick={() => {
+          cancelSignIn();
+          void refocus();
+        }}
+      >
+        {t('common.cancel')}
+      </button>
     {:else if account.email}
       <button type="button" class="btn" onclick={() => press(true)}>{t('account.other')}</button>
     {/if}

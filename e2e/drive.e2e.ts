@@ -8,7 +8,7 @@ test.use({
   allowedErrors: [/Failed to load resource/], // errors Google answers on purpose below
 });
 
-type Mode = 'ok' | 'closed' | 'blocked' | 'unticked';
+type Mode = 'ok' | 'late' | 'closed' | 'blocked' | 'unticked';
 type Stored = { id: string; meta: Record<string, unknown>; body: Buffer; trashed?: boolean };
 
 /** Google as the browser sees it: the sign-in script and the Drive API, answered here. */
@@ -36,6 +36,7 @@ async function fakeGoogle(page: Page) {
           const mode = await window.googleMode(o);
           if (mode === 'closed') return c.error_callback({ type: 'popup_closed' });
           if (mode === 'blocked') return c.error_callback({ type: 'popup_failed_to_open' });
+          if (mode === 'late') await new Promise((r) => (window.answer = r));
           c.callback({ access_token: 'tok', expires_in: 3599, scope: mode === 'unticked' ? '' : c.scope });
         } }),
         hasGrantedAllScopes: (r, s) => r.scope === s,
@@ -387,4 +388,38 @@ test('restore: "replace" removes what was added after the backup, "merge" keeps 
   await page.getByRole('dialog').getByRole('button', { name: 'แทนที่', exact: true }).click();
   await expect(page.getByText(/^นำเข้าเสร็จแล้ว/)).toBeVisible();
   expect(await titles()).toEqual(['ก่อนแบ็กอัป']);
+});
+
+test('an answer from Google after a cancel or a sign-out signs nobody in', async ({ page }) => {
+  const google = await fakeGoogle(page);
+  const answer = () => page.evaluate(() => (window as unknown as { answer(): void }).answer());
+  await page.goto('/#/settings');
+  google.mode = 'late';
+  await connect(page);
+  await expect.poll(() => google.signIns).toBe(1);
+  await press(page, 'ยกเลิก');
+  await expect(section(page).getByRole('button', { name: 'เข้าสู่ระบบด้วย Google' })).toBeFocused();
+  await answer();
+  // the next press asks Google again instead of using the late answer
+  google.mode = 'ok';
+  await connect(page);
+  await expect(chip(page)).toHaveText('เข้าสู่ระบบแล้ว');
+  expect(google.signIns).toBe(2);
+});
+
+test('signing out in the top bar stops an upload', async ({ page }) => {
+  const google = await fakeGoogle(page);
+  await page.goto('/#/settings');
+  await connect(page);
+  await expect(section(page)).toContainText('ยังไม่มีแบ็กอัปใน Drive');
+  google.fail = (url) => (url.includes('/session') ? [503, ''] : undefined); // keeps retrying
+  await press(page, 'แบ็กอัปขึ้น Drive');
+  await expect(section(page).getByRole('status')).toContainText(['กำลังส่งขึ้น Drive']);
+  await chip(page).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'ออกจากระบบ' }).click();
+  await page.keyboard.press('Escape');
+  await expect(section(page).locator('progress')).toHaveCount(0);
+  await expect(section(page)).toContainText('ยังไม่ได้เข้าสู่ระบบ');
+  await expect(section(page).getByRole('listitem')).toHaveCount(0);
+  expect(google.files.filter((f) => f.id !== 'folder')).toHaveLength(0);
 });

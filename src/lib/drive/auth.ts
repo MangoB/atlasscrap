@@ -52,12 +52,19 @@ export function forgetToken() {
 /** When the current sign-in ends (a timestamp); 0 without one. */
 export const tokenExpiry = () => token?.expiresAt ?? 0;
 
+/** False once another sign-in, a sign-out or the end of the hour replaced this token. */
+export const isCurrent = (value: string) => token?.value === value;
+
 /**
  * The current token, or a new one through Google's popup. Call it first thing in a click handler, once
  * `loadGoogle` is done: browsers block a popup that opens later.
  */
-export function getToken({ account, choose }: { account?: string; choose?: boolean } = {}) {
-  if (token && Date.now() < token.expiresAt) return Promise.resolve(token.value);
+export function getToken({
+  account,
+  choose,
+  wanted = () => true,
+}: { account?: string; choose?: boolean; wanted?: () => boolean } = {}) {
+  if (!choose && token && Date.now() < token.expiresAt) return Promise.resolve(token.value);
   return new Promise<string>((resolve, reject) => {
     const google = oauth2();
     if (!google) return reject(new DriveError('failed'));
@@ -66,6 +73,8 @@ export function getToken({ account, choose }: { account?: string; choose?: boole
         client_id: CLIENT_ID,
         scope: SCOPE,
         callback: (r) => {
+          // cancelled or signed out while Google's window was open: this answer signs nobody in
+          if (!wanted()) return reject(new DriveError('popup-closed'));
           if (r.error || !r.access_token)
             return reject(new DriveError(r.error === 'access_denied' ? 'denied' : 'failed'));
           // Google lets the user untick the permission and still finish signing in

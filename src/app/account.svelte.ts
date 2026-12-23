@@ -1,7 +1,7 @@
 // The Google sign-in as the whole app sees it: the top bar and the Drive section show the same state.
 import { db } from '../lib/db/schema';
 import { accountEmail } from '../lib/drive/api';
-import { forgetToken, getToken, loadGoogle, tokenExpiry } from '../lib/drive/auth';
+import { forgetToken, getToken, isCurrent, loadGoogle, tokenExpiry } from '../lib/drive/auth';
 import { DriveError, type DriveErrorCode } from '../lib/drive/error';
 
 /** Which account was used here last (its email): kept on this device only, never the token. */
@@ -12,6 +12,8 @@ export const account = $state({
   /** the email in use or, while signed out, the one used last time */
   email: '',
   connecting: false,
+  /** counts sign-outs by the user: what belongs to the old account stops and goes */
+  signOuts: 0,
   error: null as DriveErrorCode | null,
 });
 
@@ -35,8 +37,12 @@ export function signInEnded() {
  * script is loaded, or browsers block the window. An abort works even if the window never answers.
  */
 export async function connect(signal?: AbortSignal, choose = false): Promise<string> {
+  // the timer can be late (a laptop that slept)
+  if (choose || tokenExpiry() <= Date.now()) signInEnded();
+  const before = account.signOuts;
+  const wanted = () => !signal?.aborted && account.signOuts === before;
   const token = await new Promise<string>((resolve, reject) => {
-    getToken({ account: account.email, choose }).then(resolve, reject);
+    getToken({ account: account.email, choose, wanted }).then(resolve, reject);
     signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
   });
   account.error = null;
@@ -52,7 +58,7 @@ export async function connect(signal?: AbortSignal, choose = false): Promise<str
 async function showEmail(token: string) {
   // only a label: without it the app says "signed in" and no more
   const email = await accountEmail(token).catch(() => undefined);
-  if (!account.signedIn || !email) return;
+  if (!isCurrent(token) || !email) return;
   account.email = email;
   await db.settings.put({ key: ACCOUNT_KEY, value: email }).catch(() => {});
 }
@@ -85,7 +91,9 @@ export function cancelSignIn() {
 
 /** Signs out here and forgets which account it was. */
 export async function signOut() {
+  cancelSignIn();
   signInEnded();
+  account.signOuts++;
   account.email = '';
   account.error = null;
   await db.settings.delete(ACCOUNT_KEY).catch(() => {});
