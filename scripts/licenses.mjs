@@ -28,6 +28,9 @@ function walk(name, from, deep = true) {
   if (deep) for (const dep of Object.keys(meta.dependencies ?? {})) walk(dep, dir);
 }
 for (const dep of Object.keys(pkg.dependencies)) walk(dep, root);
+// the service worker's runtime (scripts/sw.mjs)
+for (const dep of ['precaching', 'routing', 'strategies', 'expiration', 'cacheable-response'])
+  walk(`workbox-${dep}`, root);
 walk('svelte', root, false); // its runtime only: its own dependencies are the compiler's
 
 const out = [

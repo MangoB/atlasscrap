@@ -11,6 +11,7 @@ export default defineConfig({
     baseURL: 'http://127.0.0.1:8787',
     trace: 'off',
     locale: 'th-TH',
+    serviceWorkers: 'block', // only pwa.e2e.ts tests with the service worker on
   },
   projects: [
     {

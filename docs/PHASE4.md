@@ -36,9 +36,9 @@
 
 ## 4. 4C PWA + privacy
 
-- `vite-plugin-pwa` (generateSW, precache JS/CSS/woff2/แผนที่ทุกไฟล์); libheif (1.4 MB) เก็บเมื่อใช้ครั้งแรก
+- `workbox-build` generateSW หลัง build (`scripts/sw.mjs`; ไม่ใช้ `vite-plugin-pwa` เพราะต้องการแค่ขั้นนี้) precache HTML/JS/CSS/woff2/แผนที่ทุกไฟล์ รวม 2 MB; libheif (1.4 MB) เก็บเมื่อใช้ครั้งแรก
 - อัปเดตแบบถามก่อน: toast "มีเวอร์ชันใหม่" + ปุ่ม ไม่ reload เองเพราะอาจกำลังพิมพ์บันทึก
-- CSP ไม่เปลี่ยน (`worker-src 'self'`, `manifest-src 'self'`) หน้าเว็บที่มาจาก cache ยังมี header เดิม
+- CSP ไม่เปลี่ยน หน้าเว็บที่มาจาก cache ยังมี header เดิม และถ้า `public/_headers` เปลี่ยน หน้าเว็บกับ worker จะถูกโหลดใหม่ทั้งชุด
 - ตั้งค่า: ส่วน "ติดตั้งแอป" ปุ่มติดตั้ง (Chrome/Edge/Android) หรือวิธีทำบน iOS; เตือนว่า iOS แยกที่เก็บข้อมูลของแอปบนหน้าจอโฮมจาก Safari ให้แบ็กอัปแล้วกู้คืนในแอป
 - `/privacy` หน้า static ไทย + อังกฤษ (Google ต้องใช้ตอนเปิด In production)
 - e2e ปิด service worker เป็นค่าเริ่มต้น มีชุดทดสอบ PWA แยก: ออฟไลน์เปิดแผนที่/ไทย/ญี่ปุ่น/ตั้งค่า/สถิติ และบันทึกทริปได้
@@ -47,7 +47,7 @@
 
 - GIS token model ตาม ARCHITECTURE §10 (เส้นทางเรียก endpoint ตรงที่ไม่ใช้ library Google ระบุว่า strongly discouraged)
 - โหลดสคริปต์ Google เฉพาะตอนกดปุ่ม Drive, token อยู่ใน memory เท่านั้น, ตรวจว่าได้ scope `drive.file` จริง
-- CSP เพิ่มเฉพาะ `script-src https://accounts.google.com/gsi/client`, `connect-src https://www.googleapis.com`, `frame-src https://accounts.google.com/gsi/`
+- CSP เพิ่มเฉพาะ `script-src https://accounts.google.com/gsi/client`, `connect-src https://www.googleapis.com`
 - แบ็กอัป: `exportBackup()` → Blob → resumable upload ทีละ 8 MiB → เทียบขนาดไฟล์บน Drive → จึงบันทึก "แบ็กอัปล่าสุด" → ย้ายไฟล์ที่เกิน 5 ชุดไป**ถังขยะ** (ไม่ลบถาวร) เฉพาะไฟล์ที่แอปนี้สร้าง (`appProperties`)
 - กู้คืน: รายการไฟล์ → ดาวน์โหลดทีละช่วงด้วย `Range` → เป็น `File` → เข้า pipeline import เดิม (ตรวจเหมือนไฟล์แปลกหน้า) → เลือกรวม/แทนที่
 - ข้อผิดพลาดที่ต้องมีข้อความ: ปิด popup, popup ถูกบล็อก, ไม่ให้สิทธิ์, token หมดอายุ, พื้นที่ Drive เต็ม, ออฟไลน์, Drive API ยังไม่เปิด

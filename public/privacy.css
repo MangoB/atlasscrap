@@ -1,0 +1,19 @@
+body {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+  background: #fff5f8;
+  color: #2a1e3b;
+  font:
+    16px/1.6 system-ui,
+    'Noto Sans Thai',
+    sans-serif;
+}
+a {
+  color: #5b3fd9;
+}
+hr {
+  margin: 40px 0;
+  border: 0;
+  border-top: 2px solid #2a1e3b;
+}
