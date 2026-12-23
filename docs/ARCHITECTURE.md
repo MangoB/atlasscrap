@@ -297,9 +297,12 @@ atlasscrap-backup-2026-12-14.zip
 
 ## 10. Google Drive (แบ็กอัป/กู้คืนแบบกดเอง)
 
-- โหลด `https://accounts.google.com/gsi/client` แบบ lazy เมื่อผู้ใช้กด “ใช้ Google Drive” เท่านั้น แล้วจึงกดลงชื่อเข้าใช้ (กดครั้งที่สองเปิด popup ได้ทันที ไม่โดนบล็อก)
+- โหลด `https://accounts.google.com/gsi/client` แบบ lazy เมื่อผู้ใช้กด “เข้าสู่ระบบด้วย Google” เท่านั้น แล้วเปิด popup ต่อทันทีในการกดครั้งเดียวกัน (ถ้าเบราว์เซอร์บล็อก การกดครั้งที่สองเปิดได้ทันที)
+- สถานะล็อกอินอยู่ที่เดียว (`src/app/account.svelte.ts`) แถบบนและหน้าตั้งค่าแสดงตรงกันเสมอ
+- จำเฉพาะอีเมลที่ใช้ล่าสุด (settings `driveAccount` อ่านจาก Drive `about.get`) เพื่อเชื่อมต่ออีกครั้งด้วยการกดครั้งเดียว (`login_hint`) ออกจากระบบแล้วลบทิ้ง ไม่เข้าไฟล์แบ็กอัป
 - `google.accounts.oauth2.initTokenClient({ client_id, scope: 'https://www.googleapis.com/auth/drive.file' })`
 - Access token อายุ ~1 ชม., ไม่มี refresh token, เก็บใน memory เท่านั้น (ไม่ลง IndexedDB/localStorage)
+- ไม่เก็บ token ลงเครื่อง (ตัดสินใจ 2026-12-24): ใครอ่านพื้นที่ของเบราว์เซอร์ได้จะเข้าถึงไฟล์แบ็กอัปได้ และ token หมดอายุใน 1 ชม. อยู่แล้ว
 - ขอ token ใหม่เฉพาะตอนผู้ใช้กดปุ่ม (popup ไม่โดนบล็อก)
 - **แบ็กอัป**: สร้าง zip ด้วยโมดูลเดียวกับข้อ 9 → resumable upload ไปโฟลเดอร์ `AtlasScrap` ทีละ 8 MiB → ตรวจขนาดบน Drive → จึงบันทึกเวลาแบ็กอัปล่าสุด → เก็บ 5 ไฟล์ล่าสุดของเบราว์เซอร์นี้ (`appProperties.install`) ที่เก่ากว่าย้ายไปถังขยะ
 - **กู้คืน**: แสดงรายการไฟล์แบ็กอัปใน Drive → ดาวน์โหลดทีละช่วง (หยุดแล้วทำต่อได้) → ใช้ pipeline import เดียวกับข้อ 9

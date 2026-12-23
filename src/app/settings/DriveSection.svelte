@@ -1,6 +1,6 @@
 <script lang="ts">
   import Cloud from '@lucide/svelte/icons/cloud';
-  import { onDestroy, tick } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import { BackupLimitError, exportBackup, noteBackup } from '../../lib/backup/export';
   import { backupFileName, ZIP_LIMITS } from '../../lib/backup/format';
   import { db } from '../../lib/db/schema';
@@ -13,15 +13,16 @@
     type Download,
     type DriveBackup,
   } from '../../lib/drive/api';
-  import { forgetToken, getToken, loadGoogle } from '../../lib/drive/auth';
   import { DriveError } from '../../lib/drive/error';
   import { t, type MessageKey } from '../../lib/i18n/index.svelte';
+  import { isCurrent, tokenExpiry } from '../../lib/drive/auth';
+  import { account, connect, signInEnded, signOut } from '../account.svelte';
+  import SignIn from '../components/SignIn.svelte';
   import { formatWhen } from './when';
 
   let { onrestore }: { onrestore: (file: File) => Promise<boolean> } = $props();
 
-  let step = $state<'off' | 'sign-in' | 'on'>('off');
-  let files = $state.raw<DriveBackup[]>([]);
+  let files = $state.raw<DriveBackup[] | null>(null); // null: not known yet
   let mine = $state('');
   let busy = $state(false);
   let progress = $state<{ label: MessageKey; done: number; total: number } | null>(null);
@@ -30,8 +31,9 @@
   let err = $state<MessageKey | null>(null);
   let ctl: AbortController | undefined;
   let paused = $state.raw<Download | null>(null); // a download that stopped part-way
-  let signInButton: HTMLButtonElement | undefined = $state();
   let backupButton: HTMLButtonElement | undefined = $state();
+  let resumeButton: HTMLButtonElement | undefined = $state();
+  let section: HTMLElement;
   let feedback: HTMLElement;
   // the list can be long: what happens is shown above it, so bring that into view
   const showFeedback = () => tick().then(() => feedback?.scrollIntoView({ block: 'nearest' }));
@@ -52,11 +54,7 @@
     } catch (e) {
       if (signal.aborted) msg = { key: 'drive.cancelled' };
       else if (e instanceof BackupLimitError) err = 'backup.exportLimit';
-      else {
-        const code = e instanceof DriveError ? e.code : 'failed';
-        if (code === 'expired' || code === 'denied') forgetToken();
-        err = `drive.err.${code}`;
-      }
+      else fail(e);
     } finally {
       busy = false;
       progress = null;
@@ -65,38 +63,55 @@
     // the pressed button was disabled meanwhile, or replaced by the next step: focus must not get lost
     await tick();
     if (document.activeElement === document.body)
-      (pressed?.isConnected ? pressed : (signInButton ?? backupButton))?.focus();
+      (pressed?.isConnected ? pressed : (backupButton ?? resumeButton))?.focus();
+  }
+  function fail(e: unknown) {
+    const code = e instanceof DriveError ? e.code : 'failed';
+    if (code === 'expired' || code === 'denied') signInEnded();
+    err = `drive.err.${code}`;
   }
 
   /** Asks Google at once (still inside the click). Cancel works even if its window never answers. */
   const tokenFor = (signal: AbortSignal) =>
     new Promise<string>((resolve, reject) => {
-      getToken().then(resolve, reject);
-      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+      connect(signal).then(resolve, reject);
       progress = { label: 'drive.connecting', done: 0, total: 0 };
     });
 
-  const start = () =>
-    run(async () => {
-      await loadGoogle();
-      step = 'sign-in';
-    });
-
-  const signIn = () =>
-    run(async (signal) => {
-      const token = await tokenFor(signal);
+  // signed in, here or in the top bar: show what is in the Drive
+  async function load() {
+    if (tokenExpiry() <= Date.now()) return signInEnded(); // never a popup without a press
+    err = null;
+    const token = await connect();
+    try {
       mine = await installId();
-      files = await listBackups(token, signal);
-      step = 'on';
-    });
+      const found = await listBackups(token);
+      if (isCurrent(token)) files = found;
+    } catch (e) {
+      if (isCurrent(token)) fail(e);
+    }
+  }
+  $effect(() => {
+    if (account.signedIn) untrack(() => void load());
+    else files = null; // another account may be next
+  });
 
-  function signOut() {
-    forgetToken();
-    paused = null;
-    files = [];
-    msg = err = null;
-    step = 'sign-in';
-    void tick().then(() => signInButton?.focus());
+  // signed out here or in the top bar: a transfer of that account stops (the end of the hour does not
+  // stop one: an upload outlives its sign-in)
+  const signOutsBefore = account.signOuts;
+  $effect(() => {
+    if (account.signOuts === signOutsBefore) return;
+    untrack(() => {
+      ctl?.abort();
+      paused = null;
+      msg = err = null;
+    });
+  });
+
+  async function leave() {
+    await signOut();
+    await tick();
+    section.querySelector<HTMLElement>('.sign-in .btn')?.focus();
   }
 
   /** A random id for this browser, so that each one tidies up only its own backups. */
@@ -112,6 +127,7 @@
   const backUp = () =>
     run(async (signal) => {
       const token = await tokenFor(signal);
+      mine ||= await installId(); // pressed before the list came
       let coversUntil = 0;
       const show = (label: MessageKey) => (done: number, total: number) =>
         (progress = { label, done, total });
@@ -136,7 +152,8 @@
       progress = null; // nothing left to wait for or cancel
       // tidying up is not part of the backup: if it fails, the next backup does it
       await trashOld(token, mine).catch(() => {});
-      files = await listBackups(token).catch(() => files);
+      const found = await listBackups(token).catch(() => undefined);
+      if (found && isCurrent(token)) files = found;
     });
 
   const restore = (d: Download) =>
@@ -163,7 +180,7 @@
         if (signal.aborted || (e instanceof DriveError && ['gone', 'failed'].includes(e.code)))
           paused = null;
         if (e instanceof DriveError && e.code === 'gone')
-          files = files.filter((f) => f.id !== d.file.id);
+          files = files?.filter((f) => f.id !== d.file.id) ?? null;
         throw e;
       }
     });
@@ -173,30 +190,17 @@
 
 <svelte:window onbeforeunload={(e) => progress && e.preventDefault()} />
 
-<section class="card sticker" aria-labelledby="drive-title">
+<section class="card sticker" aria-labelledby="drive-title" bind:this={section}>
   <h2 id="drive-title">{t('drive.title')}</h2>
   <p class="hint">{t('drive.intro')}</p>
 
-  {#if step === 'off'}
-    <div>
-      <button type="button" class="btn" onclick={start} disabled={busy}>
-        <Cloud size={18} aria-hidden="true" />{t('drive.start')}
-      </button>
-    </div>
-  {:else if step === 'sign-in'}
-    <p class="hint">{t('drive.signInHint')}</p>
-    <div>
-      <button
-        type="button"
-        class="btn btn-primary"
-        bind:this={signInButton}
-        onclick={signIn}
-        disabled={busy}
-      >
-        {t('drive.signIn')}
-      </button>
-    </div>
+  {#if !account.signedIn}
+    <p class="state">{t('account.off')}</p>
+    <SignIn ondone={() => tick().then(() => backupButton?.focus())} />
   {:else}
+    <p class="state on">
+      {account.email ? t('account.as', { email: account.email }) : t('account.on')}
+    </p>
     <div class="row">
       <button
         type="button"
@@ -207,8 +211,8 @@
       >
         <Cloud size={18} aria-hidden="true" />{t('drive.backup')}
       </button>
-      <button type="button" class="btn" onclick={signOut} disabled={busy}>
-        {t('drive.signOut')}
+      <button type="button" class="btn" onclick={leave} disabled={busy}>
+        {t('account.signOut')}
       </button>
     </div>
     <p class="hint">{t('drive.keep', { n: KEEP })}</p>
@@ -233,16 +237,20 @@
     {#if err}<p role="alert" class="error">{t(err)}</p>{/if}
     {#if paused && !busy}
       <div>
-        <button type="button" class="btn" onclick={() => restore(paused!)}>
+        <button type="button" class="btn" bind:this={resumeButton} onclick={() => restore(paused!)}>
           {t('drive.resume')}
         </button>
       </div>
     {/if}
   </div>
 
-  {#if step === 'on'}
+  {#if account.signedIn}
     <h3>{t('drive.files')}</h3>
-    {#if files.length}
+    {#if !files}
+      {#if err}
+        <div><button type="button" class="btn" onclick={load}>{t('common.retry')}</button></div>
+      {:else}<p class="hint">{t('drive.loading')}</p>{/if}
+    {:else if files.length}
       <ul>
         {#each files as f (f.id)}
           <li>
@@ -276,7 +284,6 @@
     padding: var(--space-4) var(--space-5);
     display: grid;
     gap: var(--space-2);
-    max-width: 720px;
   }
   h2 {
     margin: 0;
@@ -292,6 +299,25 @@
   .hint {
     color: var(--muted);
     font-size: 14px;
+  }
+  .state {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .state::before {
+    content: '';
+    width: 12px;
+    height: 12px;
+    flex: none;
+    border: 2px solid var(--muted);
+    border-radius: 50%;
+  }
+  .state.on::before {
+    background: var(--ok);
+    border-color: var(--ok);
   }
   .error {
     color: var(--danger);
@@ -318,11 +344,13 @@
   }
   li {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
     padding: var(--space-2) 0;
     border-top: 1px solid var(--line);
+  }
+  li .btn {
+    flex: none;
   }
 </style>

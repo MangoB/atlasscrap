@@ -5,6 +5,7 @@
   import { i18n, setLocale, t } from '../../lib/i18n/index.svelte';
   import { badges } from '../badges.svelte';
   import { router } from '../router.svelte';
+  import AccountMenu from './AccountMenu.svelte';
   import Mascot from './Mascot.svelte';
 
   let { breadcrumb, search }: { breadcrumb?: Snippet; search?: Snippet } = $props();
@@ -44,8 +45,9 @@
     <Trophy size={20} strokeWidth={1.75} aria-hidden="true" />
     {#if badges.unseen}<span class="dot" aria-hidden="true"></span>{/if}
   </a>
+  <AccountMenu />
   <a
-    class="btn btn-icon"
+    class="btn btn-icon gear"
     href="#/settings"
     aria-current={router.route.name === 'settings' ? 'page' : undefined}
     aria-label={t('nav.settings')}
@@ -118,12 +120,23 @@
   .lang .btn[aria-pressed='false'] {
     background: var(--surface);
   }
-  /* phones: one row. The mascot is the home link (the name stays for screen readers); the language
-     switch is in the welcome card and in settings */
-  @media (max-width: 700px) {
+  /* tablets: one row, the search gives way. The language switch is in the welcome card and in
+     settings; whether you are signed in stays in words */
+  @media (max-width: 1000px) {
     header {
       flex-wrap: nowrap;
       gap: var(--space-2);
+    }
+    .lang {
+      display: none;
+    }
+    .search {
+      min-width: 0;
+    }
+  }
+  /* phones: one row. The mascot is the home link (the name stays for screen readers) */
+  @media (max-width: 700px) {
+    header {
       min-height: 56px;
       padding: var(--space-2) var(--space-3);
     }
@@ -135,16 +148,22 @@
       clip-path: inset(50%);
       white-space: nowrap;
     }
-    .search {
-      min-width: 0;
-    }
-    .lang {
-      display: none;
+    /* large text: the breadcrumb gives way, never the buttons */
+    nav {
+      overflow: clip;
+      overflow-clip-margin: 6px;
+      white-space: nowrap;
     }
     .logo,
     header > .btn-icon,
-    nav {
+    header > :global(.chip) {
       flex: none;
+    }
+  }
+  /* the smallest phones: settings is a link in the account card, so the search keeps its room */
+  @media (max-width: 359px) {
+    .gear {
+      display: none;
     }
   }
   a.btn {

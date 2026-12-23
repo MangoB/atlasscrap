@@ -17,6 +17,8 @@
   --primary: #5b3fd9;
   --primary-hover: #4a2fc4;
   --on-primary: #ffffff;
+  --ok: #1b7f4b; /* 5.1:1 on white */
+  --ok-soft: #e0f5e9;
   --danger: #c4231f;
   --danger-hover: #a51c18;
   --line: #ece5f2; /* dividers only (decorative) */

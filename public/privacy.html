@@ -34,7 +34,7 @@
       </ul>
       <h2>Google Drive (เลือกใช้หรือไม่ก็ได้)</h2>
       <ul>
-        <li>แอปติดต่อ Google เมื่อคุณกดใช้ Google Drive ในหน้าตั้งค่าเท่านั้น</li>
+        <li>แอปติดต่อ Google เมื่อคุณกดเข้าสู่ระบบด้วย Google เท่านั้น และใช้แอปได้ครบโดยไม่ต้องเข้าสู่ระบบ</li>
         <li>
           แอปขอสิทธิ์ <code>drive.file</code> ซึ่งเห็นและจัดการได้เฉพาะไฟล์ที่แอปนี้สร้าง ไม่เห็นไฟล์อื่นใน Drive ของคุณ
           ใช้เพื่ออัปโหลด แสดงรายการ ดาวน์โหลด และย้ายแบ็กอัปเก่าไปถังขยะ
@@ -44,6 +44,10 @@
         </li>
         <li>แต่ละไฟล์มีรหัสสุ่มของเบราว์เซอร์นี้กำกับ เพื่อให้รู้ว่าชุดไหนมาจากเบราว์เซอร์ใด</li>
         <li>สิทธิ์ชั่วคราวจาก Google อยู่ในหน่วยความจำของหน้าเว็บ และหายไปเมื่อปิดหน้า</li>
+        <li>
+          แอปอ่านอีเมลของบัญชีที่เข้าสู่ระบบเพื่อแสดงให้คุณเห็นว่าใช้บัญชีไหน
+          และจำไว้ในเบราว์เซอร์นี้เท่านั้นเพื่อให้เชื่อมต่อครั้งต่อไปได้เร็ว กดออกจากระบบเพื่อลบออก
+        </li>
         <li>
           ยกเลิกสิทธิ์ได้ที่
           <a href="https://myaccount.google.com/connections" rel="noopener noreferrer"
@@ -114,7 +118,10 @@
         </ul>
         <h2>Google Drive (optional)</h2>
         <ul>
-          <li>The app contacts Google only when you choose to use Google Drive in Settings.</li>
+          <li>
+            The app contacts Google only when you press sign in with Google. The whole app works
+            without signing in.
+          </li>
           <li>
             It asks for the <code>drive.file</code> permission, which covers only files this app
             created; it cannot see anything else in your Drive. It is used to upload, list and
@@ -130,6 +137,11 @@
           <li>
             Google's temporary permission is held in the page's memory and is gone when you close
             it.
+          </li>
+          <li>
+            The app reads the email of the account you sign in with, to show you which one is in
+            use, and remembers it in this browser only so that connecting again is quick. Sign out
+            to remove it.
           </li>
           <li>
             Withdraw the permission in

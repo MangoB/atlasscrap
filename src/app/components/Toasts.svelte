@@ -98,11 +98,16 @@
     white-space: nowrap;
     min-height: 36px;
   }
+  /* up to small laptops the passport card fills the bottom left and the middle would cover it */
+  @media (max-width: 1240px) {
+    .toasts {
+      top: 76px; /* below the top bar */
+      bottom: auto;
+    }
+  }
   /* phones: the bottom holds the passport card or the region sheet, so toasts drop in from the top */
   @media (max-width: 700px) {
     .toasts {
-      top: 68px; /* below the top bar */
-      bottom: auto;
       width: calc(100vw - 2 * var(--space-3));
     }
     /* at most two at a time: the map stays in sight */

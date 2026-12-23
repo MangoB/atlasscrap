@@ -347,6 +347,7 @@
           statusOf={pickStatus}
           statusText={pickText}
           selected={null}
+          autofocus={false}
           onselect={onPick}
           ondrill={drillPick}
           onup={() => (pickCountry = null)}
@@ -508,6 +509,7 @@
     display: grid;
     align-content: start;
     gap: var(--space-4);
+    position: relative; /* holds the hidden inputs: else they stretch the page */
     padding: var(--space-5);
     overflow: auto;
     background: var(--surface);
@@ -516,7 +518,7 @@
   /* narrow screens: map on top, form below, page scrolls */
   @media (max-width: 720px) {
     .trip {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       grid-template-rows: 48dvh auto;
       overflow: auto;
     }
@@ -529,7 +531,7 @@
     /* the hint under the map instead of over it */
     .map-pane {
       display: grid;
-      grid-template-rows: minmax(0, 1fr) auto;
+      grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
       min-height: 0;
     }
     .pick-hint {

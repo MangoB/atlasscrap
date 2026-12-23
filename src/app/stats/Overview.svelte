@@ -154,7 +154,7 @@
 <style>
   .tiles {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    grid-template-columns: repeat(3, 1fr);
     gap: var(--space-3);
     margin: 0 0 var(--space-5);
     padding: 0;
@@ -279,6 +279,11 @@
   }
   .none p {
     margin: 0;
+  }
+  @media (min-width: 1100px) {
+    .tiles {
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    }
   }
   @media (max-width: 700px) {
     .tiles {

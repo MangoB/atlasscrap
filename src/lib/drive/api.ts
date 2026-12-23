@@ -3,6 +3,7 @@
 import { DriveError } from './error';
 
 const API = 'https://www.googleapis.com/drive/v3/files';
+const ABOUT = 'https://www.googleapis.com/drive/v3/about';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
 const FOLDER = 'application/vnd.google-apps.folder';
 export const CHUNK = 8 * 1024 * 1024; // a multiple of 256 KiB, as resumable uploads require
@@ -91,6 +92,13 @@ async function list(token: string, kind: 'folder' | 'backup', signal?: AbortSign
     page = body.nextPageToken;
   } while (page);
   return files;
+}
+
+/** The email of the signed-in account, to show which one is in use. Undefined when Google does not say. */
+export async function accountEmail(token: string): Promise<string | undefined> {
+  const res = await call(token, `${ABOUT}?fields=user(emailAddress)`);
+  const email = (await res.json()).user?.emailAddress;
+  return typeof email === 'string' ? email : undefined;
 }
 
 /** Every backup of this app in the Drive, newest first. */

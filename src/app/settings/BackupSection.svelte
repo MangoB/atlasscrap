@@ -167,7 +167,12 @@
   onMount(() => void discardStaged().catch(() => {}));
   let summaryEl: HTMLElement | undefined = $state();
   let errorEl: HTMLElement | undefined = $state();
-  $effect(() => (summaryEl ?? errorEl)?.focus()); // the next step is here: move there (and screen readers read it)
+  // the next step is here: move there (and screen readers read it), with its buttons in view
+  $effect(() => {
+    const at = summaryEl ?? errorEl;
+    at?.focus();
+    at?.closest('.summary')?.scrollIntoView({ block: 'nearest' });
+  });
 
   const pct = (p: { done: number; total: number }) => (p.total ? p.done / p.total : undefined);
 </script>
@@ -291,7 +296,6 @@
     padding: var(--space-4) var(--space-5);
     display: grid;
     gap: var(--space-2);
-    max-width: 720px;
   }
   h2 {
     margin: 0;

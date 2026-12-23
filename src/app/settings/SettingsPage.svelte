@@ -51,95 +51,109 @@
 <main class="settings">
   <h1>{t('nav.settings')}</h1>
 
-  <section class="card sticker" aria-labelledby="general-title">
-    <h2 id="general-title">{t('settings.general')}</h2>
-    <fieldset>
-      <legend>{t('lang.label')}</legend>
-      <label>
-        <input
-          type="radio"
-          name="lang"
-          checked={i18n.locale === 'th'}
-          onchange={() => setLocale('th')}
-        /> ไทย
-      </label>
-      <label>
-        <input
-          type="radio"
-          name="lang"
-          checked={i18n.locale === 'en'}
-          onchange={() => setLocale('en')}
-        /> English
-      </label>
-    </fieldset>
-    <fieldset>
-      <legend>{t('settings.era')}</legend>
-      <label>
-        <input type="radio" name="era" checked={prefs.era === 'be'} onchange={() => setEra('be')} />
-        {t('settings.eraBe')}
-      </label>
-      <label>
-        <input type="radio" name="era" checked={prefs.era === 'ce'} onchange={() => setEra('ce')} />
-        {t('settings.eraCe')}
-      </label>
-      <p class="hint">{t('settings.eraHint')}</p>
-    </fieldset>
-  </section>
-
-  <BackupSection bind:this={backup} />
-  <DriveSection onrestore={(file) => backup.importFile(file)} />
-  <InstallSection />
-  <StorageSection />
-
-  {#if unknown.current?.length}
-    <section class="card sticker" aria-labelledby="unknown-title">
-      <h2 id="unknown-title">{t('settings.unknown')}</h2>
-      <p class="hint">{t('settings.unknownHint')}</p>
-      <ul class="ids">
-        {#each unknown.current as id (id)}<li><code>{id}</code></li>{/each}
-      </ul>
-    </section>
-  {/if}
-
-  <section class="card sticker" aria-labelledby="danger-title">
-    <h2 id="danger-title">{t('settings.clear')}</h2>
-    <p class="hint">{t('settings.clearHint')}</p>
-    <div>
-      <button
-        type="button"
-        class="btn btn-danger"
-        disabled={clearing}
-        onclick={() => confirm.showModal()}
-      >
-        {t('settings.clearButton')}
-      </button>
+  <div class="cols">
+    <div class="col">
+      <DriveSection onrestore={(file) => backup.importFile(file)} />
+      <BackupSection bind:this={backup} />
     </div>
-    {#if clearFailed}<p role="alert" class="error">{t('settings.clearFailed')}</p>{/if}
-  </section>
-
-  <section class="card sticker" aria-labelledby="about-title">
-    <h2 id="about-title">{t('settings.about')}</h2>
-    <p>
-      {t('settings.privacy')}
-      <a href="/privacy" target="_blank">{t('settings.privacyLink')}</a>
-    </p>
-    <ul class="credits">
-      <li>
-        {t('settings.creditMap')}
-        <a href="https://www.naturalearthdata.com/" rel="noopener noreferrer" target="_blank">
-          Natural Earth
-        </a>
-        ({t('settings.publicDomain')})
-      </li>
-      <li>libheif-js (LGPL-3.0), {t('settings.creditHeic')}</li>
-      <li>Noto Sans Thai (SIL OFL 1.1), Lucide icons (ISC)</li>
-      <li>
-        Svelte, d3, topojson-client, Dexie, valibot, zip.js, exifr, Workbox (MIT / ISC / Apache-2.0
-        / BSD-3-Clause)
-      </li>
-    </ul>
-    <p><a href="/THIRD_PARTY_LICENSES.txt" target="_blank">{t('settings.licenses')}</a></p>
-  </section>
+    <div class="col">
+      <section class="card sticker" aria-labelledby="general-title">
+        <h2 id="general-title">{t('settings.general')}</h2>
+        <fieldset>
+          <legend>{t('lang.label')}</legend>
+          <label>
+            <input
+              type="radio"
+              name="lang"
+              checked={i18n.locale === 'th'}
+              onchange={() => setLocale('th')}
+            /> ไทย
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="lang"
+              checked={i18n.locale === 'en'}
+              onchange={() => setLocale('en')}
+            /> English
+          </label>
+        </fieldset>
+        <fieldset>
+          <legend>{t('settings.era')}</legend>
+          <label>
+            <input
+              type="radio"
+              name="era"
+              checked={prefs.era === 'be'}
+              onchange={() => setEra('be')}
+            />
+            {t('settings.eraBe')}
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="era"
+              checked={prefs.era === 'ce'}
+              onchange={() => setEra('ce')}
+            />
+            {t('settings.eraCe')}
+          </label>
+          <p class="hint">{t('settings.eraHint')}</p>
+        </fieldset>
+      </section>
+      <InstallSection />
+      <StorageSection />
+    </div>
+    <div class="col">
+      {#if unknown.current?.length}
+        <section class="card sticker" aria-labelledby="unknown-title">
+          <h2 id="unknown-title">{t('settings.unknown')}</h2>
+          <p class="hint">{t('settings.unknownHint')}</p>
+          <ul class="ids">
+            {#each unknown.current as id (id)}<li><code>{id}</code></li>{/each}
+          </ul>
+        </section>
+      {/if}
+      <section class="card sticker" aria-labelledby="danger-title">
+        <h2 id="danger-title">{t('settings.clear')}</h2>
+        <p class="hint">{t('settings.clearHint')}</p>
+        <div>
+          <button
+            type="button"
+            class="btn btn-danger"
+            disabled={clearing}
+            onclick={() => confirm.showModal()}
+          >
+            {t('settings.clearButton')}
+          </button>
+        </div>
+        {#if clearFailed}<p role="alert" class="error">{t('settings.clearFailed')}</p>{/if}
+      </section>
+      <section class="card sticker" aria-labelledby="about-title">
+        <h2 id="about-title">{t('settings.about')}</h2>
+        <p>
+          {t('settings.privacy')}
+          <a href="/privacy" target="_blank">{t('settings.privacyLink')}</a>
+        </p>
+        <ul class="credits">
+          <li>
+            {t('settings.creditMap')}
+            <a href="https://www.naturalearthdata.com/" rel="noopener noreferrer" target="_blank">
+              Natural Earth
+            </a>
+            ({t('settings.publicDomain')})
+          </li>
+          <li>libheif-js (LGPL-3.0), {t('settings.creditHeic')}</li>
+          <li>Noto Sans Thai (SIL OFL 1.1), Lucide icons (ISC)</li>
+          <li>
+            Svelte, d3, topojson-client, Dexie, valibot, zip.js, exifr, Workbox (MIT / ISC /
+            Apache-2.0 / BSD-3-Clause)
+          </li>
+        </ul>
+        <p><a href="/THIRD_PARTY_LICENSES.txt" target="_blank">{t('settings.licenses')}</a></p>
+      </section>
+    </div>
+  </div>
 </main>
 
 <dialog bind:this={confirm} aria-labelledby="clear-title">
@@ -174,19 +188,49 @@
     flex: 1;
     min-height: 0;
     overflow: auto;
-    display: grid;
-    align-content: start;
-    gap: var(--space-5);
+    position: relative; /* holds the hidden file input: else it stretches the page */
     padding: var(--space-5) var(--space-4);
   }
   h1 {
-    margin: 0;
+    margin: 0 0 var(--space-4);
+  }
+  .settings > :global(*) {
+    max-width: 1720px;
+    margin-inline: auto;
+  }
+  /* one column on phones and tablets, then two (the short last one under the second), then three */
+  .cols {
+    display: grid;
+    gap: var(--space-5);
+    align-items: start;
+  }
+  .col {
+    display: grid;
+    gap: var(--space-5);
+    min-width: 0;
+  }
+  @media (min-width: 900px) {
+    .cols {
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: auto 1fr;
+    }
+    .col:first-child {
+      grid-row: span 2;
+    }
+  }
+  @media (min-width: 1200px) {
+    .cols {
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: auto;
+    }
+    .col:first-child {
+      grid-row: auto;
+    }
   }
   .card {
     padding: var(--space-4) var(--space-5);
     display: grid;
     gap: var(--space-2);
-    max-width: 720px;
   }
   h2 {
     margin: 0;

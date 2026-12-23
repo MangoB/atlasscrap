@@ -217,6 +217,25 @@
   .none p {
     margin: 0;
   }
+  /* wide: the year beside its trips instead of above them, so more years fit */
+  @media (min-width: 900px) {
+    .year {
+      display: grid;
+      grid-template-columns: 150px 1fr;
+      align-items: start;
+      gap: var(--space-3);
+    }
+    h2 {
+      display: grid;
+      justify-items: start;
+      gap: var(--space-2);
+      margin-bottom: 0;
+    }
+    .sum {
+      padding-left: var(--space-6); /* clear of the line */
+      font-size: 0.875rem;
+    }
+  }
   @media (max-width: 700px) {
     .trips {
       grid-template-columns: 1fr;
