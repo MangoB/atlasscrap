@@ -102,12 +102,12 @@
 
 **ต้องการจาก Mango:** สร้าง Google Cloud project และ OAuth Client ID (จะมีขั้นตอนให้ทำตามทีละข้อ)
 
-- [ ] Google Drive: login ด้วย GIS, แบ็กอัป zip ไปโฟลเดอร์ `AtlasScrap`, เก็บ 5 ไฟล์ล่าสุด
-- [ ] กู้คืนจาก Drive (เลือกไฟล์ → แทนที่ / รวม)
-- [ ] PWA: offline, ติดตั้งได้, หน้าแนะนำการติดตั้งบน iOS
-- [ ] ปรับ layout มือถือ (bottom sheet แทน side panel, pinch zoom)
-- [ ] คู่มือเพิ่มประเทศใหม่ (pipeline + registry) และเพิ่มอย่างน้อย 1 ประเทศเป็นตัวอย่าง
-- [ ] Accessibility: keyboard navigation บนแผนที่, contrast ของ palette
+- [x] Google Drive: login ด้วย GIS, แบ็กอัป zip ไปโฟลเดอร์ `AtlasScrap`, เก็บ 5 ไฟล์ล่าสุดของแต่ละเบราว์เซอร์ (รอทดสอบล็อกอินจริง)
+- [x] กู้คืนจาก Drive (เลือกไฟล์ → แทนที่ / รวม)
+- [x] PWA: offline, ติดตั้งได้, หน้าแนะนำการติดตั้งบน iOS
+- [x] ปรับ layout มือถือ (bottom sheet แทน side panel, pinch zoom)
+- [x] คู่มือเพิ่มประเทศใหม่ (pipeline + registry) และเพิ่มอย่างน้อย 1 ประเทศเป็นตัวอย่าง
+- [x] Accessibility: keyboard navigation บนแผนที่, contrast ของ palette
 
 **เสร็จเมื่อ:** แบ็กอัปจาก PC แล้วกู้คืนบนมือถือได้ครบ, ใช้งาน offline ได้
 

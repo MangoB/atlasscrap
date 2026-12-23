@@ -297,12 +297,12 @@ atlasscrap-backup-2026-12-14.zip
 
 ## 10. Google Drive (แบ็กอัป/กู้คืนแบบกดเอง)
 
-- โหลด `https://accounts.google.com/gsi/client` แบบ lazy เมื่อผู้ใช้เปิดหน้า Drive เท่านั้น
+- โหลด `https://accounts.google.com/gsi/client` แบบ lazy เมื่อผู้ใช้กด “ใช้ Google Drive” เท่านั้น แล้วจึงกดลงชื่อเข้าใช้ (กดครั้งที่สองเปิด popup ได้ทันที ไม่โดนบล็อก)
 - `google.accounts.oauth2.initTokenClient({ client_id, scope: 'https://www.googleapis.com/auth/drive.file' })`
 - Access token อายุ ~1 ชม., ไม่มี refresh token, เก็บใน memory เท่านั้น (ไม่ลง IndexedDB/localStorage)
 - ขอ token ใหม่เฉพาะตอนผู้ใช้กดปุ่ม (popup ไม่โดนบล็อก)
-- **แบ็กอัป**: สร้าง zip ด้วยโมดูลเดียวกับข้อ 9 → resumable upload ไปโฟลเดอร์ `AtlasScrap` → เก็บล่าสุด 5 ไฟล์ ลบเก่ากว่านั้น
-- **กู้คืน**: แสดงรายการไฟล์แบ็กอัปใน Drive → ดาวน์โหลด → ใช้ pipeline import เดียวกับข้อ 9
+- **แบ็กอัป**: สร้าง zip ด้วยโมดูลเดียวกับข้อ 9 → resumable upload ไปโฟลเดอร์ `AtlasScrap` ทีละ 8 MiB → ตรวจขนาดบน Drive → จึงบันทึกเวลาแบ็กอัปล่าสุด → เก็บ 5 ไฟล์ล่าสุดของเบราว์เซอร์นี้ (`appProperties.install`) ที่เก่ากว่าย้ายไปถังขยะ
+- **กู้คืน**: แสดงรายการไฟล์แบ็กอัปใน Drive → ดาวน์โหลดทีละช่วง (หยุดแล้วทำต่อได้) → ใช้ pipeline import เดียวกับข้อ 9
 - Google Cloud project: OAuth consent แบบ External, scope `drive.file` (non-sensitive), Authorized JS origin = โดเมน Cloudflare ของแอป (origin แยกเฉพาะแอปนี้) + `http://localhost:5173`
 - `client_id` เป็นข้อมูลสาธารณะ ใส่ใน build ได้ ไม่มี client secret ในระบบ
 
@@ -332,7 +332,7 @@ atlasscrap-backup-2026-12-14.zip
 - Hash router (`#/map/THA`, `#/trip/{id}`, `#/stats`, `#/settings`) ใช้ได้ทุกที่โดยไม่ต้องตั้งค่า server (Cloudflare มี SPA fallback ไว้สำรอง)
 - Deploy: Cloudflare Workers Builds เชื่อม GitHub repo, push `main` = deploy production, branch อื่นได้ preview URL, build `npm run build`, deploy `npx wrangler deploy` ตาม `wrangler.jsonc`
 - เหตุผลที่ไม่ใช้ GitHub Pages: ทุกเว็บ Pages ของบัญชีเดียวกันใช้ origin `<user>.github.io` ร่วมกัน จึงอ่าน/ลบ IndexedDB ของกันได้ และใช้ขอ Google token ในชื่อแอปได้
-- Security headers ใน `public/_headers`: CSP (`default-src 'none'`, `script-src 'self' 'wasm-unsafe-eval'` (libheif), `worker-src 'self'` (ตรวจใน 1A ว่าไม่ต้องใช้ `blob:`), `frame-ancestors 'none'` ฯลฯ), `X-Content-Type-Options`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `COOP: same-origin-allow-popups` (เผื่อ Google sign-in popup ใน Phase 4)
+- Security headers ใน `public/_headers`: CSP (`default-src 'none'`, `script-src 'self' 'wasm-unsafe-eval'` (libheif) + `https://accounts.google.com/gsi/client`, `connect-src 'self' https://www.googleapis.com` (Drive), `worker-src 'self'` (ตรวจใน 1A ว่าไม่ต้องใช้ `blob:`), `frame-ancestors 'none'` ฯลฯ), `X-Content-Type-Options`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `COOP: same-origin-allow-popups` (popup ของ Google)
 - PWA: precache app shell + `geo/*.topo.json` ทั้งหมด ใช้ offline ได้เต็มรูปแบบ
 
 ---
