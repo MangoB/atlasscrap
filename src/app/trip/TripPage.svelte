@@ -347,6 +347,7 @@
           statusOf={pickStatus}
           statusText={pickText}
           selected={null}
+          autofocus={false}
           onselect={onPick}
           ondrill={drillPick}
           onup={() => (pickCountry = null)}
@@ -508,6 +509,7 @@
     display: grid;
     align-content: start;
     gap: var(--space-4);
+    position: relative; /* holds the hidden inputs: else they stretch the page */
     padding: var(--space-5);
     overflow: auto;
     background: var(--surface);

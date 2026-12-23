@@ -17,18 +17,23 @@ async function fakeGoogle(page: Page) {
     files: [] as Stored[],
     mode: 'ok' as Mode,
     signIns: 0,
+    asked: [] as { prompt?: string; login_hint?: string }[],
     requests: 0,
     fail: undefined as ((url: string, method: string) => [number, string] | undefined) | undefined,
   };
-  await page.exposeFunction('googleMode', () => (google.signIns++, google.mode));
+  await page.exposeFunction('googleMode', (o: (typeof google.asked)[0]) => {
+    google.signIns++;
+    google.asked.push(o);
+    return google.mode;
+  });
   await page.route('https://accounts.google.com/**', (route) => {
     google.requests++;
     return route.fulfill({
       contentType: 'text/javascript',
       body: `window.google = { accounts: { oauth2: {
-        initTokenClient: (c) => ({ requestAccessToken: async () => {
+        initTokenClient: (c) => ({ requestAccessToken: async (o) => {
           if (!navigator.userActivation.isActive) return c.error_callback({ type: 'popup_failed_to_open' });
-          const mode = await window.googleMode();
+          const mode = await window.googleMode(o);
           if (mode === 'closed') return c.error_callback({ type: 'popup_closed' });
           if (mode === 'blocked') return c.error_callback({ type: 'popup_failed_to_open' });
           c.callback({ access_token: 'tok', expires_in: 3599, scope: mode === 'unticked' ? '' : c.scope });
@@ -71,6 +76,8 @@ async function fakeGoogle(page: Page) {
       received = Buffer.alloc(0);
       return json({}, { location: 'https://www.googleapis.com/session?upload_id=secret' });
     }
+    if (url.pathname === '/drive/v3/about')
+      return json({ user: { emailAddress: 'someone@example.com' } });
     const id = url.pathname.split('/files/')[1];
     if (!id && req.method() === 'GET') {
       const kind = url.searchParams.get('q')!.match(/value='(\w+)'/)![1];
@@ -109,13 +116,10 @@ async function fakeGoogle(page: Page) {
 }
 
 const section = (page: Page) => page.getByRole('region', { name: 'แบ็กอัปบน Google Drive' });
+const chip = (page: Page) => page.locator('header .chip');
 const press = (page: Page, name: string | RegExp) =>
   section(page).getByRole('button', { name }).click();
-async function connect(page: Page) {
-  await press(page, 'ใช้ Google Drive');
-  await expect(section(page).getByRole('button', { name: 'ลงชื่อเข้าใช้ Google' })).toBeFocused();
-  await press(page, 'ลงชื่อเข้าใช้ Google');
-}
+const connect = (page: Page) => press(page, 'เข้าสู่ระบบด้วย Google');
 
 test('back up to Drive, clear this browser, restore from Drive', async ({ page }) => {
   const google = await fakeGoogle(page);
@@ -160,18 +164,19 @@ test('sign-in problems say what to do, and the next press works', async ({ page 
   await connect(page);
   await expect(section(page).getByRole('alert')).toContainText('ถูกปิดก่อนเสร็จ');
   google.mode = 'blocked';
-  await press(page, 'ลงชื่อเข้าใช้ Google');
+  await connect(page);
   await expect(section(page).getByRole('alert')).toContainText('อนุญาต popup');
   google.mode = 'unticked';
-  await press(page, 'ลงชื่อเข้าใช้ Google');
+  await connect(page);
   await expect(section(page).getByRole('alert')).toContainText('ยังไม่ได้รับสิทธิ์');
   google.mode = 'ok';
   google.fail = () => [403, 'accessNotConfigured'];
-  await press(page, 'ลงชื่อเข้าใช้ Google');
+  await connect(page);
   await expect(section(page).getByRole('alert')).toContainText('ยังใช้ Google Drive ไม่ได้');
   google.fail = undefined;
-  await press(page, 'ลงชื่อเข้าใช้ Google');
-  await expect(section(page).getByRole('button', { name: 'แบ็กอัปขึ้น Drive' })).toBeFocused();
+  await press(page, 'ลองอีกครั้ง');
+  await expect(section(page)).toContainText('ยังไม่มีแบ็กอัปใน Drive');
+  await expect(section(page).getByRole('button', { name: 'แบ็กอัปขึ้น Drive' })).toBeVisible();
   await expect(section(page).getByRole('alert')).toHaveCount(0);
 });
 
@@ -211,8 +216,9 @@ test('an expired sign-in during a download: sign in again and it goes on', async
   await press(page, /^กู้คืน:/);
   await expect(section(page).getByRole('alert')).toContainText('หมดอายุ');
   google.fail = undefined;
-  await expect(section(page).getByRole('button', { name: 'ดาวน์โหลดต่อ' })).toBeVisible();
-  await press(page, /^กู้คืน:/); // the row's button goes on too
+  await expect(section(page)).toContainText('ยังไม่ได้เข้าสู่ระบบ'); // and the top bar agrees
+  await expect(chip(page)).toHaveText('เข้าสู่ระบบ');
+  await press(page, 'ดาวน์โหลดต่อ');
   await expect(page.locator('.summary')).toBeVisible();
   expect(google.signIns).toBe(2);
 });
@@ -264,4 +270,121 @@ test('cancel stops an upload at once and leaves no backup', async ({ page }) => 
   await press(page, 'ยกเลิก');
   await expect(section(page).getByRole('status')).toHaveText('ยกเลิกแล้ว', { timeout: 1000 });
   expect(google.files.filter((f) => f.id !== 'folder')).toHaveLength(0);
+});
+
+test('the top bar shows whether you are signed in, on every page', async ({ page }) => {
+  const google = await fakeGoogle(page);
+  await page.goto('/#/stats');
+  await expect(chip(page)).toHaveText('เข้าสู่ระบบ');
+  await chip(page).click();
+  const card = page.getByRole('dialog', { name: 'บัญชี Google' });
+  await expect(card).toContainText('ยังไม่ได้เข้าสู่ระบบ');
+  await expect(card).toContainText('ใช้แอปได้ครบโดยไม่ต้องเข้าสู่ระบบ');
+  expect(google.requests).toBe(0); // looking is not signing in
+  let axe = await new AxeBuilder({ page: page as never }).analyze();
+  expect(axe.violations).toEqual([]);
+
+  google.mode = 'closed';
+  await card.getByRole('button', { name: 'เข้าสู่ระบบด้วย Google' }).click();
+  await expect(card.getByRole('alert')).toContainText('ถูกปิดก่อนเสร็จ');
+  await expect(chip(page)).toHaveText('เข้าสู่ระบบ');
+  google.mode = 'ok';
+  await card.getByRole('button', { name: 'เข้าสู่ระบบด้วย Google' }).click();
+  await expect(chip(page)).toHaveText('เข้าสู่ระบบแล้ว');
+  await expect(card).toContainText('someone@example.com');
+  await expect(card.getByRole('link', { name: 'แบ็กอัปและกู้คืน' })).toBeFocused();
+  axe = await new AxeBuilder({ page: page as never }).analyze();
+  expect(axe.violations).toEqual([]);
+
+  // Settings knows it already: no second sign-in
+  await card.getByRole('link', { name: 'แบ็กอัปและกู้คืน' }).click();
+  await expect(card).toBeHidden();
+  await expect(section(page)).toContainText('เข้าสู่ระบบแล้ว: someone@example.com');
+  await expect(section(page)).toContainText('ยังไม่มีแบ็กอัปใน Drive');
+  await page.goto('/#/map');
+  await expect(chip(page)).toHaveText('เข้าสู่ระบบแล้ว');
+  expect(google.signIns).toBe(2);
+
+  // a refresh ends the connection, but the account is remembered: one press
+  await page.reload();
+  await expect(chip(page)).toHaveText('เข้าสู่ระบบ');
+  await chip(page).click();
+  await expect(card).toContainText('someone@example.com');
+  await card.getByRole('button', { name: 'เชื่อมต่ออีกครั้ง' }).click();
+  await expect(chip(page)).toHaveText('เข้าสู่ระบบแล้ว');
+  expect(google.asked.at(-1)).toEqual({ prompt: '', login_hint: 'someone@example.com' });
+
+  // signing out forgets it
+  await card.getByRole('button', { name: 'ออกจากระบบ' }).click();
+  await expect(chip(page)).toHaveText('เข้าสู่ระบบ');
+  await expect(card.getByRole('button', { name: 'เข้าสู่ระบบด้วย Google' })).toBeFocused();
+  await page.reload();
+  await chip(page).click();
+  await expect(card).toContainText('ยังไม่ได้เข้าสู่ระบบ');
+  await expect(card).not.toContainText('someone@example.com');
+  await page.keyboard.press('Escape');
+  await expect(card).toBeHidden();
+  await expect(chip(page)).toBeFocused();
+});
+
+test('another account can be chosen', async ({ page }) => {
+  const google = await fakeGoogle(page);
+  await page.goto('/#/settings');
+  await connect(page);
+  await expect(section(page)).toContainText('someone@example.com');
+  await page.reload();
+  await press(page, 'ใช้บัญชีอื่น');
+  await expect(section(page).getByRole('button', { name: 'แบ็กอัปขึ้น Drive' })).toBeFocused();
+  expect(google.asked.at(-1)).toEqual({ prompt: 'select_account' });
+});
+
+test('the sign-in ends by itself after about an hour', async ({ page }) => {
+  await page.clock.install();
+  await fakeGoogle(page);
+  await page.goto('/#/settings');
+  await connect(page);
+  await expect(chip(page)).toHaveText('เข้าสู่ระบบแล้ว');
+  await page.clock.fastForward('59:00');
+  await expect(chip(page)).toHaveText('เข้าสู่ระบบ');
+  await expect(section(page)).toContainText('ยังไม่ได้เข้าสู่ระบบ');
+});
+
+test('restore: "replace" removes what was added after the backup, "merge" keeps it', async ({
+  page,
+}) => {
+  await fakeGoogle(page);
+  await page.goto('/#/settings');
+  const first = { startDate: '2024-05', regionIds: ['TH-50'], title: 'ก่อนแบ็กอัป' };
+  const later = { startDate: '2025-05', regionIds: ['JP-13'], title: 'หลังแบ็กอัป' };
+  await seedTrips(page, [first]);
+  await connect(page);
+  await press(page, 'แบ็กอัปขึ้น Drive');
+  await expect(section(page).getByRole('listitem')).toHaveCount(1);
+  await seedTrips(page, [first, later]);
+
+  const titles = () =>
+    page.evaluate(
+      () =>
+        new Promise<string[]>((res) => {
+          const open = indexedDB.open('atlasscrap');
+          open.onsuccess = () => {
+            const all = open.result.transaction('trips').objectStore('trips').getAll();
+            all.onsuccess = () => {
+              open.result.close();
+              res(all.result.map((x: { title: string }) => x.title));
+            };
+          };
+        }),
+    );
+  await press(page, /^กู้คืน:/);
+  await page.getByRole('button', { name: 'นำเข้า', exact: true }).click();
+  await expect(page.getByText(/^นำเข้าเสร็จแล้ว/)).toBeVisible();
+  expect(await titles()).toEqual(['ก่อนแบ็กอัป', 'หลังแบ็กอัป']);
+
+  await press(page, /^กู้คืน:/);
+  await page.getByLabel(/แทนที่ทั้งหมด/).check();
+  await page.getByRole('button', { name: 'นำเข้า', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'แทนที่', exact: true }).click();
+  await expect(page.getByText(/^นำเข้าเสร็จแล้ว/)).toBeVisible();
+  expect(await titles()).toEqual(['ก่อนแบ็กอัป']);
 });

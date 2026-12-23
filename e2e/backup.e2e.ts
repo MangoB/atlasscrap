@@ -48,7 +48,7 @@ test('export, then replace-import on a fresh browser (AC-B1, AC-B3)', async ({
   await p2.locator('input[type=file][accept*=zip]').setInputFiles(zip);
   await expect(p2.getByText(/ไฟล์นี้มีทริป 1 ทริป, รูป 1 รูป/)).toBeVisible();
   await expect(p2.getByLabel(/รวมกับข้อมูลในเครื่อง/)).toBeChecked(); // merge is the default
-  await p2.getByLabel('แทนที่ข้อมูลทั้งหมดในเครื่อง').check();
+  await p2.getByLabel(/แทนที่ทั้งหมด/).check();
   await p2.getByRole('button', { name: 'นำเข้า', exact: true }).click();
   const dialog = p2.getByRole('dialog', { name: 'แทนที่ข้อมูลทั้งหมด?' });
   await expect(dialog.getByRole('button', { name: 'ยกเลิก' })).toBeFocused();
@@ -100,7 +100,7 @@ test('export-first closes the replace dialog; a second tab cannot import at the 
   const input = page.locator('input[type=file][accept*=zip]');
   await input.setInputFiles(zip);
   await expect(page.getByText(/ไฟล์นี้มีทริป/)).toBeFocused(); // the next step gets focus
-  await page.getByLabel('แทนที่ข้อมูลทั้งหมดในเครื่อง').check();
+  await page.getByLabel(/แทนที่ทั้งหมด/).check();
   await page.getByRole('button', { name: 'นำเข้า', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'แทนที่ข้อมูลทั้งหมด?' });
   const download = page.waitForEvent('download');

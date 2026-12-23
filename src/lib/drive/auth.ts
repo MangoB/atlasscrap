@@ -19,7 +19,7 @@ interface OAuth2 {
     scope: string;
     callback: (r: TokenResponse) => void;
     error_callback: (e: { type?: string }) => void;
-  }): { requestAccessToken(o?: { prompt?: string }): void };
+  }): { requestAccessToken(o?: { prompt?: string; login_hint?: string }): void };
   hasGrantedAllScopes(r: TokenResponse, scope: string): boolean;
 }
 const oauth2 = () =>
@@ -49,13 +49,16 @@ export function forgetToken() {
   token = undefined;
 }
 
+/** When the current sign-in ends (a timestamp); 0 without one. */
+export const tokenExpiry = () => token?.expiresAt ?? 0;
+
 /**
  * The current token, or a new one through Google's popup. Call it first thing in a click handler, once
  * `loadGoogle` is done: browsers block a popup that opens later.
  */
-export function getToken(): Promise<string> {
+export function getToken({ account, choose }: { account?: string; choose?: boolean } = {}) {
   if (token && Date.now() < token.expiresAt) return Promise.resolve(token.value);
-  return new Promise((resolve, reject) => {
+  return new Promise<string>((resolve, reject) => {
     const google = oauth2();
     if (!google) return reject(new DriveError('failed'));
     google
@@ -84,6 +87,10 @@ export function getToken(): Promise<string> {
             ),
           ),
       })
-      .requestAccessToken({ prompt: '' }); // asks for consent the first time only
+      // consent is asked the first time only; the account used last time is filled in
+      .requestAccessToken({
+        prompt: choose ? 'select_account' : '',
+        ...(account && !choose ? { login_hint: account } : {}),
+      });
   });
 }

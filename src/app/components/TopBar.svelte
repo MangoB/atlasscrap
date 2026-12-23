@@ -5,6 +5,7 @@
   import { i18n, setLocale, t } from '../../lib/i18n/index.svelte';
   import { badges } from '../badges.svelte';
   import { router } from '../router.svelte';
+  import AccountMenu from './AccountMenu.svelte';
   import Mascot from './Mascot.svelte';
 
   let { breadcrumb, search }: { breadcrumb?: Snippet; search?: Snippet } = $props();
@@ -44,8 +45,9 @@
     <Trophy size={20} strokeWidth={1.75} aria-hidden="true" />
     {#if badges.unseen}<span class="dot" aria-hidden="true"></span>{/if}
   </a>
+  <AccountMenu />
   <a
-    class="btn btn-icon"
+    class="btn btn-icon gear"
     href="#/settings"
     aria-current={router.route.name === 'settings' ? 'page' : undefined}
     aria-label={t('nav.settings')}
@@ -118,12 +120,20 @@
   .lang .btn[aria-pressed='false'] {
     background: var(--surface);
   }
+  /* tablets: one row, the search gives way */
+  @media (max-width: 900px) {
+    header {
+      flex-wrap: nowrap;
+      gap: var(--space-2);
+    }
+    .search {
+      min-width: 0;
+    }
+  }
   /* phones: one row. The mascot is the home link (the name stays for screen readers); the language
      switch is in the welcome card and in settings */
   @media (max-width: 700px) {
     header {
-      flex-wrap: nowrap;
-      gap: var(--space-2);
       min-height: 56px;
       padding: var(--space-2) var(--space-3);
     }
@@ -135,16 +145,20 @@
       clip-path: inset(50%);
       white-space: nowrap;
     }
-    .search {
-      min-width: 0;
-    }
     .lang {
       display: none;
     }
     .logo,
     header > .btn-icon,
+    header > :global(.chip),
     nav {
       flex: none;
+    }
+  }
+  /* the smallest phones: settings is a link in the account card, so the search keeps its room */
+  @media (max-width: 359px) {
+    .gear {
+      display: none;
     }
   }
   a.btn {

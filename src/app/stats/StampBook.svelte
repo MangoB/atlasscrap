@@ -122,7 +122,8 @@
   }
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    /* 16 stamps: 4 or 8 to a row leave no gap at the end */
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--space-3);
     margin: 0;
     padding: var(--space-4);
@@ -232,9 +233,14 @@
     font-weight: 700;
     color: var(--map-visited);
   }
+  @media (min-width: 1200px) {
+    .grid {
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+    }
+  }
   @media (max-width: 700px) {
     .grid {
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
       padding: var(--space-2);
     }
     .cell :global(.seal) {

@@ -105,7 +105,7 @@
           id="tab-{id}"
           href="#/stats?tab={id}"
           aria-selected={tab === id}
-          aria-controls="panel-{id}"
+          aria-controls={id === tab && (!empty || tab === 'book') ? `panel-${id}` : undefined}
           tabindex={tab === id ? 0 : -1}
           onkeydown={(e) => onTabKey(e, i)}
         >
@@ -148,7 +148,7 @@
     background: var(--canvas);
   }
   .page > :global(*) {
-    max-width: 1120px;
+    max-width: 1440px;
     margin-inline: auto;
   }
   .head {

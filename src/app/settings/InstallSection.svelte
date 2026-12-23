@@ -36,7 +36,6 @@
     padding: var(--space-4) var(--space-5);
     display: grid;
     gap: var(--space-2);
-    max-width: 720px;
   }
   h2 {
     margin: 0;

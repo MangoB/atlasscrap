@@ -268,7 +268,7 @@
   .compact {
     left: var(--space-3);
     bottom: var(--space-3);
-    width: min(340px, calc(100% - 2 * var(--space-3)));
+    width: min(340px, calc(100% - 2 * var(--space-3) - 60px)); /* clear of the zoom buttons */
     padding: var(--space-2) var(--space-3);
   }
   .compact :is(.keys, .title) {
