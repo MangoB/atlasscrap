@@ -4,7 +4,7 @@ import type { Photo } from '../db/schema';
 
 export const BACKUP_APP = 'atlasscrap';
 /** Bumped only with a migration in import.ts (MIGRATIONS). Independent of the Dexie version. */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export const ZIP_LIMITS = {
   zipBytes: 4 * 1024 ** 3,
@@ -21,6 +21,7 @@ export const DATA = {
   regions: 'data/regions.json',
   trips: 'data/trips.json',
   photos: 'data/photos.json',
+  companions: 'data/companions.json', // since version 3
 } as const;
 
 const ext = (mime: Photo['mime']) => (mime === 'image/jpeg' ? 'jpg' : 'webp');
@@ -36,6 +37,7 @@ export const manifestSchema = v.strictObject({
     regions: v.pipe(v.number(), v.integer(), v.minValue(0)),
     trips: v.pipe(v.number(), v.integer(), v.minValue(0)),
     photos: v.pipe(v.number(), v.integer(), v.minValue(0)),
+    companions: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
   }),
 });
 export type Manifest = v.InferOutput<typeof manifestSchema>;

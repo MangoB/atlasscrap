@@ -10,6 +10,8 @@
   import { setWith } from '../filter.svelte';
   import { mapHash, navigate } from '../router.svelte';
   import type { Place } from '../map/search-index';
+  import Avatar from '../companions/Avatar.svelte';
+  import { editing } from '../companions/companions.svelte';
   import Mascot from '../components/Mascot.svelte';
 
   let {
@@ -108,7 +110,14 @@
       <ol class="list">
         {#each buddies.people.slice(0, 5) as p (p.name)}
           <li>
-            <span class="avatar" aria-hidden="true">{Array.from(p.name)[0]}</span>
+            <button
+              class="face"
+              onclick={() => (editing.name = p.name)}
+              aria-label={t('companion.edit', { name: p.name })}
+              title={t('companion.edit', { name: p.name })}
+            >
+              <Avatar name={p.name} size={40} />
+            </button>
             <span class="who">{p.name}</span>
             <span class="count">{t('stats.trips', { n: p.trips })}</span>
             <button
@@ -238,29 +247,25 @@
   }
   .who {
     flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
     font-weight: 600;
     color: var(--ink);
   }
   .count {
     color: var(--muted);
   }
-  .avatar {
-    display: grid;
+  .face {
+    display: inline-grid;
     place-items: center;
-    width: 36px;
-    height: 36px;
     flex: none;
-    background: var(--chip-visited);
-    border: var(--border-w) solid var(--ink);
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
     border-radius: 50%;
-    font-family: var(--font-head);
-    font-weight: 700;
-  }
-  .list li:nth-child(2n) .avatar {
-    background: var(--chip-lived);
-  }
-  .list li:nth-child(3n) .avatar {
-    background: var(--chip-want);
+    background: none;
+    cursor: pointer;
   }
   .btn.small {
     width: 36px;

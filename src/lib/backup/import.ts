@@ -3,6 +3,8 @@
 // transaction, the spike's PrematureCommitError), then commitBackup swaps them in with one transaction (AC-B4).
 import { BlobReader, ZipReader, configure, type Entry, type FileEntry } from '@zip.js/zip.js';
 import * as v from 'valibot';
+import { avatarBytes } from '../companions';
+import { cleanAvatar } from '../photos/avatar';
 import { stripMetadata } from '../photos/metadata';
 import { DISPLAY_EDGE, THUMB_EDGE, toStored } from '../photos/process';
 import { imageSize } from './imageSize';
@@ -11,6 +13,7 @@ import {
   db as defaultDb,
   isLive,
   type AtlasDb,
+  type Companion,
   type Photo,
   type PhotoBlob,
   type RegionRow,
@@ -55,15 +58,17 @@ export class ImportError extends Error {
 }
 
 /** Older backups are upgraded step by step: MIGRATIONS[n] turns version n data into n + 1. */
-type Data = { regions: unknown; trips: unknown; photos: unknown };
+type Data = { regions: unknown; trips: unknown; photos: unknown; companions?: unknown };
 const MIGRATIONS: Record<number, (d: Data) => Data> = {
   1: (d) => d, // 2 adds mask.collage; every version 1 row is still valid
+  2: (d) => ({ ...d, companions: [] }), // 3 adds how companions look
 };
 
 export interface Staged {
   regions: RegionRow[];
   trips: TripRow[];
   photos: PhotoRow[];
+  companions: Companion[];
   exportedAt: number;
 }
 
@@ -184,6 +189,9 @@ export async function readBackup(
       regions: await readJson(byName.get(DATA.regions), ZIP_LIMITS.jsonBytes, signal),
       trips: await readJson(byName.get(DATA.trips), ZIP_LIMITS.jsonBytes, signal),
       photos: await readJson(byName.get(DATA.photos), ZIP_LIMITS.jsonBytes, signal),
+      ...(manifest.output.schemaVersion >= 3 && {
+        companions: await readJson(byName.get(DATA.companions), ZIP_LIMITS.jsonBytes, signal),
+      }),
     };
     for (let n = manifest.output.schemaVersion; n < SCHEMA_VERSION; n++) data = MIGRATIONS[n](data);
 
@@ -197,8 +205,17 @@ export async function readBackup(
       regions: parse(s.regions, data.regions, 'regions') as RegionRow[],
       trips: parse(s.trips, data.trips, 'trips') as TripRow[],
       photos: parse(s.photos, data.photos, 'photos') as PhotoRow[],
+      companions: parse(s.companions, data.companions, 'companions'),
       exportedAt: manifest.output.exportedAt,
     };
+
+    for (const c of staged.companions) {
+      if (!c.avatar) continue;
+      const avatar = cleanAvatar(avatarBytes(c.avatar)); // same rules as photos: size, type, no EXIF
+      if (!avatar) throw new ImportError('unsafe', 'companion photo');
+      await checkThumb(new Blob([avatarBytes(avatar)!]));
+      c.avatar = avatar;
+    }
 
     const live = staged.photos.filter(isLive<Photo>);
     for (const p of live)
@@ -321,7 +338,15 @@ export async function commitBackup(
   mode: 'merge' | 'replace',
   db: AtlasDb = defaultDb,
 ): Promise<ImportCounts> {
-  const tables = [db.regions, db.trips, db.photos, db.photoBlobs, db.importStaging, db.settings];
+  const tables = [
+    db.regions,
+    db.trips,
+    db.photos,
+    db.companions,
+    db.photoBlobs,
+    db.importStaging,
+    db.settings,
+  ];
   try {
     return await db.transaction('rw', tables, async () => {
       const regionKey = (r: RegionRow) => r.regionId;
@@ -329,26 +354,31 @@ export async function commitBackup(
       let regions = staged.regions;
       let trips = staged.trips;
       let photos = staged.photos;
+      let companions = staged.companions;
       if (mode === 'replace') {
         await Promise.all([
           db.regions.clear(),
           db.trips.clear(),
           db.photos.clear(),
+          db.companions.clear(),
           db.photoBlobs.clear(),
         ]);
       } else {
-        const [lr, lt, lp] = await Promise.all([
+        const [lr, lt, lp, lc] = await Promise.all([
           db.regions.toArray(),
           db.trips.toArray(),
           db.photos.toArray(),
+          db.companions.toArray(),
         ]);
         regions = mergeTable(lr, regions, regionKey);
         trips = mergeTable(lt, trips, idKey);
         photos = mergeTable(lp, photos, idKey);
+        companions = mergeTable(lc, companions, (c) => c.key);
         if (
           liveCount(lr, regions, regionKey) > LIMITS_ROWS.regions ||
           liveCount(lt, trips, idKey) > LIMITS_ROWS.trips ||
-          liveCount(lp, photos, idKey) > LIMITS_ROWS.photos
+          liveCount(lp, photos, idKey) > LIMITS_ROWS.photos ||
+          liveCount(lc, companions, (c) => c.key) > LIMITS_ROWS.companions
         )
           throw new ImportError('too-many');
         // photos deleted by the backup lose their files
@@ -363,6 +393,7 @@ export async function commitBackup(
       await db.regions.bulkPut(regions);
       await db.trips.bulkPut(trips);
       await db.photos.bulkPut(photos);
+      await db.companions.bulkPut(companions);
       for (const p of photos.filter(isLive<Photo>)) {
         const blobs = await db.importStaging
           .where('[photoId+variant]')

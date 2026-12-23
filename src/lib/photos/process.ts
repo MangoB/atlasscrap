@@ -43,7 +43,8 @@ function canEncodeWebp(): Promise<boolean> {
   return webpSupported;
 }
 
-async function encode(bitmap: ImageBitmap, edge: number, quality: number) {
+/** Draws a picture again, no larger than `edge`, as WebP (JPEG on Safari). */
+export async function encode(bitmap: ImageBitmap | OffscreenCanvas, edge: number, quality: number) {
   const scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height));
   const canvas = new OffscreenCanvas(
     Math.max(1, Math.round(bitmap.width * scale)),

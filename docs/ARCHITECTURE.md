@@ -132,7 +132,7 @@ interface RegionState {
   parentId: string | null;       // 'THA' หรือ null ถ้าเป็นประเทศ
   status: 'none' | 'visited' | 'lived' | 'want';
   color?: string;                // override สีเอง (ถ้าไม่ตั้ง ใช้สีตาม status)
-  mask?: RegionMask;             // 1 รูปต่อพื้นที่
+  mask?: RegionMask;             // รูปแรก + collage อีกได้ถึง 3 รูป (docs/PHASE5.md)
   updatedAt: number;
 }
 
@@ -205,6 +205,7 @@ db.version(1).stores({
   settings:   'key',
   importStaging: '[photoId+variant]',
 });
+db.version(2).stores({ companions: 'key, updatedAt' }); // Phase 5: ตารางใหม่ ไม่แปลงข้อมูลเดิม
 ```
 - Dexie version กับ `schemaVersion` ของ backup เป็นคนละตัวเลข, v1 ตายตัวเมื่อปล่อยใช้งาน, backup ที่ `schemaVersion` ใหม่กว่าแอป = ปฏิเสธ, เก่ากว่า = ผ่าน `migrate[n]` ทีละขั้น (มี test ทุกขั้น)
 - ลบทุกอย่างผ่าน service (`deleteTrip`, `deletePhoto`) เท่านั้น
@@ -214,7 +215,7 @@ db.version(1).stores({
 - สถานะที่แสดงของประเทศ = ค่าสูงสุดของสถานะตัวเองกับทุกจังหวัด ตามลำดับ `lived > visited > want > none` (คำนวณ ไม่ได้เก็บ) เช่นเคยอยู่กรุงเทพฯ ทำให้ไทยเป็น "เคยอยู่"
 - ลบทริปหรือเอาพื้นที่ออกจากทริป สถานะไม่เปลี่ยน
 - id ที่ไม่มีในแผนที่ (เช่นจากข้อมูลเวอร์ชันเก่า) เก็บไว้ ไม่นับ และแสดงใน Settings ไม่ลบข้อมูลผู้ใช้
-- Companions ไม่มีตารางแยก: รายชื่อ autocomplete ดึงจาก index `*companions`
+- ทริปเก็บชื่อ companions เป็นข้อความ, autocomplete ดึงจาก index `*companions`; ตาราง `companions` (Dexie v2) เก็บเฉพาะสีและรูปเล็กต่อชื่อ แถวที่ไม่มีทริปไหนเอ่ยชื่อแล้วถูกลบตอนเปิดแอป จึงไม่ต้องมี tombstone
 
 ---
 
@@ -274,10 +275,11 @@ File
 
 ```
 atlasscrap-backup-2026-12-14.zip
-├─ manifest.json        { app: 'atlasscrap', schemaVersion: 2, exportedAt, counts, appVersion }
+├─ manifest.json        { app: 'atlasscrap', schemaVersion: 3, exportedAt, counts, appVersion }
 ├─ data/regions.json
 ├─ data/trips.json
 ├─ data/photos.json
+├─ data/companions.json # ตั้งแต่ schemaVersion 3
 └─ photos/
    ├─ {photoId}.webp          # display
    └─ thumb/{photoId}.webp

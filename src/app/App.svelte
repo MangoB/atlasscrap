@@ -16,6 +16,7 @@
       24 * 3_600_000,
       'versionchange',
     );
+    return false; // or Dexie's own handler closes it again with auto-open on
   });
   // settings carries the zip library: loaded only when opened
   const settingsPage = () => import('./settings/SettingsPage.svelte');
@@ -29,6 +30,14 @@
     import('./share/ShareDialog.svelte').catch((e) => {
       // offline, or a new version replaced the file: say so instead of doing nothing
       setTimeout(() => (share.open = false));
+      showToast(t('common.loadFailed'));
+      throw e;
+    });
+
+  import { editing } from './companions/companions.svelte';
+  const companionDialog = () =>
+    import('./companions/CompanionDialog.svelte').catch((e) => {
+      setTimeout(() => (editing.name = null));
       showToast(t('common.loadFailed'));
       throw e;
     });
@@ -62,6 +71,11 @@
   {#if share.open}
     {#await shareDialog() then { default: ShareDialog }}
       <ShareDialog />
+    {/await}
+  {/if}
+  {#if editing.name !== null}
+    {#await companionDialog() then { default: CompanionDialog }}
+      <CompanionDialog name={editing.name} onclose={() => (editing.name = null)} />
     {/await}
   {/if}
   <Toasts />

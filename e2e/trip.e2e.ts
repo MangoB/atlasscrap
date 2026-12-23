@@ -58,7 +58,7 @@ test('dates, companions, pick on map, autosave, reload (AC-T2, AC-T3, AC-T4, AC-
   await comp.fill('Mai, ploy,');
   await comp.fill(' mai ');
   await comp.press('Enter');
-  await expect(page.getByRole('list', { name: 'ผู้ร่วมทาง' }).getByRole('listitem')).toHaveText([
+  await expect(page.getByRole('list', { name: 'ผู้ร่วมทาง' }).locator('.avatar + span')).toHaveText([
     'Mai',
     'ploy',
   ]);
@@ -68,7 +68,7 @@ test('dates, companions, pick on map, autosave, reload (AC-T2, AC-T3, AC-T4, AC-
   await page.reload();
   await expect(page.getByLabel('บันทึก', { exact: true })).toHaveValue('ทะเลสวย');
   await expect(page.getByLabel('ปี (ค.ศ.)').first()).toHaveValue('2024');
-  await expect(page.getByRole('list', { name: 'ผู้ร่วมทาง' }).getByRole('listitem')).toHaveText([
+  await expect(page.getByRole('list', { name: 'ผู้ร่วมทาง' }).locator('.avatar + span')).toHaveText([
     'Mai',
     'ploy',
   ]);
