@@ -13,6 +13,8 @@ const ISLANDS = {
   'TH-81': [99.06, 7.58], // Ko Lanta
   'TH-84': [100.0, 9.5], // Ko Samui
   'CN-HI': [109.7, 19.2], // Hainan
+  'JP-47': [127.8, 26.35], // Okinawa main island
+  'JP-46': [129.4, 28.3], // Amami Oshima (drawn in Okinawa by the source)
 };
 
 async function load(file) {
@@ -53,7 +55,10 @@ for (const id of ['THA', 'CHN', 'TWN', 'HKG', 'MAC']) {
 }
 
 for (const c of registry.countries) {
-  if (!worldIds.has(c.iso3)) errors.push(`world: missing ${c.iso3}`);
+  const inWorld = world.features.find((f) => f.properties.id === c.iso3)?.properties;
+  if (!inWorld) errors.push(`world: missing ${c.iso3}`);
+  else if (inWorld.name_th !== c.name.th || inWorld.name_en !== c.name.en)
+    errors.push(`registry: ${c.iso3} name differs from the world map`);
   for (const file of [c.file, c.hiFile]) {
     const { topo, features } = await load(file);
     const ids = checkNames(file, features);

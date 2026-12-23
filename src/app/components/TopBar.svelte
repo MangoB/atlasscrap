@@ -118,30 +118,15 @@
   .lang .btn[aria-pressed='false'] {
     background: var(--surface);
   }
-  /* narrow screens: search gets its own full-width row under the logo and buttons */
+  /* phones: one row. The mascot is the home link (the name stays for screen readers); the language
+     switch is in the welcome card and in settings */
   @media (max-width: 700px) {
     header {
+      flex-wrap: nowrap;
       gap: var(--space-2);
       min-height: 56px;
       padding: var(--space-2) var(--space-3);
     }
-    .search {
-      order: 10;
-      flex-basis: 100%;
-    }
-    .lang {
-      margin-left: auto;
-    }
-    .lang .btn {
-      min-height: 36px;
-      padding: 0 var(--space-3);
-    }
-    .logo {
-      font-size: 20px;
-    }
-  }
-  @media (max-width: 480px) {
-    /* phones: the stamp mascot is the home link; the name stays for screen readers */
     .word {
       position: absolute;
       width: 1px;
@@ -150,12 +135,16 @@
       clip-path: inset(50%);
       white-space: nowrap;
     }
-    .lang .btn {
-      padding: 0 var(--space-2);
+    .search {
+      min-width: 0;
     }
-    .btn-icon {
-      width: 40px;
-      min-height: 40px;
+    .lang {
+      display: none;
+    }
+    .logo,
+    header > .btn-icon,
+    nav {
+      flex: none;
     }
   }
   a.btn {

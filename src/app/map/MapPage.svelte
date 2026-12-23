@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tick } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import Mascot from '../components/Mascot.svelte';
   import TopBar from '../components/TopBar.svelte';
@@ -44,6 +46,9 @@
   import BackupReminder from './BackupReminder.svelte';
   import Welcome from './Welcome.svelte';
 
+  const narrow = new MediaQuery('max-width: 700px');
+  const short = new MediaQuery('max-height: 500px');
+  const tight = new MediaQuery('max-width: 1500px'); // with the panel open the full card covers places
   const WELCOME_KEY = 'welcomeDismissed';
   import type { Place } from './search-index';
 
@@ -193,6 +198,8 @@
     navigate(mapHash(null, entry.iso3));
   }
   const close = () => navigate(mapHash(country));
+  const focusMap = () =>
+    document.querySelector<SVGPathElement>('.stage path.region[tabindex="0"]')?.focus();
   const setStatus = (id: string, s: Status) => {
     const before = statusOf(id); // what the map shows: a country can count through its provinces
     markedByUser(); // before the write: the count can update before the promise resolves
@@ -240,7 +247,7 @@
   async function dismissWelcome() {
     await db.settings.put({ key: WELCOME_KEY, value: Date.now() });
     // the card's button is gone: continue on the map
-    document.querySelector<SVGPathElement>('.stage path.region[tabindex="0"]')?.focus();
+    focusMap();
   }
   const snooze = () => db.settings.put({ key: SNOOZE_KEY, value: Date.now() + SNOOZE });
 
@@ -296,7 +303,7 @@
   {:else if !loaded}
     <p class="state" role="status">{t('map.loading')}</p>
   {:else}
-    <div class="stage">
+    <div class="stage" class:sheet={!!selected}>
       {#if notices.current?.welcome}<Welcome onclose={dismissWelcome} />{/if}
       <MapView
         bind:this={view}
@@ -339,24 +346,24 @@
       >
         <RotateCcw size={20} aria-hidden="true" />
       </button>
-      {#if remind}
-        <BackupReminder never={notices.current?.lastBackupAt === undefined} onlater={snooze} />
+      {#if remind && !narrow.current}
+        {@render reminder()}
       {:else if empty && !notices.current?.welcome}
         <!-- goes away with the first mark; the bubble's text is the hint, the mascot is decoration -->
         <p class="hint bubble"><Mascot variant="wave" size={34} />{t('map.hintBubble')}</p>
       {/if}
       <!-- the previous level stays on screen (and mounted, for the transition) while the next one loads -->
       {#if !level}<p class="hint" role="status">{t('map.loading')}</p>{/if}
-      <Legend
-        count={progress.text}
-        scale={progress.scale}
-        x={progress.x}
-        total={progress.total}
-        ready={rows.current !== undefined}
-        hint={t('map.keys')}
-        level={entry?.iso3 ?? null}
-      />
+      {#if !narrow.current}{@render passport()}{/if}
     </div>
+    <!-- phones: strips under the map, where the panel opens, so the map's top edge never moves -->
+    {#if narrow.current}
+      <!-- hidden, not removed: the passport also announces a new rank while the panel is open -->
+      <div class="strips" hidden={!!selected || !!notices.current?.welcome}>
+        {@render passport()}
+        {#if remind}{@render reminder()}{/if}
+      </div>
+    {/if}
     {#if selected}
       {@const isCountry = !entry}
       <RegionPanel
@@ -373,11 +380,31 @@
         photoAllowed={isBeen(index.effective(selected.id))}
         onstatus={(s) => setStatus(selected.id, s)}
         onexplore={() => drill(selected.id)}
-        onclose={close}
+        onclose={async () => {
+          close();
+          await tick();
+          focusMap(); // the button is gone: continue on the map
+        }}
       />
     {/if}
   {/if}
 </main>
+
+{#snippet passport()}
+  <Legend
+    count={progress.text}
+    scale={progress.scale}
+    x={progress.x}
+    total={progress.total}
+    ready={rows.current !== undefined}
+    hint={t('map.keys')}
+    compact={narrow.current || short.current || (!!selected && tight.current)}
+    level={entry?.iso3 ?? null}
+  />
+{/snippet}
+{#snippet reminder()}
+  <BackupReminder never={notices.current?.lastBackupAt === undefined} onlater={snooze} />
+{/snippet}
 
 <style>
   .page {
@@ -462,6 +489,42 @@
   @media (prefers-reduced-motion: reduce) {
     .hint.bubble {
       animation: none;
+    }
+  }
+  /* phone on its side: no room beside the panel; the reminder waits for a taller window */
+  @media (min-width: 701px) and (max-height: 500px) {
+    .stage > :global(.reminder),
+    .stage.sheet > :global(.legend) {
+      display: none;
+    }
+  }
+  /* phones: the map on top, the panel or the strips under it */
+  @media (max-width: 700px) {
+    .page {
+      flex-direction: column;
+      overflow-y: auto; /* 400% zoom: a very short window scrolls instead of losing the map */
+    }
+    .stage {
+      min-height: 160px;
+      --map-zoom-bottom: var(--space-3);
+    }
+    .strips {
+      flex: none;
+    }
+    .stage.sheet > :global(:is(.filters, .display)) {
+      display: none;
+    }
+    .reset {
+      top: var(--space-3);
+      left: var(--space-3);
+    }
+    .crumbs [aria-current] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
   }
   .crumbs {

@@ -68,7 +68,8 @@ export function rowSchemas(now = Date.now()) {
       ),
       updatedAt: time,
     }),
-    v.check((r) => r.parentId === parentOf(r.regionId), 'parentId does not match regionId'),
+    // worked out again, not trusted: a row saved before its country got a province map has null here
+    v.transform((r) => ({ ...r, parentId: parentOf(r.regionId) })),
   );
 
   // A device clock a day ahead is tolerated, like updatedAt.

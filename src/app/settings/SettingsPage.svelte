@@ -170,7 +170,7 @@
     display: grid;
     align-content: start;
     gap: var(--space-5);
-    padding: var(--space-4);
+    padding: var(--space-5) var(--space-4);
   }
   h1 {
     margin: 0;

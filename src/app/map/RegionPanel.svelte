@@ -1,4 +1,6 @@
 <script lang="ts">
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import ChevronUp from '@lucide/svelte/icons/chevron-up';
   import X from '@lucide/svelte/icons/x';
   import Plus from '@lucide/svelte/icons/plus';
   import type { Status } from '../../lib/db/schema';
@@ -47,6 +49,17 @@
     onclose,
   }: Props = $props();
 
+  // phones: the panel is a sheet under the map; the button and a swipe on its header resize it
+  let expanded = $state(false);
+  let swipeFrom = 0;
+  function swipeEnd(e: PointerEvent) {
+    const dy = e.clientY - swipeFrom;
+    if (e.pointerType !== 'touch' || Math.abs(dy) < 40) return;
+    if (dy < 0) expanded = true;
+    else if (expanded) expanded = false;
+    else onclose();
+  }
+
   const STATUSES: Status[] = ['visited', 'lived', 'want', 'none'];
   const unit = $derived(countryEntry(place.id)?.subdivisionLabel[i18n.locale] ?? '');
   const main = $derived(i18n.locale === 'th' ? place.name_th : place.name_en);
@@ -67,12 +80,24 @@
     );
 </script>
 
-<aside aria-labelledby="panel-title">
-  <header>
-    <div>
+<aside aria-labelledby="panel-title" class:expanded>
+  <header onpointerdown={(e) => (swipeFrom = e.clientY)} onpointerup={swipeEnd}>
+    <div class="names">
       <h2 id="panel-title">{main}</h2>
       {#if i18n.locale === 'th'}<p class="other" lang="en">{place.name_en}</p>{/if}
     </div>
+    <button
+      class="btn btn-icon expand"
+      onclick={() => (expanded = !expanded)}
+      aria-expanded={expanded}
+      aria-label={t('panel.expand')}
+      title={t('panel.expand')}
+    >
+      {#if expanded}<ChevronDown size={20} aria-hidden="true" />{:else}<ChevronUp
+          size={20}
+          aria-hidden="true"
+        />{/if}
+    </button>
     <button
       class="btn btn-icon"
       onclick={onclose}
@@ -155,20 +180,6 @@
     padding: var(--space-4) var(--space-5);
     background: var(--surface);
     border-left: var(--border-w) solid var(--ink);
-  }
-  /* narrow screens: a bottom sheet over the lower half, the map keeps its full width */
-  @media (max-width: 700px) {
-    aside {
-      position: absolute;
-      inset: auto 0 0;
-      width: auto;
-      max-height: 50%;
-      padding: var(--space-4);
-      border: var(--border-w) solid var(--ink);
-      border-bottom: 0;
-      border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-      z-index: 5;
-    }
   }
   header {
     display: flex;
@@ -302,5 +313,69 @@
   a.btn {
     color: var(--ink);
     text-decoration: none;
+  }
+  .names {
+    flex: 1;
+    min-width: 0;
+  }
+  .expand {
+    display: none;
+  }
+  /* phones: a sheet under the map (not over it). Collapsed it shows the name and the four statuses */
+  @media (max-width: 700px) {
+    aside {
+      width: auto;
+      height: 250px;
+      max-height: 60%;
+      padding: 0 var(--space-4) var(--space-4);
+      border: 0;
+      border-top: var(--border-w) solid var(--ink);
+      overscroll-behavior: contain;
+    }
+    aside.expanded {
+      height: calc(100% - 160px);
+      max-height: none;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      padding: var(--space-3) 0 var(--space-2);
+      background: var(--surface);
+      touch-action: none; /* the swipe */
+    }
+    .expand {
+      display: inline-flex;
+    }
+    h2 {
+      font-size: 22px;
+      overflow-wrap: anywhere;
+    }
+    .other {
+      font-size: 14px;
+      line-height: 1.3;
+    }
+    fieldset {
+      margin-top: 0;
+    }
+    legend {
+      margin-bottom: var(--space-1);
+      font-size: 14px;
+    }
+    .status {
+      min-height: 46px;
+    }
+  }
+  /* a very short window (400% zoom): the page scrolls, the panel is as long as it needs */
+  @media (max-width: 700px) and (max-height: 400px) {
+    aside,
+    aside.expanded {
+      height: auto;
+      max-height: none;
+      overflow: visible;
+    }
+    .expand {
+      display: none;
+    }
   }
 </style>

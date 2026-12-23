@@ -20,6 +20,7 @@
     type Template,
   } from '../../lib/share/render';
   import { filteredRows, groupByYear, rankCompanions, tripYears } from '../../lib/stats/filter';
+  import registry from '../../lib/geo/registry.json';
   import { rankOf } from '../../lib/stats/rank';
   import { countCountry, countWorld, indexStatuses, isBeen } from '../../lib/stats/status';
   import { badges } from '../badges.svelte';
@@ -32,7 +33,7 @@
 
   const TEMPLATES: Template[] = ['passport', 'sticker', 'year'];
   const SIZES: ShareSize[] = ['story', 'square'];
-  const LEVELS = [null, 'THA', 'CHN'] as const;
+  const LEVELS = [null, ...registry.countries];
 
   let dialog: HTMLDialogElement;
   let host: HTMLElement;
@@ -347,9 +348,13 @@
       </fieldset>
       <fieldset>
         <legend>{t('share.map')}</legend>
-        {#each LEVELS as id (id)}
-          <button class="chip" aria-pressed={level === id} onclick={() => (level = id)}>
-            {t(`share.level.${id ?? 'world'}`)}
+        {#each LEVELS as c (c?.iso3)}
+          <button
+            class="chip"
+            aria-pressed={level === (c?.iso3 ?? null)}
+            onclick={() => (level = c?.iso3 ?? null)}
+          >
+            {c ? c.name[i18n.locale] : t('share.level.world')}
           </button>
         {/each}
       </fieldset>

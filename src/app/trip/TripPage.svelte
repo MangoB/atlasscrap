@@ -472,12 +472,16 @@
   .trip {
     display: grid;
     grid-template-columns: 2fr 3fr;
+    grid-template-rows: minmax(0, 1fr); /* a short window scrolls the form, not the whole page */
     flex: 1;
     min-height: 0;
   }
   .map-pane {
     position: relative;
     min-width: 0;
+    /* the hint card holds the bottom edge */
+    --map-zoom-top: var(--space-3);
+    --map-zoom-bottom: auto;
   }
   .pick-hint {
     position: absolute;
@@ -513,7 +517,7 @@
   @media (max-width: 720px) {
     .trip {
       grid-template-columns: 1fr;
-      grid-template-rows: 40vh auto;
+      grid-template-rows: 48dvh auto;
       overflow: auto;
     }
     .form {
@@ -522,7 +526,17 @@
       padding: var(--space-4);
       overflow: visible;
     }
+    /* the hint under the map instead of over it */
+    .map-pane {
+      display: grid;
+      grid-template-rows: minmax(0, 1fr) auto;
+      min-height: 0;
+    }
     .pick-hint {
+      position: static;
+      border-width: var(--border-w) 0 0;
+      border-radius: 0;
+      box-shadow: none;
       font-size: 12px;
     }
   }

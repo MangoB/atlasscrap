@@ -405,7 +405,7 @@
 <style>
   .mask-dialog {
     width: min(560px, 100vw - 32px);
-    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
     border: var(--border-w) solid var(--ink);
     border-radius: var(--radius-xl);
     box-shadow: var(--shadow-2);
@@ -491,7 +491,7 @@
     display: block;
     width: 100%;
     aspect-ratio: 1;
-    max-height: 60vh;
+    max-height: 60dvh;
     background: var(--map-water);
     border-radius: var(--radius);
     cursor: grab;
@@ -515,6 +515,9 @@
     align-items: center;
     gap: var(--space-2);
     margin-top: var(--space-3);
+  }
+  .zoom .btn {
+    flex: none;
   }
   .zoom label {
     flex: 1;
@@ -556,8 +559,8 @@
     .mask-dialog {
       width: 100vw;
       max-width: 100vw;
-      height: 100vh;
-      max-height: 100vh;
+      height: 100dvh;
+      max-height: 100dvh;
       margin: 0;
       border-radius: 0;
     }

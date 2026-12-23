@@ -1,6 +1,7 @@
 // Builds public/geo/*.topo.json from Natural Earth (public domain).
 // Usage: npm run geo:build   (downloads sources into .cache/geo on first run)
 import { mkdir, readFile, writeFile, access } from 'node:fs/promises';
+import { geoCentroid } from 'd3-geo';
 import mapshaper from 'mapshaper';
 
 const NE_VERSION = 'v5.1.2';
@@ -18,6 +19,16 @@ const NAMES_EN = { CHN: 'China', CYN: 'Northern Cyprus' };
 
 // Admin-1 features that are not province-level divisions.
 const EXCLUDE = new Set(['CN-X01~']);
+
+// Natural Earth draws the Amami islands in Okinawa; they belong to Kagoshima.
+const MOVE = [{ from: 'JP-47', to: 'JP-46', box: [128.3, 26.95, 130.5, 28.6] }];
+// Far, tiny islands left out: they would stretch a prefecture's frame (and its photo) over open sea.
+// Tokyo's islands south of 34 N (Mikurajima, Hachijojima, Ogasawara, Iwo, Minamitori); Daito and the uninhabited islets near 25.8 N (Okinawa).
+const DROP = [
+  { id: 'JP-13', box: [135, 20, 155, 34] },
+  { id: 'JP-47', box: [130.6, 25, 132, 26.5] },
+  { id: 'JP-47', box: [123.3, 25.5, 124.8, 26.1] },
+];
 
 async function source(name) {
   const file = new URL(`${name}.geojson`, CACHE);
@@ -38,8 +49,46 @@ function countryProps(p) {
   return { id, name_en, name_th: namesTh[id] ?? name_en }; // missing Thai name fails geo:verify
 }
 
+// "Kōchi Prefecture" -> "Kochi": the spelling travellers use
+const plainName = (s) =>
+  s
+    .replace(/ Prefecture$/, '')
+    .normalize('NFD')
+    .replace(/\u0304/g, '')
+    .normalize('NFC');
+
 function subdivisionProps(p) {
-  return { id: p.iso_3166_2, name_en: p.name_en, name_th: namesTh[p.iso_3166_2] ?? p.name_en };
+  const name_en = plainName(p.name_en);
+  return { id: p.iso_3166_2, name_en, name_th: namesTh[p.iso_3166_2] ?? name_en };
+}
+
+/** Moves and drops whole polygons (islands) by the box their centre falls in. */
+function fixIslands(features) {
+  const inBox = (polygon, [w, s, e, n]) => {
+    const [x, y] = geoCentroid({ type: 'Polygon', coordinates: polygon });
+    return x >= w && x <= e && y >= s && y <= n;
+  };
+  const parts = new Map(
+    features.map((f) => [
+      f.properties.id,
+      f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : [...f.geometry.coordinates],
+    ]),
+  );
+  for (const { id, from = id, to, box } of [...MOVE, ...DROP]) {
+    const all = parts.get(from);
+    if (!all) continue;
+    const hit = all.filter((p) => inBox(p, box));
+    if (!hit.length) throw new Error(`${from}: no island in ${box}`); // the source data changed
+    parts.set(
+      from,
+      all.filter((p) => !hit.includes(p)),
+    );
+    if (to) parts.get(to).push(...hit);
+  }
+  return features.map((f) => ({
+    ...f,
+    geometry: { type: 'MultiPolygon', coordinates: parts.get(f.properties.id) },
+  }));
 }
 
 async function write(name, geojson, simplify) {
@@ -71,8 +120,9 @@ for (const c of registry.countries) {
   const features = admin1.features
     .filter((f) => f.properties.adm0_a3 === c.iso3 && !EXCLUDE.has(f.properties.iso_3166_2))
     .map((f) => ({ ...f, properties: subdivisionProps(f.properties) }));
-  await write(c.iso3, collection(features), '20%');
-  await write(`${c.iso3}.hi`, collection(features), '40%');
+  const fixed = fixIslands(features);
+  await write(c.iso3, collection(fixed), '20%');
+  await write(`${c.iso3}.hi`, collection(fixed), '40%');
 }
 
 const { idsSource, IDS_FILE } = await import('./ids.mjs');
