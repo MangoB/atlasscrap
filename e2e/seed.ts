@@ -24,7 +24,7 @@ export async function seedTrips(
       const tx = db.transaction(['regions', 'trips'], 'readwrite');
       const now = Date.now();
       const parent = (id: string) =>
-        /^[A-Z]{2}-/.test(id) ? (id.startsWith('TH-') ? 'THA' : 'CHN') : null;
+        ({ TH: 'THA', CN: 'CHN', JP: 'JPN' })[id.match(/^([A-Z]{2})-/)?.[1] ?? ''] ?? null;
       trips.forEach((t, i) =>
         tx.objectStore('trips').put({
           id: `00000000-0000-4000-9000-${String(i + 1).padStart(12, '0')}`,

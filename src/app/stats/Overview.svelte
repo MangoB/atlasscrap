@@ -2,7 +2,8 @@
   import Star from '@lucide/svelte/icons/star';
   import MapPin from '@lucide/svelte/icons/map-pin';
   import type { Trip } from '../../lib/db/schema';
-  import { placeName, t } from '../../lib/i18n/index.svelte';
+  import registry from '../../lib/geo/registry.json';
+  import { i18n, placeName, t } from '../../lib/i18n/index.svelte';
   import { rankCompanions } from '../../lib/stats/filter';
   import { rankOf, type RankScale } from '../../lib/stats/rank';
   import { countCountry, countWorld, type StatusIndex } from '../../lib/stats/status';
@@ -32,12 +33,16 @@
   }
   const tiles = $derived.by((): Tile[] => {
     const w = countWorld(index);
-    const th = countCountry(index, 'THA');
-    const cn = countCountry(index, 'CHN');
     return [
       { key: 'world', label: t('stats.world'), x: w.countries, total: 195, scale: 'world' },
-      { key: 'tha', label: t('stats.thailand'), x: th.been, total: th.total, scale: 'country' },
-      { key: 'chn', label: t('stats.china'), x: cn.been, total: cn.total, scale: 'country' },
+      ...registry.countries.map((c): Tile => {
+        const { been, total } = countCountry(index, c.iso3);
+        const label = t('stats.country', {
+          unit: c.subdivisionLabel[i18n.locale],
+          country: c.name[i18n.locale],
+        });
+        return { key: c.iso3, label, x: been, total, scale: 'country' };
+      }),
       { key: 'other', label: t('stats.other'), x: w.otherTerritories },
       { key: 'want', label: t('stats.want'), x: want },
     ];
@@ -74,7 +79,7 @@
 
 <ul class="tiles">
   {#each tiles as tile (tile.key)}
-    <li class="tile sticker {tile.key}">
+    <li class="tile sticker {tile.scale ?? tile.key}" data-tile={tile.key}>
       <span class="label">{tile.label}</span>
       <span class="num">
         {tile.x}{#if tile.total}<small>/{tile.total}</small>{/if}
@@ -149,7 +154,7 @@
 <style>
   .tiles {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
     gap: var(--space-3);
     margin: 0 0 var(--space-5);
     padding: 0;
@@ -188,8 +193,7 @@
     height: 100%;
     background: repeating-linear-gradient(-45deg, var(--map-visited) 0 6px, #ec5f82 6px 12px);
   }
-  .tha .fill,
-  .chn .fill {
+  .country .fill {
     background: var(--map-lived);
   }
   .rank {
@@ -276,16 +280,11 @@
   .none p {
     margin: 0;
   }
-  @media (max-width: 1000px) {
-    .tiles {
-      grid-template-columns: repeat(3, 1fr);
-    }
-  }
   @media (max-width: 700px) {
     .tiles {
       grid-template-columns: 1fr 1fr;
     }
-    .tiles .want {
+    .tile:last-child:nth-child(odd) {
       grid-column: 1 / -1;
     }
     .cards {

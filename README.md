@@ -24,10 +24,10 @@ npm run build      # production build into dist/
 
 ```sh
 npm run geo:build   # download sources into .cache/geo and rebuild TopoJSON
-npm run geo:verify  # check counts (Thailand 77, China 31), ids and Thai/English names
+npm run geo:verify  # check counts (Thailand 77, China 31, Japan 47), ids and Thai/English names
 ```
 
-To add a country with subdivisions: add an entry to `src/lib/geo/registry.json`, add Thai names to `scripts/geo/names-th.json`, then run both commands.
+To add a country with subdivisions, follow [docs/ADD_COUNTRY.md](docs/ADD_COUNTRY.md).
 
 ## Deploy
 

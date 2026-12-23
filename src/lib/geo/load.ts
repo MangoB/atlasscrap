@@ -7,6 +7,7 @@ import {
   geoCentroid,
   geoConicEqualArea,
   geoMercator,
+  type GeoPermissibleObjects,
   type GeoProjection,
 } from 'd3-geo';
 import { geoPatterson } from 'd3-geo-projection';
@@ -65,6 +66,15 @@ export function makeProjection(entry?: CountryEntry): GeoProjection {
   };
   return geoConicEqualArea().parallels(params.parallels).rotate(params.rotate);
 }
+
+/**
+ * What a level's view is framed on: the whole country, or the registry's `fit` corners when far
+ * islands would shrink the mainland (those islands get an inset or are reached by panning).
+ */
+export const frameOf = (entry: CountryEntry, features: RegionFeature[]): GeoPermissibleObjects =>
+  entry.fit
+    ? { type: 'MultiPoint', coordinates: entry.fit }
+    : { type: 'FeatureCollection', features };
 
 /**
  * The part of a region that fits a box: a region crossing the 180° line (New Zealand's Chatham

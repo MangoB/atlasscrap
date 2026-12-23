@@ -14,6 +14,7 @@ const places: Place[] = [
   { id: 'TH-77', parent: 'THA', name_th: 'ประจวบคีรีขันธ์', name_en: 'Prachuap Khiri Khan' },
   { id: 'TH-81', parent: 'THA', name_th: 'กระบี่', name_en: 'Krabi' },
   { id: 'CN-SN', parent: 'CHN', name_th: 'ส่านซี', name_en: 'Shaanxi' },
+  { id: 'JP-19', parent: 'JPN', name_th: 'ยามานาชิ', name_en: 'Yamanashi' },
   { id: 'TH-76', parent: 'THA', name_th: 'เพชรบุรี', name_en: 'Phetchaburi' },
 ];
 
@@ -37,6 +38,7 @@ describe('city and spot aliases', () => {
     ['phi phi', 'TH-81', 'Ko Phi Phi'],
     ['xian', 'CN-SN', "Xi'an"],
     ['chaam', 'TH-76', 'Cha-am'],
+    ['คาวากู', 'JP-19', 'คาวากูจิโกะ'],
   ])('%s leads to %s', (q, id, via) => {
     const [hit] = searchPlaces(places, q, 8, list);
     expect(hit.id).toBe(id);

@@ -69,7 +69,7 @@ test('stats page: tiles, buddies, top places, timeline, filter to the map', asyn
   await page.reload();
   const tiles = page.locator('.tiles');
   await expect(tiles.locator('.world .num')).toHaveText('2/195');
-  await expect(tiles.locator('.tha .num')).toHaveText('2/77');
+  await expect(tiles.locator('[data-tile=THA] .num')).toHaveText('2/77');
   await expect(tiles.locator('.want .num')).toHaveText('1');
   const buddies = page.getByRole('region', { name: 'แก๊งร่วมทาง' });
   await expect(buddies.getByRole('listitem').first()).toContainText('Mint');
@@ -79,7 +79,7 @@ test('stats page: tiles, buddies, top places, timeline, filter to the map', asyn
 
   await page.getByRole('button', { name: '2024', exact: true }).click();
   await expect(tiles.locator('.world .num')).toHaveText('1/195');
-  await expect(tiles.locator('.tha .num')).toHaveText('0/77');
+  await expect(tiles.locator('[data-tile=THA] .num')).toHaveText('0/77');
   await page.getByRole('button', { name: 'ทุกปี' }).click();
 
   await page.getByRole('tab', { name: 'ไทม์ไลน์' }).click();
@@ -125,7 +125,7 @@ test('badges: a toast for a new stamp once; earlier data stays quiet; the stamp 
     .click();
   await expect(page.locator('.welcome .stamp.lived')).toBeVisible();
   await page.getByRole('button', { name: 'เริ่มเลย' }).click();
-  const hint = page.getByText('ลองคลิกประเทศที่เคยไปดูสิ!');
+  const hint = page.getByText('ลองแตะประเทศที่เคยไปดูสิ!');
   const slots = page.getByRole('link', { name: 'แสตมป์ดวงแรกรออยู่' });
   await expect(hint).toBeVisible();
   await expect(slots).toBeVisible();

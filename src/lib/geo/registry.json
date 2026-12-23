@@ -7,6 +7,10 @@
     {
       "iso3": "THA",
       "iso2": "TH",
+      "name": {
+        "th": "ไทย",
+        "en": "Thailand"
+      },
       "file": "geo/THA.topo.json",
       "hiFile": "geo/THA.hi.topo.json",
       "projection": "mercator",
@@ -27,6 +31,10 @@
     {
       "iso3": "CHN",
       "iso2": "CN",
+      "name": {
+        "th": "จีน",
+        "en": "China"
+      },
       "file": "geo/CHN.topo.json",
       "hiFile": "geo/CHN.hi.topo.json",
       "projection": "conicEqualArea",
@@ -39,6 +47,34 @@
         "en": "provinces"
       },
       "total": 31
+    },
+    {
+      "iso3": "JPN",
+      "iso2": "JP",
+      "name": {
+        "th": "ญี่ปุ่น",
+        "en": "Japan"
+      },
+      "file": "geo/JPN.topo.json",
+      "hiFile": "geo/JPN.hi.topo.json",
+      "projection": "mercator",
+      "fit": [
+        [128.4, 30.2],
+        [146, 45.7]
+      ],
+      "subdivisionLabel": {
+        "th": "จังหวัด",
+        "en": "prefectures"
+      },
+      "total": 47,
+      "inset": {
+        "ids": ["JP-47"],
+        "label": {
+          "th": "โอกินาวา",
+          "en": "Okinawa"
+        },
+        "box": [0.03, 0.05, 0.4]
+      }
     }
   ]
 }

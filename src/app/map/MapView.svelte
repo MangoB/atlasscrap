@@ -13,7 +13,13 @@
   import { SvelteSet } from 'svelte/reactivity';
   import { THUMB_EDGE } from '../../lib/photos/process';
   import type { Status } from '../../lib/db/schema';
-  import { mainPart, makeProjection, type CountryEntry, type Level } from '../../lib/geo/load';
+  import {
+    frameOf,
+    mainPart,
+    makeProjection,
+    type CountryEntry,
+    type Level,
+  } from '../../lib/geo/load';
   import { i18n, t } from '../../lib/i18n/index.svelte';
   import type { MapDisplay } from '../../lib/db/services';
   import { maskRect, type Bounds, type MaskRect } from '../../lib/mask/math';
@@ -78,9 +84,7 @@
   // Project once per level; zoom only moves the camera <g> (no re-projection, no state per frame).
   const scene = $derived.by(() => {
     const projection = makeProjection(entry);
-    const subject = entry
-      ? { type: 'FeatureCollection' as const, features: level.features }
-      : { type: 'Sphere' as const };
+    const subject = entry ? frameOf(entry, level.features) : { type: 'Sphere' as const };
     projection.fitWidth(WIDTH - 2 * PAD, subject);
     const path = geoPath(projection);
     // world: the height stops a strip below Antarctica's coast, so it stays clickable at the
