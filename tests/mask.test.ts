@@ -4,6 +4,7 @@ import {
   maskRect,
   MAX_SCALE,
   poseFromZoom,
+  turn,
   zoomFromPose,
   type Bounds,
 } from '../src/lib/mask/math';
@@ -115,5 +116,50 @@ describe('editor transform', () => {
     const pose = { offsetX: 0.125, offsetY: -0.375, scale: 2.5 };
     expect(poseFromZoom(zoomFromPose(pose, B), B)).toEqual(pose);
     expect(zoomFromPose(pose, B)).toEqual({ k: 2.5, x: 25, y: -37.5 });
+  });
+});
+
+describe('rotation', () => {
+  /** The bbox corners seen from the turned photo must lie inside the unturned rectangle. */
+  const covers = (img: { w: number; h: number }, pose: Parameters<typeof maskRect>[2]) => {
+    const m = clampMask(B, img, pose);
+    const r = maskRect(B, img, m)!;
+    const a = (-(m.rotation ?? 0) * Math.PI) / 180;
+    return [B[0], B[1], [B[0][0], B[1][1]], [B[1][0], B[0][1]]].every(([px, py]) => {
+      const x = r.cx + (px - r.cx) * Math.cos(a) - (py - r.cy) * Math.sin(a);
+      const y = r.cy + (px - r.cx) * Math.sin(a) + (py - r.cy) * Math.cos(a);
+      return x > r.x - 1e-6 && x < r.x + r.w + 1e-6 && y > r.y - 1e-6 && y < r.y + r.h + 1e-6;
+    });
+  };
+  it('the turned photo always covers the bbox, wherever it is dragged', () => {
+    for (let rotation = -180; rotation <= 180; rotation += 7.5)
+      for (const img of [wide, tall])
+        for (const [offsetX, offsetY] of [
+          [0, 0],
+          [9, 9],
+          [-9, 4],
+          [0.1, -9],
+        ])
+          for (const scale of [1, 1.3, 8])
+            expect(covers(img, { offsetX, offsetY, scale, rotation })).toBe(true);
+  });
+  it('scale 1 is the smallest cover: a quarter turn swaps the photo sides', () => {
+    const r = maskRect(B, tall, { offsetX: 0, offsetY: 0, scale: 1, rotation: 90 })!;
+    expect(r.w).toBeCloseTo(100); // 1:2 photo lying down over 200 x 100
+    expect(r.h).toBeCloseTo(200);
+  });
+  it('is idempotent and leaves a pose without rotation as it was', () => {
+    const once = clampMask(B, tall, { offsetX: 0.3, offsetY: 0.9, scale: 2.5, rotation: 33 });
+    const twice = clampMask(B, tall, once);
+    expect(twice.offsetX).toBeCloseTo(once.offsetX, 12);
+    expect(twice.offsetY).toBeCloseTo(once.offsetY, 12);
+    expect(clampMask(B, wide, { offsetX: 0.1, offsetY: 0, scale: 1, rotation: NaN })).toEqual(
+      clampMask(B, wide, { offsetX: 0.1, offsetY: 0, scale: 1 }),
+    );
+  });
+  it('turn stays within -180..180', () => {
+    expect([turn(undefined, 90), turn(170, 90), turn(-170, -90), turn(5, -5)]).toEqual([
+      90, -100, 100, 0,
+    ]);
   });
 });

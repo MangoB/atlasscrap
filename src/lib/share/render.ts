@@ -245,7 +245,9 @@ async function drawMap(
       }
       ctx.save();
       ctx.clip(s.p);
-      ctx.drawImage(bmp, rect.x, rect.y, rect.w, rect.h);
+      ctx.translate(rect.cx, rect.cy);
+      ctx.rotate(((m.pose.rotation ?? 0) * Math.PI) / 180);
+      ctx.drawImage(bmp, -rect.w / 2, -rect.h / 2, rect.w, rect.h);
       ctx.restore();
       bmp.close();
     }

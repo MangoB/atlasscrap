@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openDb, type AtlasDb, type RegionState } from '../src/lib/db/schema';
+import { clampMask } from '../src/lib/mask/math';
 import type { ProcessedPhoto } from '../src/lib/photos/process';
 import {
   addPhoto,
@@ -52,6 +53,21 @@ const live = async (id: string) => {
 const pose = { offsetX: 0.1, offsetY: -0.2, scale: 1.5 };
 
 describe('photos on the map (AC-K3, K7–K9)', () => {
+  it('saves whatever the editor allows, also far off in a thin shape', async () => {
+    await trip(U('t1'), ['TH-50']);
+    const p = await addPhoto(U('t1'), processed('1'.repeat(64)), {}, db);
+    const chile = [
+      [0, 0],
+      [20, 400],
+    ] as [[number, number], [number, number]];
+    const far = { offsetX: 1e9, offsetY: -1e9, scale: 8, rotation: 45 };
+    const m = clampMask(chile, { w: 2048, h: 1536 }, far);
+    expect(Math.abs(m.offsetX)).toBeGreaterThan(10);
+    await setMask('TH-50', { photoId: p, ...m }, db);
+    expect((await row('TH-50'))?.mask).toEqual({ photoId: p, ...m });
+    await exportBackup(undefined, { db }); // throws on a row that could not be imported again
+  });
+
   it('setMask keeps status and autoFrom, creates a none row, refuses a deleted photo', async () => {
     await trip(U('t1'), ['TH-50']);
     const p = await addPhoto(U('t1'), processed('1'.repeat(64)), {}, db);
@@ -79,7 +95,7 @@ describe('photos on the map (AC-K3, K7–K9)', () => {
       { offsetX: NaN },
       { scale: 0 },
       { scale: 1000 },
-      { offsetY: 11 },
+      { offsetY: 10_001 },
       { photoId: 'x' },
     ])
       await expect(setMask('JPN', { photoId: p, ...pose, ...bad }, db)).rejects.toThrow();

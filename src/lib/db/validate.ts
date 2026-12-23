@@ -60,8 +60,9 @@ export function rowSchemas(now = Date.now()) {
       mask: v.optional(
         v.strictObject({
           photoId: uuid,
-          offsetX: v.pipe(v.number(), v.minValue(-10), v.maxValue(10)),
-          offsetY: v.pipe(v.number(), v.minValue(-10), v.maxValue(10)),
+          // in widths/heights of the shape: a zoomed photo in a thin one can be far off (2,195 measured)
+          offsetX: v.pipe(v.number(), v.minValue(-10_000), v.maxValue(10_000)),
+          offsetY: v.pipe(v.number(), v.minValue(-10_000), v.maxValue(10_000)),
           scale: v.pipe(v.number(), v.minValue(0.01), v.maxValue(100)),
           rotation: v.optional(v.pipe(v.number(), v.minValue(-360), v.maxValue(360))),
         }),
