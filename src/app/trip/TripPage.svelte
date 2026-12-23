@@ -518,7 +518,7 @@
   /* narrow screens: map on top, form below, page scrolls */
   @media (max-width: 720px) {
     .trip {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       grid-template-rows: 48dvh auto;
       overflow: auto;
     }
@@ -531,7 +531,7 @@
     /* the hint under the map instead of over it */
     .map-pane {
       display: grid;
-      grid-template-rows: minmax(0, 1fr) auto;
+      grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
       min-height: 0;
     }
     .pick-hint {

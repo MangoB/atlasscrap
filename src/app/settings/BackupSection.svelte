@@ -167,7 +167,12 @@
   onMount(() => void discardStaged().catch(() => {}));
   let summaryEl: HTMLElement | undefined = $state();
   let errorEl: HTMLElement | undefined = $state();
-  $effect(() => (summaryEl ?? errorEl)?.focus()); // the next step is here: move there (and screen readers read it)
+  // the next step is here: move there (and screen readers read it), with its buttons in view
+  $effect(() => {
+    const at = summaryEl ?? errorEl;
+    at?.focus();
+    at?.closest('.summary')?.scrollIntoView({ block: 'nearest' });
+  });
 
   const pct = (p: { done: number; total: number }) => (p.total ? p.done / p.total : undefined);
 </script>

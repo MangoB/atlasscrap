@@ -383,6 +383,9 @@ test('restore: "replace" removes what was added after the backup, "merge" keeps 
   expect(await titles()).toEqual(['ก่อนแบ็กอัป', 'หลังแบ็กอัป']);
 
   await press(page, /^กู้คืน:/);
+  await expect(page.getByRole('button', { name: 'นำเข้า', exact: true })).toBeInViewport({
+    ratio: 1,
+  });
   await page.getByLabel(/แทนที่ทั้งหมด/).check();
   await page.getByRole('button', { name: 'นำเข้า', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'แทนที่', exact: true }).click();

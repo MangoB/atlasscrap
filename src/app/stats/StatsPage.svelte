@@ -165,7 +165,8 @@
   }
   .tabs {
     display: inline-flex;
-    overflow: hidden;
+    max-width: 100%;
+    overflow: auto hidden;
     background: var(--surface);
     border: var(--border-w) solid var(--ink);
     border-radius: var(--radius-pill);

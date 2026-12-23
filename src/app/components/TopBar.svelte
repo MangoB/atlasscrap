@@ -120,18 +120,21 @@
   .lang .btn[aria-pressed='false'] {
     background: var(--surface);
   }
-  /* tablets: one row, the search gives way */
-  @media (max-width: 900px) {
+  /* tablets: one row, the search gives way. The language switch is in the welcome card and in
+     settings; whether you are signed in stays in words */
+  @media (max-width: 1000px) {
     header {
       flex-wrap: nowrap;
       gap: var(--space-2);
+    }
+    .lang {
+      display: none;
     }
     .search {
       min-width: 0;
     }
   }
-  /* phones: one row. The mascot is the home link (the name stays for screen readers); the language
-     switch is in the welcome card and in settings */
+  /* phones: one row. The mascot is the home link (the name stays for screen readers) */
   @media (max-width: 700px) {
     header {
       min-height: 56px;
@@ -145,13 +148,15 @@
       clip-path: inset(50%);
       white-space: nowrap;
     }
-    .lang {
-      display: none;
+    /* large text: the breadcrumb gives way, never the buttons */
+    nav {
+      overflow: clip;
+      overflow-clip-margin: 6px;
+      white-space: nowrap;
     }
     .logo,
     header > .btn-icon,
-    header > :global(.chip),
-    nav {
+    header > :global(.chip) {
       flex: none;
     }
   }

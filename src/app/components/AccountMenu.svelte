@@ -74,7 +74,7 @@
       </button>
     </div>
   {:else}
-    <p class="hint">{t('account.why')}</p>
+    {#if !account.email}<p class="hint">{t('account.why')}</p>{/if}
     <SignIn ondone={refocus} />
   {/if}
   <!-- the only way there on the smallest phones (see TopBar) -->
@@ -156,7 +156,7 @@
     gap: var(--space-2);
   }
   /* no room for words: the icon and its green dot say it (the words stay for screen readers) */
-  @media (max-width: 900px) {
+  @media (max-width: 700px) {
     .chip {
       width: 44px;
       padding: 0;

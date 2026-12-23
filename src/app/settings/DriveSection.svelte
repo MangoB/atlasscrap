@@ -302,7 +302,7 @@
   }
   .state {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     gap: var(--space-2);
     font-weight: 600;
     overflow-wrap: anywhere;
@@ -344,11 +344,13 @@
   }
   li {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
     padding: var(--space-2) 0;
     border-top: 1px solid var(--line);
+  }
+  li .btn {
+    flex: none;
   }
 </style>
