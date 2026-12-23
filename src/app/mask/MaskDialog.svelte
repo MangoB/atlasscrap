@@ -278,11 +278,11 @@
       <h3>{g.title}</h3>
       <ul class="grid">
         {#each g.photos as p, i (p.id)}
-          {@const cover = g.key !== 'none' && p.id === (g.cover ?? g.photos[0].id)}
+          {const cover = $derived(g.key !== 'none' && p.id === (g.cover ?? g.photos[0].id))}
           <li class="tile">
             <button
               data-photo={p.id}
-              class:current={p.id === current?.photoId}
+              class={{ current: p.id === current?.photoId }}
               aria-current={p.id === current?.photoId ? 'true' : undefined}
               onclick={() => edit(p, p.id === current?.photoId ? current : undefined)}
             >

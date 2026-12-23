@@ -2,8 +2,9 @@
   import X from '@lucide/svelte/icons/x';
   import Star from '@lucide/svelte/icons/star';
   import { t } from '../../lib/i18n/index.svelte';
-  import type { BadgeState } from '../../lib/stats/badges';
+  import { tierKey, type BadgeState } from '../../lib/stats/badges';
   import { badges, markBookSeen } from '../badges.svelte';
+  import { formatWhen } from '../settings/when';
   import Seal from './Seal.svelte';
 
   let { list }: { list: BadgeState[] } = $props();
@@ -37,6 +38,7 @@
   );
 
   let open = $state<BadgeState | null>(null);
+  const earnedAt = $derived(open && badges.at[tierKey(open.id, open.tier)]);
   let dialog: HTMLDialogElement | undefined = $state();
   function show(b: BadgeState) {
     open = b;
@@ -54,7 +56,7 @@
 <ul class="grid">
   {#each sorted as b (b.id)}
     <li>
-      <button class="cell" class:got={b.tier > 0} onclick={() => show(b)} aria-label={label(b)}>
+      <button class={['cell', { got: b.tier > 0 }]} onclick={() => show(b)} aria-label={label(b)}>
         <Seal id={b.id} tier={b.tier} max={b.max} secret={b.secret} />
         <span class="name">{name(b)}</span>
         <span class="tier">
@@ -91,6 +93,11 @@
     <Seal id={open.id} tier={open.tier} max={open.max} secret={open.secret} size={140} />
     <h2 id="seal-title">{name(open)}</h2>
     <p class="tier">{tierText(open)}</p>
+    {#if open.tier}
+      <p class="when">
+        {earnedAt ? t('badge.earnedAt', { date: formatWhen(earnedAt, true) }) : t('badge.noDate')}
+      </p>
+    {/if}
     {#if open.next !== null}
       <p>{rule(open, open.next)}</p>
       {#if !(open.secret && !open.tier)}
@@ -213,6 +220,10 @@
     dialog[open] > :global(.seal) {
       animation: none;
     }
+  }
+  .when {
+    font-size: 14px;
+    color: var(--muted);
   }
   .bar {
     display: block;

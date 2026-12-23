@@ -173,6 +173,7 @@ test('badges: a toast for a new stamp once; earlier data stays quiet; the stamp 
   await page.getByRole('button', { name: 'นักบินโลก, ทองแดง, 2/10' }).click();
   const dialog = page.getByRole('dialog', { name: 'นักบินโลก' });
   await expect(dialog).toContainText('ไปมาแล้ว 10 ประเทศ');
+  await expect(dialog).toContainText(`ได้เมื่อ ${new Date().getDate()} `); // announced above, in this test
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('button', { name: 'ตราลับ, ยังไม่ได้' })).toBeVisible();

@@ -60,7 +60,7 @@
   });
 </script>
 
-<section class="legend" class:compact class:open aria-label={t('legend.title')}>
+<section class={['legend', { compact, open }]} aria-label={t('legend.title')}>
   <div class="head">
     <span class="title">{t('passport.title')}</span>
     <span class="rank"><Star size={14} aria-hidden="true" />{rankName}</span>

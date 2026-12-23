@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// @playwright/test is pinned to the version matching the preinstalled Chromium.
+// CHROMIUM_PATH: use a browser that is already installed instead of Playwright's own build.
+const executablePath = process.env.CHROMIUM_PATH || undefined;
+
 export default defineConfig({
   testDir: 'e2e',
   testMatch: '**/*.e2e.ts',
@@ -11,6 +13,7 @@ export default defineConfig({
     baseURL: 'http://127.0.0.1:8787',
     trace: 'off',
     locale: 'th-TH',
+    launchOptions: { executablePath },
     serviceWorkers: 'block', // only pwa.e2e.ts tests with the service worker on
   },
   projects: [

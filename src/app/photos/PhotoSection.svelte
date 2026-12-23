@@ -120,8 +120,7 @@
     <p class="hint">{t('trip.photosLater')}</p>
   {:else}
     <label
-      class="drop"
-      class:over
+      class={['drop', { over }]}
       ondragover={(e) => {
         if (!e.dataTransfer?.types.includes('Files')) return;
         e.preventDefault();
@@ -162,7 +161,7 @@
   {/if}
 
   <!-- always rendered: a live region added together with its text is often not announced -->
-  <p class="progress" class:visually-hidden={!status} role="status">{status}</p>
+  <p class={['progress', { 'visually-hidden': !status }]} role="status">{status}</p>
 
   {#if mine.length}
     <ul class="uploads">
@@ -198,7 +197,7 @@
       {#each photos as p, i (p.id)}
         <li
           data-photo={p.id}
-          class:dragging={dragging === p.id}
+          class={{ dragging: dragging === p.id }}
           ondragover={(e) => dragging && e.preventDefault()}
           ondrop={(e) => {
             if (!dragging) return;

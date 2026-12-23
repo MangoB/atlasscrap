@@ -27,8 +27,7 @@
 
 <button
   type="button"
-  class="btn chip"
-  class:on={account.signedIn}
+  class={['btn chip', { on: account.signedIn }]}
   bind:this={button}
   popovertarget="account-card"
   aria-expanded={open}
@@ -52,7 +51,7 @@
   ontoggle={(e) => (open = e.newState === 'open')}
 >
   <h2 id="account-title">{t('account.title')}</h2>
-  <p class="state" class:on={account.signedIn} role="status">
+  <p class={['state', { on: account.signedIn }]} role="status">
     <span class="dot" aria-hidden="true"></span>{t(account.signedIn ? 'account.on' : 'account.off')}
   </p>
   {#if account.signedIn}

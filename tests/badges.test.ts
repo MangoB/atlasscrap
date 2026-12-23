@@ -114,7 +114,7 @@ describe('decideBadges', () => {
   it('stays quiet on the first run but records what is there', () => {
     expect(decideBadges(list, undefined, 0, 10)).toEqual({
       announce: [],
-      save: { seenAt: 10, tiers: { globetrotter: 1 }, unseen: false },
+      save: { seenAt: 10, tiers: { globetrotter: 1 }, at: {}, unseen: false },
     });
   });
 
@@ -137,5 +137,14 @@ describe('decideBadges', () => {
     expect(step.save.seenAt).toBe(10);
     const next = decideBadges([b('globetrotter', 2)], step.save, 8, 20);
     expect(next?.announce.map((x) => x.tier)).toEqual([2]);
+  });
+
+  it('notes when each tier was earned; not for the first run or an import', () => {
+    const one = decideBadges(list, { seenAt: 5, tiers: {} }, 0, 10)!.save;
+    expect(one.at).toEqual({ 'globetrotter.1': 10 });
+    const jump = decideBadges([b('globetrotter', 3)], one, 0, 20)!.save;
+    expect(jump.at).toEqual({ 'globetrotter.1': 10, 'globetrotter.2': 20, 'globetrotter.3': 20 });
+    const quiet = decideBadges([b('siam', 2)], jump, 25, 30)!.save;
+    expect(quiet.at).toEqual(jump.at);
   });
 });

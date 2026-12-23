@@ -1,4 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
+import { BlobReader, BlobWriter, ZipReader, ZipWriter } from '@zip.js/zip.js';
+import { readFileSync } from 'node:fs';
 import { expect, test } from './fixtures';
 
 type Page = import('@playwright/test').Page;
@@ -117,4 +119,79 @@ test('export-first closes the replace dialog; a second tab cannot import at the 
   await page.getByRole('button', { name: 'นำเข้า', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'แทนที่', exact: true }).click();
   await expect(page.getByText(/^นำเข้าเสร็จแล้ว/)).toBeVisible();
+});
+
+test('a photo from an edited backup loses its EXIF and GPS, and still stands upright', async ({
+  page,
+}, info) => {
+  await tripWithPhoto(page, '2019');
+  const own = new ZipReader(
+    new BlobReader(new Blob([readFileSync(await exportZip(page, info.outputDir))])),
+  );
+  // a landscape JPEG with the EXIF of a phone photo (rotation 6 and a GPS position)
+  const phone = readFileSync('tests/fixtures/gps-rotated.jpg');
+  const at = phone.indexOf('Exif') - 4; // its segment: ff e1, length, data
+  const exif = phone.subarray(at, at + 2 + phone.readUInt16BE(at + 2));
+  const plain = await page.evaluate(async () => {
+    const c = new OffscreenCanvas(400, 300);
+    c.getContext('2d')!.fillRect(0, 0, 200, 150);
+    const blob = await c.convertToBlob({ type: 'image/jpeg' });
+    return [...new Uint8Array(await blob.arrayBuffer())];
+  });
+  const jpeg = Buffer.concat([Buffer.from(plain.slice(0, 2)), exif, Buffer.from(plain.slice(2))]);
+  const out = new ZipWriter(new BlobWriter('application/zip'), { level: 0 });
+  for (const e of await own.getEntries()) {
+    if (e.directory) continue;
+    const photo = e.filename.startsWith('photos/');
+    let body = photo ? new Blob([jpeg]) : await e.getData(new BlobWriter());
+    if (e.filename === 'data/photos.json')
+      body = new Blob([(await body.text()).replace('image/webp', 'image/jpeg')]);
+    await out.add(e.filename.replace(photo ? '.webp' : '\0', '.jpg'), new BlobReader(body));
+  }
+  const zip = Buffer.from(await (await out.close()).arrayBuffer());
+
+  await page.locator('input[type=file][accept*=zip]').setInputFiles({
+    name: 'edited.zip',
+    mimeType: 'application/zip',
+    buffer: zip,
+  });
+  await page.getByLabel(/แทนที่ทั้งหมด/).check();
+  await page.getByRole('button', { name: 'นำเข้า', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'แทนที่', exact: true }).click();
+  await expect(page.getByText(/^นำเข้าเสร็จแล้ว/)).toBeVisible();
+
+  const stored = await page.evaluate(async () => {
+    const db: IDBDatabase = await new Promise((res) => {
+      const r = indexedDB.open('atlasscrap');
+      r.onsuccess = () => res(r.result);
+    });
+    const all = (store: string) =>
+      new Promise<Record<string, unknown>[]>((res) => {
+        const g = db.transaction(store).objectStore(store).getAll();
+        g.onsuccess = () => res(g.result);
+      });
+    const [row] = await all('photos');
+    const files = [];
+    for (const { variant, blob } of (await all('photoBlobs')) as {
+      variant: string;
+      blob: Blob;
+    }[]) {
+      const bmp = await createImageBitmap(blob, { imageOrientation: 'none' });
+      const text = new TextDecoder('latin1').decode(await blob.arrayBuffer());
+      files.push({
+        variant,
+        exif: /exif/i.test(text),
+        w: bmp.width,
+        h: bmp.height,
+        type: blob.type,
+      });
+    }
+    db.close();
+    return { row, files };
+  });
+  const { row, files } = stored;
+  expect(files.map((f) => f.exif)).toEqual([false, false]);
+  const display = files.find((f) => f.variant === 'display')!;
+  expect([display.w, display.h]).toEqual([300, 400]); // turned for good
+  expect([row.width, row.height, row.mime]).toEqual([display.w, display.h, display.type]);
 });

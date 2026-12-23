@@ -16,22 +16,21 @@ import {
 
 const U = (name: string) =>
   `00000000-0000-4000-8000-${Buffer.from(name).toString('hex').padStart(12, '0')}`;
-// minimal WebP: RIFF header + a VP8X chunk saying w x h (R4 magic bytes and header size checks)
+// minimal WebP: a VP8X chunk saying w x h, and the tag in an ALPH chunk
 const webpOf = (w: number, h: number, tag = '') => {
-  const b = new Uint8Array(30);
-  b.set([...'RIFF\0\0\0\0WEBPVP8X'].map((c) => c.charCodeAt(0)));
-  b.set(
-    [
-      (w - 1) & 255,
-      ((w - 1) >> 8) & 255,
-      (w - 1) >> 16,
-      (h - 1) & 255,
-      ((h - 1) >> 8) & 255,
-      (h - 1) >> 16,
-    ],
-    24,
-  );
-  return new Blob([b, tag], { type: 'image/webp' });
+  const chunk = (name: string, data: number[]) => [
+    ...[...name].map((c) => c.charCodeAt(0)),
+    ...[0, 8, 16, 24].map((s) => (data.length >> s) & 255),
+    ...data,
+    ...(data.length % 2 ? [0] : []),
+  ];
+  const u24 = (n: number) => [n & 255, (n >> 8) & 255, n >> 16];
+  const body = [
+    ...[...'WEBP'].map((c) => c.charCodeAt(0)),
+    ...chunk('VP8X', [0, 0, 0, 0, ...u24(w - 1), ...u24(h - 1)]),
+    ...chunk('ALPH', [...new TextEncoder().encode(tag)]),
+  ];
+  return new Blob([new Uint8Array(chunk('RIFF', body))], { type: 'image/webp' });
 };
 const webp = (tag: string) => webpOf(4, 3, tag);
 
@@ -408,6 +407,21 @@ describe('QA 1G fixes', () => {
       [`photos/thumb/${photo.id}.webp`]: webpOf(16000, 16000),
     });
     expect(await code(readBackup(z, { db: fresh() }))).toBe('unsafe');
+  });
+
+  it('a damaged photo with nothing left after cleaning is refused; sizes come from the file', async () => {
+    const a = fresh();
+    const [p1] = await seed(a);
+    const replace = async (blob: Blob) => {
+      await a.photoBlobs.put({ photoId: p1, variant: 'display', blob });
+      const b = fresh();
+      return { b, read: readBackup((await exportBackup(undefined, { db: a }))!, { db: b }) };
+    };
+    const cut = new Uint8Array(await webpOf(4, 3).arrayBuffer());
+    cut[4] = 4; // the RIFF size ends before the picture
+    expect(await code((await replace(new Blob([cut]))).read)).toBe('unsafe');
+    const { photos } = await (await replace(webpOf(40, 30))).read;
+    expect(photos.find((p) => p.id === p1)).toMatchObject({ width: 40, height: 30 });
   });
 
   it('commit refuses photos whose staged files vanished (another tab cleared staging)', async () => {

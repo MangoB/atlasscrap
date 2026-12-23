@@ -303,7 +303,7 @@
   {:else if !loaded}
     <p class="state" role="status">{t('map.loading')}</p>
   {:else}
-    <div class="stage" class:sheet={!!selected}>
+    <div class={['stage', { sheet: selected }]}>
       {#if notices.current?.welcome}<Welcome onclose={dismissWelcome} />{/if}
       <MapView
         bind:this={view}
@@ -365,7 +365,7 @@
       </div>
     {/if}
     {#if selected}
-      {@const isCountry = !entry}
+      {const isCountry = $derived(!entry)}
       <RegionPanel
         place={selected}
         own={index.own(selected.id)}
