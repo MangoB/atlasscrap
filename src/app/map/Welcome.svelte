@@ -85,7 +85,10 @@
     </li>
     <li>{t('welcome.step3')}</li>
   </ol>
-  <p class="local">{t('welcome.local')}</p>
+  <p class="local">
+    {t('welcome.local')}
+    <a href="/privacy" target="_blank">{t('settings.privacyLink')}</a>
+  </p>
   <div class="actions">
     <a class="btn" href="#/settings" onclick={onclose}>{t('welcome.restore')}</a>
     <button class="btn btn-primary" onclick={onclose}>{t('welcome.start')}</button>
@@ -181,6 +184,12 @@
   }
   .actions {
     justify-content: end;
+    /* small phones: the card scrolls, the way on stays in sight */
+    position: sticky;
+    bottom: calc(-1 * var(--space-4));
+    margin-bottom: calc(-1 * var(--space-4));
+    padding: var(--space-2) 0 var(--space-4);
+    background: var(--surface);
   }
   ol {
     margin: 0;

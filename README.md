@@ -25,13 +25,14 @@ npm run build      # production build into dist/
 ```sh
 npm run geo:build   # download sources into .cache/geo and rebuild TopoJSON
 npm run geo:verify  # check counts (Thailand 77, China 31, Japan 47), ids and Thai/English names
+node scripts/icons.mjs  # redraw public/icons after changing the mascot
 ```
 
 To add a country with subdivisions, follow [docs/ADD_COUNTRY.md](docs/ADD_COUNTRY.md).
 
 ## Deploy
 
-Hosted on Cloudflare (Workers static assets, `wrangler.jsonc`), connected to this repository with Workers Builds: every push to `main` deploys production and other branches get preview URLs. Build command `npm run build`, deploy command `npx wrangler deploy`. Security headers live in `public/_headers`.
+Hosted on Cloudflare (Workers static assets, `wrangler.jsonc`), connected to this repository with Workers Builds: every push to `main` deploys production and other branches get preview URLs. Build command `npm run build`, deploy command `npx wrangler deploy`. Security headers live in `public/_headers`. The build also writes a service worker (`scripts/sw.mjs`): the app opens offline after the first visit, and a new version waits until the user presses Update.
 
 CI (`.github/workflows/ci.yml`) runs lint, type-check, tests, geo verification and build on every pull request and push to `main`.
 

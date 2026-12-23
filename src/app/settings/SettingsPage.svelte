@@ -6,6 +6,7 @@
   import { i18n, setLocale, t } from '../../lib/i18n/index.svelte';
   import { prefs, setEra } from '../prefs.svelte';
   import BackupSection from './BackupSection.svelte';
+  import InstallSection from './InstallSection.svelte';
   import StorageSection from './StorageSection.svelte';
 
   let backup: BackupSection;
@@ -85,6 +86,7 @@
   </section>
 
   <BackupSection bind:this={backup} />
+  <InstallSection />
   <StorageSection />
 
   {#if unknown.current?.length}
@@ -115,7 +117,10 @@
 
   <section class="card sticker" aria-labelledby="about-title">
     <h2 id="about-title">{t('settings.about')}</h2>
-    <p>{t('settings.privacy')}</p>
+    <p>
+      {t('settings.privacy')}
+      <a href="/privacy" target="_blank">{t('settings.privacyLink')}</a>
+    </p>
     <ul class="credits">
       <li>
         {t('settings.creditMap')}
@@ -127,8 +132,8 @@
       <li>libheif-js (LGPL-3.0), {t('settings.creditHeic')}</li>
       <li>Noto Sans Thai (SIL OFL 1.1), Lucide icons (ISC)</li>
       <li>
-        Svelte, d3, topojson-client, Dexie, valibot, zip.js, exifr (MIT / ISC / Apache-2.0 /
-        BSD-3-Clause)
+        Svelte, d3, topojson-client, Dexie, valibot, zip.js, exifr, Workbox (MIT / ISC / Apache-2.0
+        / BSD-3-Clause)
       </li>
     </ul>
     <p><a href="/THIRD_PARTY_LICENSES.txt" target="_blank">{t('settings.licenses')}</a></p>
