@@ -4,6 +4,7 @@
   import Share2 from '@lucide/svelte/icons/share-2';
   import { onMount } from 'svelte';
   import { live } from '../../lib/db/live.svelte';
+  import { placePhotos } from '../../lib/mask/photos';
   import { db, isLive, type Photo, type RegionState, type Trip } from '../../lib/db/schema';
   import { countryEntry, loadLevel, WORLD_FILE, type Level } from '../../lib/geo/load';
   import { i18n, t, tIn, type Locale, type MessageKey } from '../../lib/i18n/index.svelte';
@@ -102,8 +103,8 @@
     if (usePhotos)
       for (const r of rows.current) {
         if (!isLive<RegionState>(r) || !r.mask || !isBeen(status(r.regionId))) continue;
-        const p = photoMeta.current?.get(r.mask.photoId);
-        if (p) masks.set(r.regionId, { photoId: p.id, pose: r.mask, w: p.width, h: p.height });
+        const list = placePhotos(r.mask, photoMeta.current);
+        if (list) masks.set(r.regionId, list);
       }
     let big: string, unit: string, rank: string, extra: string;
     if (entry) {

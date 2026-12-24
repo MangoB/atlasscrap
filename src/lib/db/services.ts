@@ -6,12 +6,14 @@ import * as v from 'valibot';
 import type { ProcessedPhoto } from '../photos/process';
 import { LIMITS_ROWS, rowSchemas } from './validate';
 import { normalizeCompanions } from '../trips';
+import { photosOf, toMask } from '../mask/photos';
 import {
   db as defaultDb,
   isLive,
   type AtlasDb,
   type Photo,
   type RegionMask,
+  type RegionRow,
   type RegionState,
   type Status,
   type Trip,
@@ -167,7 +169,7 @@ export async function deleteTrip(id: string, db: AtlasDb = defaultDb) {
 
 /**
  * Deletes one photo. If it was its trip's cover, the cover falls back to the first photo; places
- * that showed it on the map go back to their colour.
+ * that showed it on the map go back to their colour (or to the rest of their collage).
  */
 export async function deletePhoto(id: string, db: AtlasDb = defaultDb) {
   const t = now();
@@ -314,7 +316,7 @@ export async function addRegionPhoto(p: ProcessedPhoto, db: AtlasDb = defaultDb)
 }
 
 /**
- * Shows a photo inside a place's shape. Status (and autoFrom) never change; a place without a row
+ * Shows a photo, or a collage, inside a place's shape. Status (and autoFrom) never change; a place without a row
  * gets one with status 'none'. Returns the mask it replaced (undoable only if `dropped` is false:
  * a replaced photo that belonged to places only and is shown nowhere else is deleted, so ask first).
  */
@@ -326,16 +328,21 @@ export async function setMask(
   if (!isRegionId(regionId)) throw new Error(`bad region id ${regionId}`);
   const t = now();
   return db.transaction('rw', db.regions, db.photos, db.photoBlobs, async () => {
-    if (!isLive<Photo>(await db.photos.get(mask.photoId))) throw new PhotoGoneError();
+    const photos = photosOf(mask);
+    for (const p of photos)
+      if (!isLive<Photo>(await db.photos.get(p.photoId))) throw new PhotoGoneError();
     const prev = await db.regions.get(regionId);
     // explicit fields only: nothing else from the caller reaches the database
-    const m: RegionMask = {
-      photoId: mask.photoId,
-      offsetX: mask.offsetX + 0, // + 0: -0 is stored as 0
-      offsetY: mask.offsetY + 0,
-      scale: mask.scale,
-      ...(mask.rotation ? { rotation: mask.rotation } : {}),
-    };
+    const m = toMask(
+      photos.map((p) => ({
+        photoId: p.photoId,
+        offsetX: p.offsetX + 0, // + 0: -0 is stored as 0
+        offsetY: p.offsetY + 0,
+        scale: p.scale,
+        ...(p.rotation ? { rotation: p.rotation } : {}),
+      })),
+      mask.collage?.layout,
+    )!;
     const next: RegionState = isLive<RegionState>(prev)
       ? { ...prev, mask: m, updatedAt: t }
       : { regionId, parentId: parentOf(regionId), status: 'none', mask: m, updatedAt: t };
@@ -343,10 +350,7 @@ export async function setMask(
     assertValid(rowSchemas(t).region, next, 'region');
     await db.regions.put(next);
     const before = isLive<RegionState>(prev) ? prev.mask : undefined;
-    const dropped =
-      !!before &&
-      before.photoId !== m.photoId &&
-      (await dropUnusedPlacePhotos(db, [before.photoId], t)) > 0;
+    const dropped = !!before && (await dropUnusedPlacePhotos(db, idsOf(before), t)) > 0;
     return { before, dropped };
   });
 }
@@ -371,30 +375,36 @@ export async function clearMask(
     const next: RegionState = { ...row, updatedAt: t };
     delete next.mask;
     await db.regions.put(next);
-    await dropUnusedPlacePhotos(db, [row.mask.photoId], t);
+    await dropUnusedPlacePhotos(db, idsOf(row.mask), t);
     return row.mask;
   });
 }
+
+const idsOf = (mask: RegionMask) => [...new Set(photosOf(mask).map((p) => p.photoId))];
+const showsAny = (r: RegionRow, ids: ReadonlySet<string>) =>
+  isLive<RegionState>(r) && !!r.mask && photosOf(r.mask).some((p) => ids.has(p.photoId));
 
 /** How many places show one of these photos (for the delete-trip question). */
 export async function countMasksOf(photoIds: readonly string[], db: AtlasDb = defaultDb) {
   const ids = new Set(photoIds);
   // shortcut: full scan of regions (≤ 5,000 rows); add an index on mask.photoId if it gets slow
-  return db.regions
-    .filter((r) => isLive<RegionState>(r) && !!r.mask && ids.has(r.mask.photoId))
-    .count();
+  return db.regions.filter((r) => showsAny(r, ids)).count();
 }
 
 async function clearMasksOf(db: AtlasDb, photoIds: readonly string[], t: number) {
   if (!photoIds.length) return;
   const ids = new Set(photoIds);
-  const rows = (await db.regions
-    .filter((r) => isLive<RegionState>(r) && !!r.mask && ids.has(r.mask.photoId))
-    .toArray()) as RegionState[];
+  const rows = (await db.regions.filter((r) => showsAny(r, ids)).toArray()) as RegionState[];
   await db.regions.bulkPut(
     rows.map((r) => {
       const next: RegionState = { ...r, updatedAt: t };
-      delete next.mask;
+      // the other photos of a collage stay and move up
+      const mask = toMask(
+        photosOf(r.mask!).filter((p) => !ids.has(p.photoId)),
+        r.mask!.collage?.layout,
+      );
+      if (mask) next.mask = mask;
+      else delete next.mask;
       return next;
     }),
   );

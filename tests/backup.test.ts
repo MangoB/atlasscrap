@@ -3,7 +3,7 @@ import { BlobReader, BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { exportBackup, BackupLimitError } from '../src/lib/backup/export';
 import { commitBackup, ImportError, readBackup } from '../src/lib/backup/import';
-import { backupFileName } from '../src/lib/backup/format';
+import { backupFileName, SCHEMA_VERSION } from '../src/lib/backup/format';
 import { openDb, type AtlasDb, type Photo } from '../src/lib/db/schema';
 import {
   addPhoto,
@@ -165,6 +165,35 @@ describe('backup round trip (AC-B1, AC-B3)', () => {
     expect((await b.photos.get(place)) as Photo).not.toHaveProperty('tripId');
   });
 
+  it('a collage comes back as it was; a version 1 backup with one photo per place still imports', async () => {
+    const a = fresh();
+    const [p1, p2] = await seed(a);
+    const one = { photoId: p1, offsetX: 0, offsetY: 0, scale: 1 };
+    const both = {
+      ...one,
+      collage: { layout: 'rows' as const, more: [{ ...one, photoId: p2, rotation: 15 }] },
+    };
+    await setMask('TH-50', both, a);
+    const b = fresh();
+    await commitBackup(
+      await readBackup((await exportBackup(undefined, { db: a }))!, { db: b }),
+      'replace',
+      b,
+    );
+    expect(await b.regions.get('TH-50')).toMatchObject({ mask: both });
+
+    const old = {
+      'manifest.json': manifest({ schemaVersion: 1 }),
+      ...empty,
+      'data/regions.json': JSON.stringify([
+        { regionId: 'TH-50', parentId: 'THA', status: 'visited', mask: one, updatedAt: 1 },
+      ]),
+    };
+    expect((await readBackup(await zipOf(old), { db: fresh() })).regions[0]).toMatchObject({
+      mask: one,
+    });
+  });
+
   it('merge: the newer place row wins with its photo; a photo the other side lacks is accepted', async () => {
     const a = fresh();
     const b = fresh();
@@ -233,9 +262,15 @@ describe('import refuses bad files (AC-B2, R2, R2b, R3, R4)', () => {
     ).toBe('wrong-app');
     expect(
       await code(
-        readBackup(await zipOf({ 'manifest.json': manifest({ schemaVersion: 2 }), ...empty }), {
-          db: db(),
-        }),
+        readBackup(
+          await zipOf({
+            'manifest.json': manifest({ schemaVersion: SCHEMA_VERSION + 1 }),
+            ...empty,
+          }),
+          {
+            db: db(),
+          },
+        ),
       ),
     ).toBe('newer');
     expect(
@@ -375,7 +410,10 @@ describe('limits (AC-B1)', () => {
 
 describe('QA 1G fixes', () => {
   it('a newer backup with new manifest fields is "newer"; duplicate keys are invalid', async () => {
-    const z = await zipOf({ 'manifest.json': manifest({ schemaVersion: 2, extra: 1 }), ...empty });
+    const z = await zipOf({
+      'manifest.json': manifest({ schemaVersion: SCHEMA_VERSION + 1, extra: 1 }),
+      ...empty,
+    });
     expect(await code(readBackup(z, { db: fresh() }))).toBe('newer');
     const trip = { id: U('t1'), updatedAt: 1, deleted: true };
     const dup = await zipOf({

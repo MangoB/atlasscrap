@@ -337,3 +337,119 @@ test('on a phone held sideways the photo stays visible in the editor', async ({ 
   await expect(stage).toBeVisible();
   expect((await stage.boundingBox())!.height).toBeGreaterThanOrEqual(200);
 });
+
+test('a collage: add photos, choose a layout, move one, take one out, remove with undo', async ({
+  page,
+}) => {
+  await page.goto('/#/trip/new?regions=TH-50');
+  await page.getByLabel('ปี (ค.ศ.)').first().fill('2019');
+  await expect(page.getByText('บันทึกแล้ว')).toBeVisible();
+  await page
+    .locator('input[type=file]')
+    .setInputFiles([FIX + 'gps-rotated.jpg', FIX + 'plain.png']);
+  await expect(page.locator('.grid > li')).toHaveCount(2, { timeout: 30_000 });
+  await page.goto('/#/map/THA?r=TH-50');
+  const panel = page.getByRole('complementary');
+  await panel.getByRole('button', { name: 'เลือกรูป' }).click();
+  const dlg = page.locator('dialog.mask-dialog');
+  await dlg.getByRole('button', { name: /รูปที่ 1 จาก/ }).click();
+  await dlg.getByRole('button', { name: 'เพิ่มรูป' }).click();
+  await dlg.getByRole('button', { name: /รูปที่ 2 จาก/ }).click();
+  await dlg.getByRole('button', { name: 'เพิ่มรูป' }).click();
+  await dlg.locator('input[type=file]').setInputFiles(FIX + 'plain.png'); // the same file: reused
+  const pics = dlg.getByRole('list', { name: 'รูปในพื้นที่นี้' }).getByRole('button');
+  await expect(pics).toHaveCount(3, { timeout: 30_000 });
+  await expect(pics.nth(2)).toHaveAttribute('aria-pressed', 'true');
+  await dlg.getByRole('button', { name: 'แบ่งบนล่าง' }).click();
+  expect(await serious(page)).toEqual([]);
+
+  // only the active photo moves; a click on another piece makes that one active
+  await dlg.getByRole('slider', { name: 'ซูม' }).fill('300');
+  await dlg.getByRole('slider', { name: 'หมุนรูป' }).fill('20');
+  await pics.nth(0).click();
+  await expect(dlg.getByRole('slider', { name: 'ซูม' })).toHaveValue('100');
+  await pics.nth(2).click(); // zoomed: its faded overlay now lies over the other pieces
+  const middle = (await dlg
+    .locator('.stage g[clip-path]')
+    .nth(0)
+    .evaluate((el) => {
+      const g = el as SVGGElement;
+      const p = g.ownerSVGElement!.querySelector(
+        `${g.getAttribute('clip-path')!.slice(4, -1)} path`,
+      )!;
+      const b = (p as SVGPathElement).getBBox();
+      const m = new DOMPoint(b.x + b.width / 2, b.y + b.height / 2);
+      const s = m.matrixTransform(g.getScreenCTM()!);
+      return [s.x, s.y];
+    })) as [number, number];
+  await page.mouse.click(...middle);
+  await expect(pics.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await page.screenshot({ path: 'test-results/collage-editor.png' });
+  await dlg.getByRole('button', { name: 'บันทึก', exact: true }).click();
+  await expect(dlg).toBeHidden();
+  await expect(page.locator('.masks image')).toHaveCount(3);
+  const saved = (await maskOf(page, 'TH-50')) as {
+    scale: number;
+    collage: { layout: string; more: { scale: number; rotation?: number }[] };
+  };
+  expect(saved.scale).toBe(1);
+  expect(saved.collage.layout).toBe('rows');
+  expect(saved.collage.more.map((m) => m.rotation)).toEqual([undefined, 20]);
+  expect(saved.collage.more[1].scale).toBeCloseTo(3);
+
+  // a photo deleted in another tab leaves the editor; the others stay as they are
+  await panel.getByRole('button', { name: 'ปรับตำแหน่ง' }).click();
+  await expect(pics).toHaveCount(3);
+  await page.evaluate(
+    (id) =>
+      new Promise((res) => {
+        const r = indexedDB.open('atlasscrap');
+        r.onsuccess = () => {
+          const tx = r.result.transaction('photos', 'readwrite');
+          const store = tx.objectStore('photos');
+          store.get(id).onsuccess = (e) => {
+            const row = (e.target as IDBRequest).result;
+            store.put({ id, updatedAt: Date.now(), deleted: true });
+            tx.oncomplete = () => {
+              r.result.close();
+              (window as unknown as { row: unknown }).row = row;
+              res(null);
+            };
+          };
+        };
+      }),
+    (saved as unknown as { photoId: string }).photoId,
+  );
+  await dlg.getByRole('button', { name: 'บันทึก', exact: true }).click();
+  await expect(dlg.getByRole('alert')).toContainText('มีรูปถูกลบไปแล้ว');
+  await expect(pics).toHaveCount(2);
+  await dlg.getByRole('button', { name: 'ยกเลิก' }).click();
+  await page.evaluate(
+    () =>
+      new Promise((res) => {
+        const r = indexedDB.open('atlasscrap');
+        r.onsuccess = () => {
+          const tx = r.result.transaction('photos', 'readwrite');
+          tx.objectStore('photos').put((window as unknown as { row: unknown }).row);
+          tx.oncomplete = () => res(r.result.close());
+        };
+      }),
+  );
+
+  // take the first one out, then remove all with undo
+  await panel.getByRole('button', { name: 'ปรับตำแหน่ง' }).click();
+  await dlg.getByRole('button', { name: 'เอารูปที่ 1 ออก' }).click();
+  await expect(pics).toHaveCount(2);
+  await dlg.getByRole('button', { name: 'บันทึก', exact: true }).click();
+  await expect(page.locator('.masks image')).toHaveCount(2);
+  const two = await maskOf(page, 'TH-50');
+  await panel.getByRole('button', { name: 'เอารูปออก' }).click();
+  await expect(page.locator('.masks image')).toHaveCount(0);
+  await page
+    .locator('.toast')
+    .filter({ hasText: 'เอารูปออกจาก' })
+    .getByRole('button', { name: 'เลิกทำ' })
+    .click();
+  await expect(page.locator('.masks image')).toHaveCount(2);
+  expect(await maskOf(page, 'TH-50')).toEqual(two);
+});

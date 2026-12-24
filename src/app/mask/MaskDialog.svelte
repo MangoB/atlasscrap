@@ -1,13 +1,25 @@
 <script lang="ts">
-  // Choose a photo for a place (its trips' photos, or a new upload) and position it inside the
-  // place's shape (AC-K2–K7). Nothing is written until Save; a cancelled upload is deleted again.
+  // Choose photos for a place (its trips' photos, or a new upload) and position them inside the
+  // place's shape, up to four as a collage (AC-K2–K7). Nothing is written until Save; a cancelled upload is deleted again.
   import { select } from 'd3-selection';
   import { zoom, zoomIdentity, type ZoomBehavior } from 'd3-zoom';
+  import Columns from '@lucide/svelte/icons/columns-2';
+  import Grid from '@lucide/svelte/icons/layout-grid';
+  import Plus from '@lucide/svelte/icons/plus';
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import RotateCw from '@lucide/svelte/icons/rotate-cw';
+  import Rows from '@lucide/svelte/icons/rows-2';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
   import Upload from '@lucide/svelte/icons/upload';
   import { onDestroy, untrack } from 'svelte';
-  import { db, isLive, type Photo, type RegionMask, type Trip } from '../../lib/db/schema';
+  import {
+    db,
+    isLive,
+    type CollageLayout,
+    type Photo,
+    type RegionMask,
+    type Trip,
+  } from '../../lib/db/schema';
   import { live } from '../../lib/db/live.svelte';
   import {
     addRegionPhoto,
@@ -31,6 +43,8 @@
     zoomFromPose,
     type MaskPose,
   } from '../../lib/mask/math';
+  import { pieces, wider, type Piece } from '../../lib/mask/collage';
+  import { MAX_PHOTOS, photosOf, toMask } from '../../lib/mask/photos';
   import { fitShape } from '../../lib/mask/shape';
   import { createPhotoQueue } from '../../lib/photos/queue';
   import { compareTrips, defaultTitle } from '../../lib/trips';
@@ -44,7 +58,7 @@
     feature: RegionFeature;
     entry: CountryEntry | undefined; // the level's projection (undefined = world)
     current: RegionMask | undefined;
-    start: 'pick' | 'edit';
+    start: 'pick' | 'add' | 'edit'; // pick: replace the only photo (or choose the first)
     onclose: () => void;
   }
   let { regionId, place, feature, entry, current, start, onclose }: Props = $props();
@@ -59,12 +73,31 @@
     (shape.b[0][1] + shape.b[1][1]) / 2,
   ]);
 
+  const LAYOUTS = [
+    ['cols', Columns],
+    ['rows', Rows],
+    ['grid', Grid],
+  ] as const;
+
   let dialog: HTMLDialogElement;
   // svelte-ignore state_referenced_locally (the dialog opens on one step; later steps are user moves)
-  let step = $state<'pick' | 'edit' | 'confirm'>(start);
-  let chosen = $state<Photo | null>(null);
-  let pose = $state<MaskPose>({ ...RESET });
-  let uploaded: string | null = null; // a place photo uploaded in this dialog
+  let step = $state<'pick' | 'edit' | 'confirm'>(start === 'edit' ? 'edit' : 'pick');
+  // the photos in the shape; the active one is moved, zoomed and turned
+  let items = $state.raw<{ photo: Photo; pose: MaskPose }[]>([]);
+  let active = $state(0);
+  // svelte-ignore state_referenced_locally (as above)
+  let adding = $state(start === 'add'); // what a picked photo does: join, or replace the active one
+  // svelte-ignore state_referenced_locally (as above)
+  let layout = $state<CollageLayout>(current?.collage?.layout ?? 'grid');
+  const parts = $derived(
+    items.length > 1 ? pieces(shape.rings, layout, items.length) : [shape as Piece],
+  );
+  // 'grid' cuts two photos across the longer side
+  const shownLayout = $derived(
+    layout !== 'grid' || items.length > 2 ? layout : wider(shape.b) ? 'cols' : 'rows',
+  );
+  const chosen = $derived(items[active]?.photo ?? null);
+  const uploaded: string[] = []; // place photos uploaded in this dialog
   let busy = $state(false);
   let message = $state(''); // an error
   let progress = $state(''); // work in progress, not an error
@@ -86,8 +119,9 @@
     async () => {
       const ids = (trips.current ?? []).map((t) => t.id);
       const rows = ids.length ? await db.photos.where('tripId').anyOf(ids).toArray() : [];
-      const own = current ? await db.photos.get(current.photoId) : undefined; // may be a place photo
-      return [...rows, ...(own && !rows.some((r) => r.id === own.id) ? [own] : [])].filter(
+      // the place's own photos may be in no trip
+      const own = current ? await db.photos.bulkGet(photosOf(current).map((m) => m.photoId)) : [];
+      return [...new Map([...rows, ...own].map((r) => [r?.id, r])).values()].filter(
         (p): p is Photo => isLive<Photo>(p),
       );
     },
@@ -109,38 +143,63 @@
     ];
   });
 
+  const inUse = (id: string) => items.some((it) => it.photo.id === id);
+
   // once on open: a later change of `current` (another tab) must not reset unsaved edits
   $effect(() =>
     untrack(() => {
       dialog.showModal();
-      if (start === 'edit' && current) {
-        const from = current;
-        db.photos.get(from.photoId).then((p) => {
-          if (isLive<Photo>(p)) edit(p, from);
-          else step = 'pick';
-        });
-      }
+      if (current) loading = load(current);
     }),
   );
 
-  function edit(p: Photo, from?: MaskPose) {
-    chosen = p;
-    message = '';
-    pose = clampMask(shape.b, { w: p.width, h: p.height }, from ?? RESET);
-    step = 'edit';
-    toStage();
+  let loading: Promise<void> | undefined; // the photos already there
+  async function load(from: RegionMask) {
+    const list = photosOf(from);
+    const found = await db.photos.bulkGet(list.map((m) => m.photoId));
+    items = list.flatMap((pose, i) => {
+      const photo = found[i];
+      return isLive<Photo>(photo) ? [{ photo, pose }] : []; // a missing photo leaves the collage
+    });
+    if (!items.length) {
+      adding = false;
+      step = 'pick';
+    } else if (step === 'edit') toStage();
   }
   // the button that led here is gone: start on the stage (AC-K6)
   const toStage = () => requestAnimationFrame(() => stage?.focus());
-  function back() {
+
+  /** A photo was picked: it joins the others or takes the active one's place. */
+  async function pick(photo: Photo) {
+    await loading;
+    message = '';
+    const at = adding ? items.length : active;
+    if (items[at]?.photo.id !== photo.id)
+      items = [...items.slice(0, at), { photo, pose: { ...RESET } }, ...items.slice(at + 1)];
+    active = at;
+    adding = false;
+    step = 'edit';
+    toStage();
+  }
+  function choose(add: boolean) {
+    adding = add;
     step = 'pick';
-    const id = chosen?.id;
+    const id = add ? '' : chosen?.id;
     requestAnimationFrame(() =>
       (
         dialog.querySelector<HTMLElement>(`button[data-photo="${id}"]`) ??
         dialog.querySelector<HTMLElement>('.upload input')
       )?.focus(),
     );
+  }
+  function activate(i: number) {
+    active = i;
+    syncZoom();
+  }
+  function takeOut() {
+    items = items.filter((_, i) => i !== active);
+    activate(Math.min(active, items.length - 1));
+    toStage();
   }
 
   // ---- upload: the same pipeline as trip photos (HEIC, size limits, EXIF stripped) ----
@@ -161,10 +220,9 @@
         return;
       }
       const id = await addRegionPhoto(r.photo);
-      if (uploaded && uploaded !== id) await discardRegionPhoto(uploaded);
-      uploaded = id;
+      uploaded.push(id);
       const p = await db.photos.get(id);
-      if (isLive<Photo>(p)) edit(p);
+      if (isLive<Photo>(p)) await pick(p);
     } catch (err) {
       message = t(err instanceof PhotoLimitError ? 'photos.err.limit' : 'photos.err.save-failed');
     } finally {
@@ -177,49 +235,62 @@
   let stage: SVGSVGElement | undefined = $state();
   let z: ZoomBehavior<SVGSVGElement, unknown> | undefined;
   const aspect = $derived(chosen ? { w: chosen.width, h: chosen.height } : { w: 1, h: 1 });
+  // the active photo's piece of the shape, and its middle on the stage
+  const piece = $derived(parts[active] ?? shape);
+  const origin = $derived([
+    (piece.b[0][0] + piece.b[1][0]) / 2 - centre[0],
+    (piece.b[0][1] + piece.b[1][1]) / 2 - centre[1],
+  ] as [number, number]);
+  const pose = $derived(clampMask(piece.b, aspect, items[active]?.pose ?? RESET));
+  const setPose = (p: MaskPose) =>
+    (items = items.map((it, i) => (i === active ? { ...it, pose: p } : it)));
   const toTransform = (p: MaskPose) => {
-    const v = zoomFromPose(p, shape.b);
-    return zoomIdentity.translate(v.x, v.y).scale(v.k);
+    const v = zoomFromPose(p, piece.b);
+    return zoomIdentity.translate(v.x + origin[0], v.y + origin[1]).scale(v.k);
   };
   // zooming and dragging keep the rotation
   const posed = (tr: { k: number; x: number; y: number }) =>
-    clampMask(shape.b, aspect, { ...poseFromZoom(tr, shape.b), rotation: pose.rotation });
+    clampMask(piece.b, aspect, {
+      ...poseFromZoom({ k: tr.k, x: tr.x - origin[0], y: tr.y - origin[1] }, piece.b),
+      rotation: pose.rotation,
+    });
+  // after another photo, piece or layout: the zoom behaviour starts from that photo's own pose
+  const syncZoom = () => by((zb, s) => zb.transform(s, toTransform(pose)));
   // set up once per stage: reading pose here would re-run it on every zoom event
   const zoomable = (el: SVGSVGElement) => untrack(() => setupZoom(el));
   function setupZoom(el: SVGSVGElement) {
     z = zoom<SVGSVGElement, unknown>()
       .scaleExtent([1, MAX_SCALE])
       .constrain((tr) => toTransform(posed(tr)))
-      .on('zoom', (e) => (pose = posed(e.transform)));
+      .on('zoom', (e) => setPose(posed(e.transform)));
     select(el).call(z).on('dblclick.zoom', null);
     z.transform(select(el), toTransform(pose));
     return () => {
       select(el).on('.zoom', null);
     };
   }
-  const rect = $derived(chosen ? maskRect(shape.b, aspect, pose) : null);
   const rotation = $derived(pose.rotation ?? 0);
   const by = (fn: (zb: ZoomBehavior<SVGSVGElement, unknown>, s: ReturnType<typeof sel>) => void) =>
     z && stage && fn(z, sel(stage));
   const sel = (el: SVGSVGElement) => select(el);
   function nudge(dx: number, dy: number) {
-    const next = clampMask(shape.b, aspect, {
+    const next = clampMask(piece.b, aspect, {
       ...pose,
       offsetX: pose.offsetX + dx,
       offsetY: pose.offsetY + dy,
     });
     by((zb, s) => zb.transform(s, toTransform(next)));
   }
-  const zoomBy = (f: number) => by((zb, s) => zb.scaleBy(s, f, [0, 0]));
-  const zoomTo = (k: number) => by((zb, s) => zb.scaleTo(s, k, [0, 0]));
+  const zoomBy = (f: number) => by((zb, s) => zb.scaleBy(s, f, origin));
+  const zoomTo = (k: number) => by((zb, s) => zb.scaleTo(s, k, origin));
   function rotateTo(deg: number) {
-    pose = clampMask(shape.b, aspect, { ...pose, rotation: deg });
-    by((zb, s) => zb.transform(s, toTransform(pose)));
+    setPose(clampMask(piece.b, aspect, { ...pose, rotation: deg }));
+    syncZoom();
   }
   const rotateBy = (deg: number) => rotateTo(turn(pose.rotation, deg));
   function reset() {
-    pose = { ...RESET };
-    by((zb, s) => zb.transform(s, zoomIdentity));
+    setPose({ ...RESET });
+    syncZoom();
   }
   function onstagekey(e: KeyboardEvent) {
     const step = e.shiftKey ? 0.1 : 0.02;
@@ -240,35 +311,56 @@
   }
 
   async function save(confirmed = false) {
-    if (!chosen) return;
-    // replacing a photo that belongs to no trip deletes it: ask first (AC-K8)
-    if (!confirmed && current && current.photoId !== chosen.id) {
-      const old = await db.photos.get(current.photoId);
-      if (isLive<Photo>(old) && !old.tripId) {
+    // a photo that belongs to no trip is deleted once it leaves the place: ask first (AC-K8)
+    if (!confirmed && current) {
+      const gone = photosOf(current).filter((m) => !items.some((it) => it.photo.id === m.photoId));
+      const old = await db.photos.bulkGet(gone.map((m) => m.photoId));
+      if (old.some((p) => isLive<Photo>(p) && !p.tripId)) {
         step = 'confirm';
         return;
       }
     }
     busy = true;
     try {
-      const p = clampMask(shape.b, aspect, pose);
-      await setMask(regionId, { photoId: chosen.id, ...p });
+      const list = items.map(({ photo, pose }, i) => ({
+        photoId: photo.id,
+        ...clampMask(parts[i].b, { w: photo.width, h: photo.height }, pose),
+      }));
+      const mask = toMask(list, layout);
+      if (!mask) return;
+      await setMask(regionId, mask);
       ensurePersisted();
       showToast(t('mask.saved', { place }));
       close();
     } catch (err) {
-      step = err instanceof PhotoGoneError ? 'pick' : 'edit';
-      message = t(err instanceof PhotoGoneError ? 'mask.gone' : 'mask.failed');
+      step = 'edit';
+      if (err instanceof PhotoGoneError) await dropGone();
+      message = t(
+        err instanceof PhotoGoneError
+          ? items.length
+            ? 'mask.someGone'
+            : 'mask.gone'
+          : 'mask.failed',
+      );
     } finally {
       busy = false;
     }
   }
 
+  /** Leaves out photos deleted meanwhile (another tab); the others keep their place in the editor. */
+  async function dropGone() {
+    const found = await db.photos.bulkGet(items.map((it) => it.photo.id)).catch(() => []);
+    items = items.filter((_, i) => isLive<Photo>(found[i]));
+    activate(0); // also hands its position to the zoom behaviour
+    adding = false;
+    if (items.length) toStage();
+    else step = 'pick';
+  }
+
   const close = () => dialog.close();
   function onclosed() {
     // deleted only if no mask or trip uses it, so a saved upload stays
-    if (uploaded) discardRegionPhoto(uploaded).catch(() => {});
-    uploaded = null;
+    for (const id of uploaded.splice(0)) discardRegionPhoto(id).catch(() => {});
     onclose();
   }
   onDestroy(() => queue?.dispose());
@@ -300,9 +392,10 @@
           <li class="tile">
             <button
               data-photo={p.id}
-              class={{ current: p.id === current?.photoId }}
-              aria-current={p.id === current?.photoId ? 'true' : undefined}
-              onclick={() => edit(p, p.id === current?.photoId ? current : undefined)}
+              class={{ current: inUse(p.id) }}
+              aria-current={inUse(p.id) ? 'true' : undefined}
+              disabled={busy}
+              onclick={() => pick(p)}
             >
               <img
                 alt={[
@@ -316,7 +409,7 @@
                 {@attach photoSrc(p.id, 'thumb')}
               />
             </button>
-            {#if p.id === current?.photoId}<span class="badge">{t('picker.inUse')}</span>{/if}
+            {#if inUse(p.id)}<span class="badge">{t('picker.inUse')}</span>{/if}
             {#if cover}<span class="badge cover" aria-hidden="true">★</span>{/if}
           </li>
         {/each}
@@ -327,6 +420,18 @@
     <p class="progress" role="status">{progress}</p>
     <p class="msg" role="alert">{message}</p>
     <div class="dialog-actions">
+      {#if items.length}
+        <button
+          class="btn back"
+          disabled={busy}
+          onclick={() => {
+            step = 'edit';
+            toStage();
+          }}
+        >
+          {t('picker.back')}
+        </button>
+      {/if}
       <button class="btn" onclick={close}>{t('common.cancel')}</button>
     </div>
   {:else if step === 'edit' && chosen}
@@ -352,35 +457,88 @@
       onkeydown={onstagekey}
     >
       <g transform="translate({-centre[0]} {-centre[1]})">
-        <clipPath id="{uid}-clip"><path d={shape.d} /></clipPath>
-        {#if rect}
-          {#key chosen.id}
-            <image
-              class="outside"
-              x={rect.x}
-              y={rect.y}
-              width={rect.w}
-              height={rect.h}
-              preserveAspectRatio="none"
-              transform={`rotate(${rotation} ${rect.cx} ${rect.cy})`}
-              {@attach photoSrc(chosen.id, 'display')}
-            />
-            <g clip-path="url(#{uid}-clip)">
-              <image
-                x={rect.x}
-                y={rect.y}
-                width={rect.w}
-                height={rect.h}
-                preserveAspectRatio="none"
-                transform={`rotate(${rotation} ${rect.cx} ${rect.cy})`}
-                {@attach photoSrc(chosen.id, 'display')}
-              />
+        {#each items as it, i (`${i}/${it.photo.id}`)}
+          {const id = $derived(it.photo.id)}
+          {const size = $derived({ w: it.photo.width, h: it.photo.height })}
+          {const rect = $derived(maskRect(parts[i].b, size, it.pose))}
+          {const on = $derived(i === active)}
+          <clipPath id="{uid}-clip{i}"><path d={parts[i].d} /></clipPath>
+          {#if rect}
+            {const at = $derived({
+              x: rect.x,
+              y: rect.y,
+              width: rect.w,
+              height: rect.h,
+              preserveAspectRatio: 'none',
+              transform: `rotate(${it.pose.rotation ?? 0} ${rect.cx} ${rect.cy})`,
+            })}
+            {#if on}<image class="outside" {...at} {@attach photoSrc(id, 'display')} />{/if}
+            <!-- svelte-ignore a11y_no_static_element_interactions (a shortcut: the photo row below does the same for keyboards) -->
+            <g
+              clip-path="url(#{uid}-clip{i})"
+              onpointerdown={(e) => e.isPrimary && !on && activate(i)}
+            >
+              <image {...at} {@attach photoSrc(id, 'display')} />
             </g>
-          {/key}
-        {/if}
+          {/if}
+        {/each}
         <path class="edge" d={shape.d} />
+        {#if items.length > 1}<path class="edge on" d={piece.d} />{/if}
       </g>
     </svg>
+    <div class="photos">
+      <ul aria-label={t('editor.photos')}>
+        {#each items as it, i (`${i}/${it.photo.id}`)}
+          {const id = $derived(it.photo.id)}
+          <li>
+            <button
+              class={['pic', { current: i === active }]}
+              aria-label={t('editor.photo', { n: i + 1 })}
+              aria-pressed={i === active}
+              onclick={() => activate(i)}
+            >
+              <img alt="" {@attach photoSrc(id, 'thumb')} />
+            </button>
+          </li>
+        {/each}
+      </ul>
+      {#if items.length < MAX_PHOTOS}
+        <button
+          class={['btn', { 'btn-icon': items.length > 1 }]}
+          onclick={() => choose(true)}
+          aria-label={t('mask.add')}
+          title={t('mask.add')}
+        >
+          <Plus size={16} aria-hidden="true" />{#if items.length < 2}{t('mask.add')}{/if}
+        </button>
+      {/if}
+      {#if items.length > 1}
+        <button
+          class="btn btn-icon"
+          onclick={takeOut}
+          aria-label={t('editor.takeOut', { n: active + 1 })}
+          title={t('editor.takeOut', { n: active + 1 })}
+        >
+          <Trash2 size={18} aria-hidden="true" />
+        </button>
+        <div class="layouts" role="group" aria-label={t('editor.layout')}>
+          {#each items.length > 2 ? LAYOUTS : LAYOUTS.slice(0, 2) as [id, Icon] (id)}
+            <button
+              class="btn btn-icon"
+              aria-pressed={id === shownLayout}
+              onclick={() => {
+                layout = id;
+                syncZoom();
+              }}
+              aria-label={t(`editor.layout.${id}`)}
+              title={t(`editor.layout.${id}`)}
+            >
+              <Icon size={18} aria-hidden="true" />
+            </button>
+          {/each}
+        </div>
+      {/if}
+    </div>
     <div class="zoom">
       <button
         class="btn btn-icon"
@@ -439,7 +597,7 @@
     </div>
     <p class="msg" role="alert">{message}</p>
     <div class="dialog-actions">
-      <button class="btn back" onclick={back}>{t('editor.back')}</button>
+      <button class="btn back" onclick={() => choose(false)}>{t('editor.back')}</button>
       <button class="btn" onclick={close}>{t('common.cancel')}</button>
       <button class="btn btn-primary" disabled={busy} onclick={() => save()}>
         {t('common.save')}
@@ -557,7 +715,7 @@
     width: 100%;
     aspect-ratio: 1;
     /* the controls and Save stay in view; on a phone held sideways the dialog scrolls instead */
-    max-height: max(200px, min(60dvh, 100dvh - 370px));
+    max-height: max(200px, min(60dvh, 100dvh - 426px));
     background: var(--map-water);
     border-radius: var(--radius);
     cursor: grab;
@@ -585,6 +743,7 @@
     outline: 3px solid var(--primary);
   }
   .outside {
+    pointer-events: none; /* it lies over the other pieces */
     opacity: 0.3;
   }
   .edge {
@@ -593,6 +752,51 @@
     stroke-width: 2;
     vector-effect: non-scaling-stroke;
     pointer-events: none;
+  }
+  .edge.on {
+    stroke: var(--primary);
+    stroke-width: 3;
+  }
+  .photos,
+  .photos ul,
+  .layouts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .photos {
+    margin-top: var(--space-3);
+  }
+  .layouts {
+    margin-left: auto;
+  }
+  .layouts [aria-pressed='true'] {
+    background: var(--primary);
+    color: #fff;
+  }
+  .pic {
+    display: block;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 2px solid var(--control-border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    cursor: pointer;
+    background: var(--line);
+  }
+  .pic.current {
+    border: 3px solid var(--primary);
+  }
+  .pic img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
   .zoom {
     display: flex;
@@ -654,7 +858,20 @@
     }
     /* the zoom and rotation rows stay in view above the buttons */
     .stage {
-      max-height: max(200px, 100dvh - 310px);
+      max-height: max(200px, 100dvh - 366px);
+    }
+    /* four photos, their tools and the layouts fit one row at 390px */
+    .photos,
+    .photos ul,
+    .layouts {
+      gap: var(--space-1);
+    }
+    .pic {
+      width: 36px;
+      height: 36px;
+    }
+    .photos .btn-icon {
+      width: 40px;
     }
     /* many photos: Cancel and Save stay in reach */
     .dialog-actions {

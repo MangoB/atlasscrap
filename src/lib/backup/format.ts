@@ -4,7 +4,7 @@ import type { Photo } from '../db/schema';
 
 export const BACKUP_APP = 'atlasscrap';
 /** Bumped only with a migration in import.ts (MIGRATIONS). Independent of the Dexie version. */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export const ZIP_LIMITS = {
   zipBytes: 4 * 1024 ** 3,

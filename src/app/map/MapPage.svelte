@@ -4,7 +4,8 @@
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import Mascot from '../components/Mascot.svelte';
   import TopBar from '../components/TopBar.svelte';
-  import MapView, { type MapMask } from './MapView.svelte';
+  import { photosOf, placePhotos, type PlacePhotos } from '../../lib/mask/photos';
+  import MapView from './MapView.svelte';
   import RegionPanel from './RegionPanel.svelte';
   import RegionSearch from './RegionSearch.svelte';
   import Legend, { markedByUser } from './Legend.svelte';
@@ -106,7 +107,7 @@
     () => null,
     async () => {
       const ids = (await db.regions.toArray()).flatMap((r) =>
-        isLive<RegionState>(r) && r.mask ? [r.mask.photoId] : [],
+        isLive<RegionState>(r) && r.mask ? photosOf(r.mask).map((p) => p.photoId) : [],
       );
       const photos = await db.photos.bulkGet([...new Set(ids)]);
       return new Map(photos.filter((p): p is Photo => isLive<Photo>(p)).map((p) => [p.id, p]));
@@ -114,12 +115,13 @@
   );
   const masks = $derived.by(() => {
     // eslint-disable-next-line svelte/prefer-svelte-reactivity -- built fresh on each derive, never mutated after
-    const out = new Map<string, MapMask>();
+    const out = new Map<string, PlacePhotos>();
     for (const r of rows.current ?? []) {
       if (!isLive<RegionState>(r) || !r.mask) continue;
       if (!isBeen(shown.effective(r.regionId))) continue; // kept, but shown only once been there
-      const p = maskPhotos.current?.get(r.mask.photoId);
-      if (p) out.set(r.regionId, { ...r.mask, w: p.width, h: p.height }); // a missing photo shows colour
+      // missing photos are left out; with none left the place shows its colour
+      const list = placePhotos(r.mask, maskPhotos.current);
+      if (list) out.set(r.regionId, list);
     }
     return out;
   });

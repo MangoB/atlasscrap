@@ -24,20 +24,11 @@
   } from '../../lib/geo/load';
   import { i18n, t } from '../../lib/i18n/index.svelte';
   import type { MapDisplay } from '../../lib/db/services';
+  import { pieces, ringsOf, type Piece } from '../../lib/mask/collage';
+  import type { PlacePhotos } from '../../lib/mask/photos';
   import { maskRect, type Bounds, type MaskRect } from '../../lib/mask/math';
   import { photoSrc } from '../photos/photoSrc';
   import Stamp from './Stamp.svelte';
-
-  /** A photo shown inside a place's shape (Phase 2); w/h are the photo's own size. */
-  export interface MapMask {
-    photoId: string;
-    w: number;
-    h: number;
-    offsetX: number;
-    offsetY: number;
-    scale: number;
-    rotation?: number;
-  }
 
   interface Props {
     level: Level;
@@ -51,7 +42,7 @@
     ondrill?: (id: string) => void;
     onup?: () => void;
     autofocus?: boolean; // false: a new level does not pull focus from the page (e.g. the welcome card)
-    maskOf?: (id: string) => MapMask | undefined;
+    maskOf?: (id: string) => PlacePhotos | undefined;
     display?: MapDisplay;
   }
   let {
@@ -84,6 +75,17 @@
     '0': 'none',
   };
 
+  // a place's shape cut for a collage; kept, so moving a photo does not cut again
+  function cutter(rings: () => ReturnType<typeof ringsOf>) {
+    let key = '';
+    let last: Piece[] = [];
+    return (layout: PlacePhotos['layout'], n: number) => {
+      const k = `${layout}${n}`;
+      if (k !== key) [key, last] = [k, pieces(rings(), layout ?? 'grid', n)];
+      return last;
+    };
+  }
+
   // Project once per level; zoom only moves the camera <g> (no re-projection, no state per frame).
   const scene = $derived.by(() => {
     const projection = makeProjection(entry);
@@ -106,6 +108,7 @@
         id: f.properties.id,
         p: f.properties,
         d: path(f) ?? '',
+        cut: cutter(() => ringsOf(projection, main)),
         small,
         c: path.centroid(main),
         b: [
@@ -148,7 +151,12 @@
       ...box,
       path,
       label: spec.label,
-      regions: features.map((f) => ({ id: f.properties.id, d: path(f) ?? '', b: path.bounds(f) })),
+      regions: features.map((f) => ({
+        id: f.properties.id,
+        d: path(f) ?? '',
+        b: path.bounds(f) as Bounds,
+        cut: cutter(() => ringsOf(proj, f)),
+      })),
     };
   }
 
@@ -178,7 +186,16 @@
     }`;
   // "photos" mode: places without a photo are drawn as 'none' (their status is still read out)
   const fillOf = (id: string) => (display === 'photo' && !shows(id) ? 'none' : statusOf(id));
-  const rectOf = (m: MapMask, b: Bounds): MaskRect | null => maskRect(b, { w: m.w, h: m.h }, m);
+  /** What to draw for a place's photos: each with its clip shape and rectangle. */
+  type Shape = { d: string; b: Bounds; cut: ReturnType<typeof cutter> };
+  const drawn = (r: Shape, place: PlacePhotos | undefined) => {
+    if (!place) return [];
+    const parts = place.photos.length > 1 ? r.cut(place.layout, place.photos.length) : [r];
+    return place.photos.flatMap((m, i) => {
+      const rect = maskRect(parts[i].b, m, m);
+      return rect ? [{ m, i, rect, d: parts[i].d }] : [];
+    });
+  };
 
   // text is derived, so it follows status and language changes while the tip is open
   let tip = $state<{ id: string; x: number; y: number } | null>(null);
@@ -251,7 +268,7 @@
   // ---- sharper photos when zoomed in (AC-K14): the 512px thumb is swapped for the display image
   // for the few photos shown much larger than it, once a zoom ends (never mid-gesture)
   const MAX_SHARP = 12;
-  const sharp = new SvelteSet<string>();
+  const sharp = new SvelteSet<string>(); // `${regionId}/${photo index}`
   let sharpTimer: ReturnType<typeof setTimeout> | undefined;
   function sharpen() {
     if (!svg || display === 'color') return sharp.clear();
@@ -260,16 +277,17 @@
     const dpr = devicePixelRatio || 1;
     const want = scene.regions
       .flatMap((r) => {
-        const m = maskOf(r.id);
-        const rect = m && rectOf(m, r.b);
-        if (!m || !rect) return [];
         const [[x0, y0], [x1, y1]] = r.b;
         const onScreen =
           x1 * k + tx > 0 && x0 * k + tx < WIDTH && y1 * k + ty > 0 && y0 * k + ty < scene.height;
-        const thumbW = m.w >= m.h ? THUMB_EDGE : (THUMB_EDGE * m.w) / m.h;
-        const ratio = (rect.w * k * s * dpr) / thumbW;
-        // hysteresis: up above 1.5x, back down below 1x
-        return onScreen && ratio > (sharp.has(r.id) ? 1 : 1.5) ? [{ id: r.id, ratio }] : [];
+        if (!onScreen) return [];
+        return drawn(r, maskOf(r.id)).flatMap(({ m, i, rect }) => {
+          const id = `${r.id}/${i}`;
+          const thumbW = m.w >= m.h ? THUMB_EDGE : (THUMB_EDGE * m.w) / m.h;
+          const ratio = (rect.w * k * s * dpr) / thumbW;
+          // hysteresis: up above 1.5x, back down below 1x
+          return ratio > (sharp.has(id) ? 1 : 1.5) ? [{ id, ratio }] : [];
+        });
       })
       .toSorted((a, b) => b.ratio - a.ratio)
       .slice(0, MAX_SHARP)
@@ -649,11 +667,9 @@
       {#if display !== 'color'}
         <g class="masks" aria-hidden="true">
           {#each scene.regions as r, i (r.id)}
-            {const m = $derived(maskOf(r.id))}
-            {const rect = $derived(m && rectOf(m, r.b))}
-            {#if m && rect}
-              {@render masked(`${uid}-m${i}`, r.d, m, rect, sharp.has(r.id))}
-            {/if}
+            {#each drawn(r, maskOf(r.id)) as q (q.i)}
+              {@render masked(`${uid}-m${i}-${q.i}`, q.d, q.m, q.rect, sharp.has(`${r.id}/${q.i}`))}
+            {/each}
           {/each}
         </g>
       {/if}
@@ -700,11 +716,9 @@
           {#if display !== 'color'}
             <g class="masks">
               {#each inset.regions as r, i (r.id)}
-                {const m = $derived(maskOf(r.id))}
-                {const rect = $derived(m && rectOf(m, r.b))}
-                {#if m && rect}
-                  {@render masked(`${uid}-i${i}`, r.d, m, rect, false)}
-                {/if}
+                {#each drawn(r, maskOf(r.id)) as q (q.i)}
+                  {@render masked(`${uid}-i${i}-${q.i}`, q.d, q.m, q.rect, false)}
+                {/each}
               {/each}
             </g>
             {#each inset.regions as r (r.id)}
@@ -725,7 +739,13 @@
       {/each}
     </g>
   </svg>
-  {#snippet masked(id: string, d: string, m: MapMask, rect: MaskRect, hi: boolean)}
+  {#snippet masked(
+    id: string,
+    d: string,
+    m: PlacePhotos['photos'][number],
+    rect: MaskRect,
+    hi: boolean,
+  )}
     <clipPath {id}><path {d} /></clipPath>
     <!-- the clip is on the group, so a rotation turns the photo, not the shape -->
     <g clip-path="url(#{id})">

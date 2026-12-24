@@ -182,3 +182,47 @@ describe('photos on the map (AC-K3, K7–K9)', () => {
     expect(await row('TH-50')).toMatchObject({ status: 'none', mask: { photoId: p } });
   });
 });
+
+describe('collage (Phase 5)', () => {
+  const more = (...ids: string[]) => ({
+    layout: 'grid' as const,
+    more: ids.map((photoId) => ({ photoId, ...pose })),
+  });
+  const placePhoto = (c: string) => addRegionPhoto(processed(c.repeat(64)), db);
+
+  it('deleting a photo keeps the rest, which move up; the last one clears the place', async () => {
+    const [a, b, c] = [await placePhoto('a'), await placePhoto('b'), await placePhoto('c')];
+    await setMask('JPN', { photoId: a, ...pose, collage: more(b, c) }, db);
+    expect(await countMasksOf([c], db)).toBe(1);
+    tick();
+    await deletePhoto(a, db);
+    expect((await row('JPN'))?.mask).toEqual({ photoId: b, ...pose, collage: more(c) });
+    await deletePhoto(c, db);
+    expect((await row('JPN'))?.mask).toEqual({ photoId: b, ...pose });
+    await deletePhoto(b, db);
+    expect((await row('JPN'))?.mask).toBeUndefined();
+  });
+
+  it('a place photo is deleted once it leaves the collage, unless shown elsewhere', async () => {
+    const [a, b, c] = [await placePhoto('a'), await placePhoto('b'), await placePhoto('c')];
+    await setMask('JPN', { photoId: a, ...pose, collage: more(b, c) }, db);
+    await setMask('FRA', { photoId: c, ...pose }, db);
+    const { before, dropped } = await setMask('JPN', { photoId: b, ...pose }, db);
+    expect(before?.collage?.more).toHaveLength(2);
+    expect(dropped).toBe(true);
+    expect([await live(a), await live(b), await live(c)]).toEqual([false, true, true]);
+    await clearMask('JPN', db);
+    expect(await live(b)).toBe(false);
+  });
+
+  it('refuses a missing photo and more than four, and writes nothing', async () => {
+    const a = await placePhoto('a');
+    await expect(
+      setMask('JPN', { photoId: a, ...pose, collage: more(U('gone')) }, db),
+    ).rejects.toThrow(PhotoGoneError);
+    await expect(
+      setMask('JPN', { photoId: a, ...pose, collage: more(a, a, a, a) }, db),
+    ).rejects.toThrow('invalid region');
+    expect(await row('JPN')).toBeUndefined();
+  });
+});
