@@ -67,12 +67,18 @@ test('settings uses the width: one, two or three columns', async ({ page }) => {
     expect(new Set(lefts).size).toBe(columns);
     if (columns === 2) {
       // the two sides end at about the same height: no big empty area under one of them
-      const [left, right] = await page
-        .locator('.half')
-        .evaluateAll((halves) =>
-          halves.map((h) => h.lastElementChild!.lastElementChild!.getBoundingClientRect().bottom),
-        );
-      expect(Math.abs(left - right)).toBeLessThan(250);
+      await expect
+        .poll(async () => {
+          const [left, right] = await page
+            .locator('.half')
+            .evaluateAll((halves) =>
+              halves.map(
+                (h) => h.lastElementChild!.lastElementChild!.getBoundingClientRect().bottom,
+              ),
+            );
+          return Math.abs(left - right);
+        })
+        .toBeLessThan(250);
     }
   }
 });
