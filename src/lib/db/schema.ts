@@ -64,6 +64,20 @@ export interface Photo {
   updatedAt: number;
 }
 
+export type CompanionColor =
+  'pink' | 'orange' | 'yellow' | 'green' | 'mint' | 'blue' | 'purple' | 'gray';
+
+/**
+ * How a companion looks (Phase 5). Trips keep plain names; the key is companionKey(name). It lives as
+ * long as a trip names them (pruneCompanions), so there are no tombstones.
+ */
+export interface Companion {
+  key: string;
+  color: CompanionColor;
+  avatar?: string; // small data URL, made and checked in lib/photos/avatar.ts
+  updatedAt: number;
+}
+
 export type RegionRow = RegionState | Tombstone<'regionId'>;
 export type TripRow = Trip | Tombstone<'id'>;
 export type PhotoRow = Photo | Tombstone<'id'>;
@@ -91,11 +105,12 @@ export type AtlasDb = Dexie & {
   trips: Table<TripRow, string>;
   photos: Table<PhotoRow, string>;
   photoBlobs: Table<PhotoBlob, [string, Variant]>;
+  companions: Table<Companion, string>;
   settings: EntityTable<Setting, 'key'>;
   importStaging: Table<PhotoBlob, [string, Variant]>;
 };
 
-/** Version 1 is frozen once released: later changes add db.version(2) with an upgrade. */
+/** Released versions are frozen: a later change adds the next db.version(n). */
 export function openDb(name = 'atlasscrap'): AtlasDb {
   const db = new Dexie(name) as AtlasDb;
   db.version(1).stores({
@@ -106,6 +121,7 @@ export function openDb(name = 'atlasscrap'): AtlasDb {
     settings: 'key',
     importStaging: '[photoId+variant]',
   });
+  db.version(2).stores({ companions: 'key, updatedAt' }); // Phase 5: a new, empty table
   return db;
 }
 

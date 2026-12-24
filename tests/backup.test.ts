@@ -10,28 +10,14 @@ import {
   addRegionPhoto,
   deletePhoto,
   saveTrip,
+  setCompanion,
   setMask,
   setRegionStatus,
 } from '../src/lib/db/services';
+import { webpOf } from './webp';
 
 const U = (name: string) =>
   `00000000-0000-4000-8000-${Buffer.from(name).toString('hex').padStart(12, '0')}`;
-// minimal WebP: a VP8X chunk saying w x h, and the tag in an ALPH chunk
-const webpOf = (w: number, h: number, tag = '') => {
-  const chunk = (name: string, data: number[]) => [
-    ...[...name].map((c) => c.charCodeAt(0)),
-    ...[0, 8, 16, 24].map((s) => (data.length >> s) & 255),
-    ...data,
-    ...(data.length % 2 ? [0] : []),
-  ];
-  const u24 = (n: number) => [n & 255, (n >> 8) & 255, n >> 16];
-  const body = [
-    ...[...'WEBP'].map((c) => c.charCodeAt(0)),
-    ...chunk('VP8X', [0, 0, 0, 0, ...u24(w - 1), ...u24(h - 1)]),
-    ...chunk('ALPH', [...new TextEncoder().encode(tag)]),
-  ];
-  return new Blob([new Uint8Array(chunk('RIFF', body))], { type: 'image/webp' });
-};
 const webp = (tag: string) => webpOf(4, 3, tag);
 
 let n = 0;
@@ -89,6 +75,7 @@ const dump = async (db: AtlasDb) => ({
   regions: await db.regions.toArray(),
   trips: await db.trips.toArray(),
   photos: await db.photos.toArray(),
+  companions: await db.companions.toArray(),
   blobs: await Promise.all(
     (await db.photoBlobs.toArray()).map(async (b) => [b.photoId, b.variant, await b.blob.text()]),
   ),
@@ -192,6 +179,48 @@ describe('backup round trip (AC-B1, AC-B3)', () => {
     expect((await readBackup(await zipOf(old), { db: fresh() })).regions[0]).toMatchObject({
       mask: one,
     });
+  });
+
+  const face = async (w = 128, tag = '') =>
+    `data:image/webp;base64,${Buffer.from(await webpOf(w, w, tag).arrayBuffer()).toString('base64')}`;
+
+  it('how companions look comes back; replace drops others, merge takes the newer', async () => {
+    const a = fresh();
+    await seed(a);
+    await setCompanion('Mai', { color: 'mint', avatar: await face() }, a);
+    const zip = (await exportBackup(undefined, { db: a }))!;
+    const b = fresh();
+    await setCompanion('Ann', { color: 'pink' }, b);
+    await commitBackup(await readBackup(zip, { db: b }), 'replace', b);
+    expect(await dump(b)).toEqual(await dump(a));
+
+    vi.setSystemTime(Date.now() + 1000);
+    await setCompanion('Mai', { color: 'blue' }, b);
+    await setCompanion('Ann', { color: 'pink' }, b);
+    await commitBackup(await readBackup(zip, { db: b }), 'merge', b);
+    expect((await b.companions.toArray()).map((c) => [c.key, c.color, !!c.avatar])).toEqual([
+      ['ann', 'pink', false],
+      ['mai', 'blue', false],
+    ]);
+  });
+
+  it('backups from before companions had looks import; a bad companion photo does not', async () => {
+    const file = async (version: number, companions?: unknown) =>
+      zipOf({
+        'manifest.json': manifest({ schemaVersion: version }),
+        ...empty,
+        ...(companions ? { 'data/companions.json': JSON.stringify(companions) } : {}),
+      });
+    const read = async (z: Blob) => readBackup(z, { db: fresh() });
+    expect((await read(await file(1))).companions).toEqual([]);
+    expect((await read(await file(2))).companions).toEqual([]);
+    expect(await code(read(await file(3)))).toBe('invalid'); // the file is part of version 3
+    const row = { key: 'mai', color: 'mint', updatedAt: 1 };
+    expect((await read(await file(3, [row]))).companions).toEqual([row]);
+    expect(await code(read(await file(3, [{ ...row, avatar: await face(200) }])))).toBe('unsafe');
+    expect(await code(read(await file(3, [{ ...row, avatar: 'javascript:alert(1)' }])))).toBe(
+      'invalid',
+    );
   });
 
   it('merge: the newer place row wins with its photo; a photo the other side lacks is accepted', async () => {

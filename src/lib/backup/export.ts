@@ -48,14 +48,15 @@ export async function exportBackup(
 ): Promise<Blob | undefined> {
   const startedAt = Date.now(); // before the read: later edits are not in this backup
   // one read transaction: rows and photo files from the same moment (blobs are handles, not bytes)
-  const [regions, trips, photos, files] = await db.transaction(
+  const [regions, trips, photos, companions, files] = await db.transaction(
     'r',
-    [db.regions, db.trips, db.photos, db.photoBlobs],
+    [db.regions, db.trips, db.photos, db.companions, db.photoBlobs],
     () =>
       Promise.all([
         db.regions.toArray(),
         db.trips.toArray(),
         db.photos.toArray(),
+        db.companions.toArray(),
         db.photoBlobs.toArray(),
       ]),
   );
@@ -69,12 +70,16 @@ export async function exportBackup(
     throw new BackupLimitError('rows');
   // the same rules as import, so an export is always importable; "now" is at least the newest row,
   // so a device clock that went back does not block backups
-  const newest = Math.max(0, ...[regions, trips, photos].flat().map((r) => r.updatedAt));
+  const newest = Math.max(
+    0,
+    ...[regions, trips, photos, companions].flat().map((r) => r.updatedAt),
+  );
   const s = rowSchemas(Math.max(Date.now(), newest));
   for (const [schema, rows] of [
     [s.regions, regions],
     [s.trips, trips],
     [s.photos, photos],
+    [s.companions, companions],
   ] as const) {
     const r = v.safeParse(schema, rows);
     if (!r.success) throw new Error(`invalid data: ${r.issues[0].message}`);
@@ -84,10 +89,11 @@ export async function exportBackup(
     [DATA.regions]: JSON.stringify(regions),
     [DATA.trips]: JSON.stringify(trips),
     [DATA.photos]: JSON.stringify(photos),
+    [DATA.companions]: JSON.stringify(companions),
   };
   if (Object.values(json).some((t) => t.length * 3 > ZIP_LIMITS.jsonBytes))
     throw new BackupLimitError('size');
-  if (4 + live.length * 2 > ZIP_LIMITS.entries) throw new BackupLimitError('entries');
+  if (5 + live.length * 2 > ZIP_LIMITS.entries) throw new BackupLimitError('entries');
   const bytes = live.reduce((n, p) => n + p.bytes, 0);
   if (bytes > ZIP_LIMITS.zipBytes * 0.95) throw new BackupLimitError('size');
 
@@ -96,7 +102,12 @@ export async function exportBackup(
     schemaVersion: SCHEMA_VERSION,
     exportedAt: startedAt,
     appVersion: APP_VERSION,
-    counts: { regions: regions.length, trips: trips.length, photos: photos.length },
+    counts: {
+      regions: regions.length,
+      trips: trips.length,
+      photos: photos.length,
+      companions: companions.length,
+    },
   };
   const blobOut = out ? undefined : new BlobWriter('application/zip');
   const zip = new ZipWriter(out ?? blobOut!, { level: 0, signal });

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { COMPANION_COLORS } from '../src/lib/companions';
 
 // WCAG 2.2 contrast of the palette in global.css: text 4.5:1 (AA), map states and controls 3:1.
 const css = readFileSync('src/app/global.css', 'utf8');
@@ -19,6 +20,12 @@ const ratio = (a: string, b: string) => {
   const [hi, lo] = [luminance(color(a)), luminance(color(b))].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 };
+
+it.each(Object.entries(COMPANION_COLORS))(
+  'ink on the companion colour %s is at least 4.5',
+  (_, c) =>
+    expect((luminance(c) + 0.05) / (luminance(color('ink')) + 0.05)).toBeGreaterThanOrEqual(4.5),
+);
 
 describe('palette contrast', () => {
   it.each([

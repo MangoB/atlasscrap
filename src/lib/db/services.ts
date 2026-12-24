@@ -5,12 +5,14 @@ import { isRegionId, parentOf } from '../geo/regions';
 import * as v from 'valibot';
 import type { ProcessedPhoto } from '../photos/process';
 import { LIMITS_ROWS, rowSchemas } from './validate';
+import { companionKey } from '../companions';
 import { normalizeCompanions } from '../trips';
 import { photosOf, toMask } from '../mask/photos';
 import {
   db as defaultDb,
   isLive,
   type AtlasDb,
+  type Companion,
   type Photo,
   type RegionMask,
   type RegionRow,
@@ -202,6 +204,45 @@ export async function companionNames(db: AtlasDb = defaultDb): Promise<string[]>
   const names = (await db.trips.orderBy('companions').uniqueKeys()) as string[];
   // "Ann" and "ann" from different trips are one suggestion
   return [...new Map(names.map((n) => [n.toLocaleLowerCase(), n])).values()];
+}
+
+/** Sets how a companion looks everywhere they are named. */
+export async function setCompanion(
+  name: string,
+  look: Pick<Companion, 'color' | 'avatar'>,
+  db: AtlasDb = defaultDb,
+) {
+  const t = now();
+  const row: Companion = {
+    key: companionKey(name),
+    color: look.color,
+    ...(look.avatar ? { avatar: look.avatar } : {}),
+    updatedAt: t,
+  };
+  assertValid(rowSchemas(t).companion, row, 'companion');
+  await db.transaction('rw', db.companions, async () => {
+    if (
+      !(await db.companions.get(row.key)) &&
+      (await db.companions.count()) >= LIMITS_ROWS.companions
+    )
+      throw new Error('too many companions');
+    await db.companions.put(row);
+  });
+}
+
+/**
+ * Forgets the photo and colour of people no trip names any more. Run when the app starts, not on every
+ * edit: a name taken out by mistake and typed again gets its look back. A look set in the last day
+ * stays: its trip may be a new one, still open in another tab and not saved yet.
+ */
+export async function pruneCompanions(db: AtlasDb = defaultDb) {
+  await db.transaction('rw', db.companions, db.trips, async () => {
+    if (!(await db.companions.count())) return;
+    const names = (await db.trips.orderBy('companions').uniqueKeys()) as string[];
+    const named = new Set(names.map(companionKey));
+    const day = now() - 86_400_000;
+    await db.companions.filter((c) => c.updatedAt < day && !named.has(c.key)).delete();
+  });
 }
 
 // Device-only settings

@@ -4,12 +4,18 @@ import * as v from 'valibot';
 import { checkTripDates, localToday, parsePartial } from '../dates';
 import { isRegionId, parentOf } from '../geo/regions';
 import { MAX_PHOTOS } from '../mask/photos';
+import { avatarBytes, COLOR_NAMES, companionKey } from '../companions';
 import { LIMITS, normalizeCompanions } from '../trips';
 
 const DAY = 86_400_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-export const LIMITS_ROWS = { trips: 10_000, photos: 10_000, regions: 5_000 } as const;
+export const LIMITS_ROWS = {
+  trips: 10_000,
+  photos: 10_000,
+  regions: 5_000,
+  companions: 500,
+} as const;
 // Deleted rows are kept as tiny tombstones (for merging). They have their own cap, so deleting
 // never makes a backup unimportable.
 export const TOMBSTONE_LIMIT = 50_000;
@@ -140,10 +146,31 @@ export function rowSchemas(now = Date.now()) {
     updatedAt: time,
   });
 
+  const companion = v.strictObject({
+    key: v.pipe(
+      text(LIMITS.companion * 4),
+      v.check((k) => !!k && companionKey(k) === k, 'bad companion key'),
+    ),
+    color: v.picklist(COLOR_NAMES),
+    avatar: v.optional(
+      v.pipe(
+        v.string(),
+        v.check((a) => !!avatarBytes(a), 'bad avatar'),
+      ),
+    ),
+    updatedAt: time,
+  });
+
   return {
     region,
     trip,
     photo,
+    companion,
+    companions: v.pipe(
+      v.array(companion),
+      v.maxLength(LIMITS_ROWS.companions),
+      v.check((rows) => new Set(rows.map((r) => r.key)).size === rows.length, 'duplicate key'),
+    ),
     regions: table(
       region,
       tombstone('regionId', regionId),

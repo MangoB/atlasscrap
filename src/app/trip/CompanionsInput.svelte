@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Avatar from '../companions/Avatar.svelte';
+  import { editing } from '../companions/companions.svelte';
   import X from '@lucide/svelte/icons/x';
   import { t } from '../../lib/i18n/index.svelte';
   import { LIMITS, normalizeCompanions, splitCompanions } from '../../lib/trips';
@@ -47,9 +49,18 @@
     <ul aria-label={t('trip.companions')}>
       {#each value as name (name)}
         <li>
-          {name}
           <button
             type="button"
+            class="who"
+            aria-label={t('companion.edit', { name })}
+            title={t('companion.edit', { name })}
+            onclick={() => (editing.name = name)}
+          >
+            <Avatar {name} size={26} /><span>{name}</span>
+          </button>
+          <button
+            type="button"
+            class="x"
             aria-label={t('trip.removeCompanion', { name })}
             onclick={() => {
               onchange(value.filter((v) => v !== name));
@@ -105,12 +116,30 @@
     display: inline-flex;
     align-items: center;
     gap: 2px;
-    padding: 0 var(--space-1) 0 var(--space-3);
+    padding: 0 var(--space-1) 0 2px;
+    max-width: 100%;
     background: var(--chip-lived);
     border: 1.5px solid var(--ink);
     border-radius: var(--radius-pill);
   }
-  li button {
+  .who {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-width: 0;
+    min-height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: none;
+    cursor: pointer;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .who:hover {
+    text-decoration: underline;
+  }
+  .x {
     display: inline-grid;
     place-items: center;
     width: 24px;

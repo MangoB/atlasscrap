@@ -4,6 +4,7 @@
   import { i18n, placeName, t } from '../../lib/i18n/index.svelte';
   import { groupByYear } from '../../lib/stats/filter';
   import { defaultTitle } from '../../lib/trips';
+  import Avatar from '../companions/Avatar.svelte';
   import Mascot from '../components/Mascot.svelte';
   import { photoSrc } from '../photos/photoSrc';
   import { prefs } from '../prefs.svelte';
@@ -85,7 +86,14 @@
                     {/if}
                   </span>
                   {#if tr.companions.length}
-                    <span class="with">{tr.companions.join(', ')}</span>
+                    <span class="with">
+                      <span class="faces">
+                        {#each tr.companions.slice(0, MAX_CHIPS) as name (name)}
+                          <Avatar {name} size={24} />
+                        {/each}
+                      </span>
+                      {tr.companions.join(', ')}
+                    </span>
                   {/if}
                 </span>
               </a>
@@ -144,7 +152,7 @@
   }
   .trips {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
     gap: var(--space-3);
   }
   .trip {
@@ -176,6 +184,7 @@
   }
   .body {
     display: grid;
+    overflow-wrap: anywhere;
     align-content: start;
     gap: var(--space-1);
     min-width: 0;
@@ -189,6 +198,14 @@
   .with {
     color: var(--muted);
     font-size: 0.875rem;
+  }
+  .faces {
+    display: inline-flex;
+    margin-right: var(--space-1);
+    vertical-align: middle;
+  }
+  .faces :global(.avatar + .avatar) {
+    margin-left: -6px;
   }
   .chips {
     display: flex;

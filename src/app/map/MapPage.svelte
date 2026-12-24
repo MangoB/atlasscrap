@@ -223,7 +223,7 @@
     async () => {
       const get = async (key: string) => (await db.settings.get(key))?.value as number | undefined;
       const newest = await Promise.all(
-        [db.regions, db.trips, db.photos].map(
+        [db.regions, db.trips, db.photos, db.companions].map(
           async (tb) =>
             ((await tb.orderBy('updatedAt').last()) as { updatedAt: number } | undefined)
               ?.updatedAt,
