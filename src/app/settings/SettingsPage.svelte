@@ -52,106 +52,112 @@
   <h1>{t('nav.settings')}</h1>
 
   <div class="cols">
-    <div class="col">
-      <DriveSection onrestore={(file) => backup.importFile(file)} />
-      <BackupSection bind:this={backup} />
-    </div>
-    <div class="col">
-      <section class="card sticker" aria-labelledby="general-title">
-        <h2 id="general-title">{t('settings.general')}</h2>
-        <fieldset>
-          <legend>{t('lang.label')}</legend>
-          <label>
-            <input
-              type="radio"
-              name="lang"
-              checked={i18n.locale === 'th'}
-              onchange={() => setLocale('th')}
-            /> ไทย
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="lang"
-              checked={i18n.locale === 'en'}
-              onchange={() => setLocale('en')}
-            /> English
-          </label>
-        </fieldset>
-        <fieldset>
-          <legend>{t('settings.era')}</legend>
-          <label>
-            <input
-              type="radio"
-              name="era"
-              checked={prefs.era === 'be'}
-              onchange={() => setEra('be')}
-            />
-            {t('settings.eraBe')}
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="era"
-              checked={prefs.era === 'ce'}
-              onchange={() => setEra('ce')}
-            />
-            {t('settings.eraCe')}
-          </label>
-          <p class="hint">{t('settings.eraHint')}</p>
-        </fieldset>
-      </section>
-      <InstallSection />
-      <StorageSection />
-    </div>
-    <div class="col">
-      {#if unknown.current?.length}
-        <section class="card sticker" aria-labelledby="unknown-title">
-          <h2 id="unknown-title">{t('settings.unknown')}</h2>
-          <p class="hint">{t('settings.unknownHint')}</p>
-          <ul class="ids">
-            {#each unknown.current as id (id)}<li><code>{id}</code></li>{/each}
-          </ul>
+    <div class="half">
+      <div class="col a">
+        <DriveSection onrestore={(file) => backup.importFile(file)} />
+        <BackupSection bind:this={backup} />
+      </div>
+      <div class="col b">
+        <section class="card sticker" aria-labelledby="general-title">
+          <h2 id="general-title">{t('settings.general')}</h2>
+          <fieldset>
+            <legend>{t('lang.label')}</legend>
+            <label>
+              <input
+                type="radio"
+                name="lang"
+                checked={i18n.locale === 'th'}
+                onchange={() => setLocale('th')}
+              /> ไทย
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="lang"
+                checked={i18n.locale === 'en'}
+                onchange={() => setLocale('en')}
+              /> English
+            </label>
+          </fieldset>
+          <fieldset>
+            <legend>{t('settings.era')}</legend>
+            <label>
+              <input
+                type="radio"
+                name="era"
+                checked={prefs.era === 'be'}
+                onchange={() => setEra('be')}
+              />
+              {t('settings.eraBe')}
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="era"
+                checked={prefs.era === 'ce'}
+                onchange={() => setEra('ce')}
+              />
+              {t('settings.eraCe')}
+            </label>
+            <p class="hint">{t('settings.eraHint')}</p>
+          </fieldset>
         </section>
-      {/if}
-      <section class="card sticker" aria-labelledby="danger-title">
-        <h2 id="danger-title">{t('settings.clear')}</h2>
-        <p class="hint">{t('settings.clearHint')}</p>
-        <div>
-          <button
-            type="button"
-            class="btn btn-danger"
-            disabled={clearing}
-            onclick={() => confirm.showModal()}
-          >
-            {t('settings.clearButton')}
-          </button>
-        </div>
-        {#if clearFailed}<p role="alert" class="error">{t('settings.clearFailed')}</p>{/if}
-      </section>
-      <section class="card sticker" aria-labelledby="about-title">
-        <h2 id="about-title">{t('settings.about')}</h2>
-        <p>
-          {t('settings.privacy')}
-          <a href="/privacy" target="_blank">{t('settings.privacyLink')}</a>
-        </p>
-        <ul class="credits">
-          <li>
-            {t('settings.creditMap')}
-            <a href="https://www.naturalearthdata.com/" rel="noopener noreferrer" target="_blank">
-              Natural Earth
-            </a>
-            ({t('settings.publicDomain')})
-          </li>
-          <li>libheif-js (LGPL-3.0), {t('settings.creditHeic')}</li>
-          <li>Noto Sans Thai (SIL OFL 1.1), Lucide icons (ISC)</li>
-          <li>
-            Svelte, d3, topojson-client, Dexie, valibot, zip.js, exifr, Workbox (MIT / ISC /
-            Apache-2.0 / BSD-3-Clause)
-          </li>
-        </ul>
-        <p><a href="/THIRD_PARTY_LICENSES.txt" target="_blank">{t('settings.licenses')}</a></p>
-      </section>
+      </div>
+    </div>
+    <div class="half">
+      <div class="col c">
+        <InstallSection />
+        <StorageSection />
+      </div>
+      <div class="col d">
+        {#if unknown.current?.length}
+          <section class="card sticker" aria-labelledby="unknown-title">
+            <h2 id="unknown-title">{t('settings.unknown')}</h2>
+            <p class="hint">{t('settings.unknownHint')}</p>
+            <ul class="ids">
+              {#each unknown.current as id (id)}<li><code>{id}</code></li>{/each}
+            </ul>
+          </section>
+        {/if}
+        <section class="card sticker" aria-labelledby="danger-title">
+          <h2 id="danger-title">{t('settings.clear')}</h2>
+          <p class="hint">{t('settings.clearHint')}</p>
+          <div>
+            <button
+              type="button"
+              class="btn btn-danger"
+              disabled={clearing}
+              onclick={() => confirm.showModal()}
+            >
+              {t('settings.clearButton')}
+            </button>
+          </div>
+          {#if clearFailed}<p role="alert" class="error">{t('settings.clearFailed')}</p>{/if}
+        </section>
+        <section class="card sticker" aria-labelledby="about-title">
+          <h2 id="about-title">{t('settings.about')}</h2>
+          <p>
+            {t('settings.privacy')}
+            <a href="/privacy" target="_blank">{t('settings.privacyLink')}</a>
+          </p>
+          <ul class="credits">
+            <li>
+              {t('settings.creditMap')}
+              <a href="https://www.naturalearthdata.com/" rel="noopener noreferrer" target="_blank">
+                Natural Earth
+              </a>
+              ({t('settings.publicDomain')})
+            </li>
+            <li>libheif-js (LGPL-3.0), {t('settings.creditHeic')}</li>
+            <li>Noto Sans Thai (SIL OFL 1.1), Lucide icons (ISC)</li>
+            <li>
+              Svelte, d3, topojson-client, Dexie, valibot, zip.js, exifr, Workbox (MIT / ISC /
+              Apache-2.0 / BSD-3-Clause)
+            </li>
+          </ul>
+          <p><a href="/THIRD_PARTY_LICENSES.txt" target="_blank">{t('settings.licenses')}</a></p>
+        </section>
+      </div>
     </div>
   </div>
 </main>
@@ -198,33 +204,39 @@
     max-width: 1720px;
     margin-inline: auto;
   }
-  /* one column on phones and tablets, then two (the short last one under the second), then three */
-  .cols {
-    display: grid;
-    gap: var(--space-5);
-    align-items: start;
-  }
+  /* four blocks (a to d): under each other on phones, two and two of about the same height on
+     tablets and small windows, then three columns: a, b over c, d */
+  .cols,
+  .half,
   .col {
     display: grid;
     gap: var(--space-5);
+    align-content: start;
     min-width: 0;
   }
-  @media (min-width: 900px) {
+  @media (min-width: 720px) {
     .cols {
       grid-template-columns: 1fr 1fr;
-      grid-template-rows: auto 1fr;
-    }
-    .col:first-child {
-      grid-row: span 2;
     }
   }
   @media (min-width: 1200px) {
     .cols {
-      grid-template-columns: repeat(3, 1fr);
-      grid-template-rows: auto;
+      grid-template: auto 1fr / repeat(3, 1fr);
     }
-    .col:first-child {
-      grid-row: auto;
+    .half {
+      display: contents;
+    }
+    .a {
+      grid-area: 1 / 1 / span 2;
+    }
+    .b {
+      grid-area: 1 / 2;
+    }
+    .c {
+      grid-area: 2 / 2;
+    }
+    .d {
+      grid-area: 1 / 3 / span 2;
     }
   }
   .card {
