@@ -54,8 +54,10 @@ for (const locale of ['th', 'en'])
 test('settings uses the width: one, two or three columns', async ({ page }) => {
   await page.goto('/#/settings');
   for (const [width, columns] of [
-    [800, 1],
+    [700, 1],
+    [768, 2],
     [1024, 2],
+    [1199, 2],
     [1280, 3],
   ]) {
     await page.setViewportSize({ width, height: 900 });
@@ -63,5 +65,14 @@ test('settings uses the width: one, two or three columns', async ({ page }) => {
       .locator('.col')
       .evaluateAll((cols) => cols.map((c) => Math.round(c.getBoundingClientRect().left)));
     expect(new Set(lefts).size).toBe(columns);
+    if (columns === 2) {
+      // the two sides end at about the same height: no big empty area under one of them
+      const [left, right] = await page
+        .locator('.half')
+        .evaluateAll((halves) =>
+          halves.map((h) => h.lastElementChild!.lastElementChild!.getBoundingClientRect().bottom),
+        );
+      expect(Math.abs(left - right)).toBeLessThan(250);
+    }
   }
 });
