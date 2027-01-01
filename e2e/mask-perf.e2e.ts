@@ -119,3 +119,28 @@ test('77 and 31 photos: smooth pan/zoom, steady URLs and heap over 10 drills (AC
   expect(cStats.p95).toBeLessThan(20);
   expect(cStats.longest).toBeLessThan(200);
 });
+
+// its own page: measure() stacks a second frame loop when called twice in a row, which hides slow frames
+for (const step of ['choosing', 'moving'])
+  test(`${step} a place with a photo stays smooth with 77 photos`, async ({ page }) => {
+    await page.goto('/#/map/THA');
+    await page.getByRole('button', { name: 'เริ่มเลย' }).click();
+    await expect(page.locator('path.region')).toHaveCount(77);
+    const tha = await page.locator('path.region').evaluateAll((ps) => ps.map((p) => p.dataset.id!));
+    await seedMasks(page, tha);
+    await page.reload();
+    await expect(page.locator('.masks image')).toHaveCount(77 + 6);
+    await page.evaluate((r) => (location.hash = `#/map/THA?r=${r}`), tha[0]);
+    await expect(page.locator('.lift image[href]')).toHaveCount(1);
+    const stats = await measure(page, async () => {
+      if (step === 'moving') return panAndZoom(page);
+      for (const id of tha.slice(1, 13)) {
+        await page.evaluate((r) => (location.hash = `#/map/THA?r=${r}`), id);
+        await expect(page.locator(`path.region.selected[data-id="${id}"]`)).toHaveCount(1);
+        await expect(page.locator('.lift image[href]')).toHaveCount(1);
+      }
+    });
+    console.log(`THA ${step}`, stats);
+    expect(stats.p95).toBeLessThan(20);
+    expect(stats.longest).toBeLessThan(100);
+  });
