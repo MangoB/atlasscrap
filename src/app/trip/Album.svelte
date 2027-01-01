@@ -304,7 +304,14 @@
   {/if}
 {/snippet}
 
-<Lightbox bind:this={lightbox} {photos} />
+<Lightbox
+  bind:this={lightbox}
+  {photos}
+  thumbOf={(pid) =>
+    bookEl?.querySelector<HTMLImageElement>(
+      `.spread:not([inert]) .photos [data-photo="${pid}"] img`,
+    )}
+/>
 
 {#if trip}
   <dialog class="whole" bind:this={noteDialog} aria-labelledby="whole-title">
