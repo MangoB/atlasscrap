@@ -209,9 +209,31 @@
   let hits: SVGCircleElement[] = [];
   let k = 1;
 
-  function sizeHits() {
-    const unitsPerPx = WIDTH / (svg.clientWidth || WIDTH);
-    for (const h of hits) h.setAttribute('r', String(((HIT_PX / 2) * unitsPerPx) / k));
+  // The selected place is a die-cut sticker lifted off the map. A province only a few pixels wide
+  // gets a smaller lift and rim, so it is not buried under its own edge.
+  const LIFT = { px: 5, rim: 5.5, share: 0.12, minPx: 2, minRim: 2 };
+  let lift = $state<SVGGElement>();
+  /** Short side of the selected place, in map units: far islands (Tokyo, Portugal) do not count. */
+  const shortSide = $derived.by(() => {
+    const f = level.features.find((x) => x.properties.id === selected);
+    if (!f) return 0;
+    const [[x0, y0], [x1, y1]] = scene.path.bounds(largestPart(scene.path, f));
+    return Math.min(x1 - x0, y1 - y0);
+  });
+
+  /** Screen pixels per map unit at zoom 1 (the viewBox is fitted by its tighter side). */
+  const screenScale = () => Math.min(svg.clientWidth / WIDTH, svg.clientHeight / scene.height) || 1;
+
+  /** Everything with a fixed size on screen: runs on zoom, resize, level change and selection. */
+  function sizeOnScreen() {
+    const pxPerUnit = screenScale() * k;
+    for (const h of hits) h.setAttribute('r', String(HIT_PX / 2 / pxPerUnit));
+    if (!lift || !shortSide) return;
+    const room = LIFT.share * shortSide * pxPerUnit;
+    const px = Math.min(LIFT.px, Math.max(LIFT.minPx, room));
+    const rim = Math.min(LIFT.rim, Math.max(LIFT.minRim, room));
+    lift.setAttribute('transform', `translate(${-px / pxPerUnit} ${-px / pxPerUnit})`);
+    lift.parentElement!.style.setProperty('--rim', `${rim * 2}px`); // half of a stroke is outside
   }
 
   function zoomable(el: SVGSVGElement) {
@@ -221,7 +243,7 @@
         if (!camera) return; // a transition can still tick after unmount
         k = e.transform.k;
         camera.setAttribute('transform', e.transform.toString());
-        sizeHits();
+        sizeOnScreen();
         tip = null;
       })
       .on('end', () => {
@@ -256,7 +278,7 @@
       lastScene = scene;
       sharp.clear();
       hits = [...svg.querySelectorAll<SVGCircleElement>('circle.hit')];
-      sizeHits();
+      sizeOnScreen();
       if (hadFocus) svg.querySelector<SVGPathElement>('path.region[tabindex="0"]')?.focus();
     });
   });
@@ -273,7 +295,7 @@
   function sharpen() {
     if (!svg || display === 'color') return sharp.clear();
     const { k, x: tx, y: ty } = zoomTransform(svg);
-    const s = Math.min(svg.clientWidth / WIDTH, svg.clientHeight / scene.height); // viewBox meet
+    const s = screenScale();
     const dpr = devicePixelRatio || 1;
     const want = scene.regions
       .flatMap((r) => {
@@ -305,7 +327,7 @@
     });
   });
   $effect(() => {
-    const ro = new ResizeObserver(sizeHits);
+    const ro = new ResizeObserver(sizeOnScreen);
     ro.observe(svg);
     return () => ro.disconnect();
   });
@@ -466,14 +488,15 @@
   function stampPoint(id: string): [number, number] | null {
     const path = scene.inset?.regions.some((r) => r.id === id) ? scene.inset.path : scene.path;
     const f = level.features.find((x) => x.properties.id === id);
-    if (!f) return null;
-    if (f.geometry.type !== 'MultiPolygon') return path.centroid(f);
+    return f ? path.centroid(largestPart(path, f)) : null;
+  }
+  function largestPart(path: typeof scene.path, f: (typeof level.features)[number]) {
+    if (f.geometry.type !== 'MultiPolygon') return f;
     const parts = f.geometry.coordinates.map((coordinates) => ({
       type: 'Polygon' as const,
       coordinates,
     }));
-    const big = parts.reduce((a, b) => (path.area(b) > path.area(a) ? b : a));
-    return path.centroid(big);
+    return parts.reduce((a, b) => (path.area(b) > path.area(a) ? b : a));
   }
 
   /** Buttons and + / − keys: the same as wheel or pinch, for people who cannot use those. */
@@ -498,6 +521,20 @@
   // a place chosen by tap, search or link stays in sight
   $effect(() => {
     if (selected) untrack(() => reveal(selected));
+  });
+  // a new selection: no zoom or resize follows, so the copy is placed here, then it pops up
+  $effect(() => {
+    const el = lift;
+    if (!el) return;
+    untrack(() => {
+      sizeOnScreen();
+      if (morphing || reduced()) return;
+      const { e, f } = el.transform.baseVal[0].matrix;
+      el.animate([{ transform: 'none' }, { transform: `translate(${e}px, ${f}px)` }], {
+        duration: 160,
+        easing: 'cubic-bezier(0.2, 1.4, 0.4, 1)',
+      });
+    });
   });
 
   export function resetView() {
@@ -735,7 +772,20 @@
             class="ring"
             d={r.d}
           />{/if}
-        {#if r.id === selected}<path class="halo" d={r.d} /><path class="selection" d={r.d} />{/if}
+        {#if r.id === selected}
+          <!-- a copy on top: clicks, focus and labels stay on the real path -->
+          <g class="picked" aria-hidden="true">
+            <path class="under" d={r.d} />
+            <g class="lift" bind:this={lift}>
+              <path class="rim" d={r.d} />
+              <path class={['top', fillOf(r.id)]} d={r.d} />
+              {#each drawn(r, shows(r.id)) as q (q.i)}
+                {@render masked(`${uid}-l-${q.i}`, q.d, q.m, q.rect, sharp.has(`${r.id}/${q.i}`))}
+              {/each}
+              <path class="selection" d={r.d} />
+            </g>
+          </g>
+        {/if}
       {/each}
     </g>
   </svg>
@@ -821,20 +871,24 @@
     fill: var(--map-water);
   }
   .region,
-  .copy {
+  .copy,
+  .top {
     fill: var(--map-none);
     cursor: pointer;
     outline: none;
   }
   .copy.visited,
+  .top.visited,
   .region.visited {
     fill: var(--map-visited);
   }
   .copy.lived,
+  .top.lived,
   .region.lived {
     fill: var(--map-lived);
   }
   .copy.want,
+  .top.want,
   .region.want {
     fill: url(#want-hatch);
   }
@@ -870,7 +924,32 @@
   }
   .selection {
     stroke: var(--ink);
+    stroke-width: 1.5;
+  }
+  /* the lifted copy covers the focus line of its own place */
+  .region.selected:focus-visible ~ .picked .selection {
+    stroke: var(--primary);
     stroke-width: 3;
+    stroke-dasharray: 4 3;
+  }
+  /* the lifted copy: its ink shadow stays at the place itself, a white rim keeps the outline
+     readable on every fill */
+  .picked {
+    pointer-events: none;
+  }
+  .under,
+  .rim {
+    stroke-width: var(--rim);
+    vector-effect: non-scaling-stroke;
+    stroke-linejoin: round;
+  }
+  .under {
+    fill: var(--ink);
+    stroke: var(--ink);
+  }
+  .rim {
+    fill: var(--surface);
+    stroke: var(--surface);
   }
   .masks {
     pointer-events: none;
@@ -911,7 +990,7 @@
   .morphing .outline,
   .morphing .hit,
   .morphing .inset,
-  .morphing .selection {
+  .morphing .picked {
     visibility: hidden;
   }
   /* the inset is a postcard: ink outline + flat offset shadow, like the cards around the map */
