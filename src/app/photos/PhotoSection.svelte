@@ -277,7 +277,11 @@
   {/if}
 </section>
 
-<Lightbox bind:this={lightbox} {photos} />
+<Lightbox
+  bind:this={lightbox}
+  {photos}
+  thumbOf={(id) => section.querySelector<HTMLImageElement>(`li[data-photo="${id}"] .thumb img`)}
+/>
 
 <dialog bind:this={confirm} aria-labelledby="photo-delete-title" onclose={() => (toDelete = null)}>
   <h2 id="photo-delete-title">{t('photos.deleteTitle')}</h2>

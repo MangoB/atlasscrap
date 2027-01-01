@@ -176,8 +176,9 @@ test('fills a wide window; full-size photos are few; works by keyboard alone', a
   const cap = await viewer.locator('.meta').evaluate((e) => e.getBoundingClientRect().height);
   expect(cap).toBeLessThan(963 * 0.31);
   await page.keyboard.press('Escape');
-  await page.keyboard.press('End');
+  await page.keyboard.press('End'); // while the photo is still on its way back
   await expect(next(page)).toBeDisabled();
+  await expect(view(page)).toBeFocused();
   await page.keyboard.press('Home');
   await expect(page.getByText(/^หน้า 1–2 จาก/)).toBeVisible();
 });
