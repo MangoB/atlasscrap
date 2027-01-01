@@ -1,6 +1,7 @@
 <script lang="ts">
+  import BookOpen from '@lucide/svelte/icons/book-open';
   import type { Trip } from '../../lib/db/schema';
-  import { displayYear, parsePartial } from '../../lib/dates';
+  import { displayYear } from '../../lib/dates';
   import { i18n, placeName, t } from '../../lib/i18n/index.svelte';
   import { groupByYear } from '../../lib/stats/filter';
   import { defaultTitle } from '../../lib/trips';
@@ -8,6 +9,7 @@
   import Mascot from '../components/Mascot.svelte';
   import { photoSrc } from '../photos/photoSrc';
   import { prefs } from '../prefs.svelte';
+  import { tripDates } from '../trip/dates';
   import type { Place } from '../map/search-index';
 
   let {
@@ -30,26 +32,6 @@
   };
   const MAX_CHIPS = 4;
 
-  // "12 ก.พ. 2024", "ก.พ. 2024" or "2024", in the user's era
-  const fmt = $derived.by(() => {
-    const cal = i18n.locale === 'th' && prefs.era === 'be' ? 'buddhist' : 'gregory';
-    const loc = `${i18n.locale === 'th' ? 'th-TH' : 'en-GB'}-u-ca-${cal}`;
-    return (value: string) => {
-      const d = parsePartial(value);
-      if (!d) return value;
-      const date = new Date(Date.UTC(d.year, (d.month ?? 1) - 1, d.day ?? 1));
-      return new Intl.DateTimeFormat(loc, {
-        timeZone: 'UTC',
-        year: 'numeric',
-        ...(d.month ? { month: 'short' } : {}),
-        ...(d.day ? { day: 'numeric' } : {}),
-      }).format(date);
-    };
-  });
-  const when = (tr: Trip) =>
-    tr.endDate && tr.endDate !== tr.startDate
-      ? `${fmt(tr.startDate)} – ${fmt(tr.endDate)}`
-      : fmt(tr.startDate);
   const title = (tr: Trip) => tr.title || defaultTitle(tr.regionIds.map(nameOf), year(tr.year));
   const coverOf = (tr: Trip) => tr.coverPhotoId ?? covers.get(tr.id);
 </script>
@@ -76,7 +58,7 @@
                 </span>
                 <span class="body">
                   <span class="name">{title(tr)}</span>
-                  <span class="when">{when(tr)}</span>
+                  <span class="when">{tripDates(tr)}</span>
                   <span class="chips">
                     {#each tr.regionIds.slice(0, MAX_CHIPS) as id (id)}
                       <span class="chip">{nameOf(id)}</span>
@@ -96,6 +78,14 @@
                     </span>
                   {/if}
                 </span>
+              </a>
+              <a
+                class="btn btn-icon"
+                href="#/trip/{tr.id}/album"
+                aria-label={t('album.openOf', { name: title(tr) })}
+                title={t('album.open')}
+              >
+                <BookOpen size={20} aria-hidden="true" />
               </a>
             </li>
           {/each}
@@ -154,6 +144,12 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
     gap: var(--space-3);
+  }
+  .trips li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start; /* a tall card keeps its album button in sight */
+    gap: var(--space-2);
   }
   .trip {
     display: flex;

@@ -41,7 +41,7 @@ test('settings: era, language, storage, credits, clear all (AC-B6, AC-L1)', asyn
   await page.getByLabel('พุทธศักราช (พ.ศ.)').check();
   await page.goto('/#/map?r=JPN');
   const trips = page.getByRole('complementary').getByRole('region', { name: 'ทริปที่นี่' });
-  await expect(trips.getByRole('link')).toHaveText('ญี่ปุ่น · 2562');
+  await expect(trips.getByRole('link', { name: /^(?!เปิดอัลบั้ม)/ })).toHaveText('ญี่ปุ่น · 2562');
 
   await page.goto('/#/settings');
   await page.getByLabel('English').check();

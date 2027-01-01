@@ -96,7 +96,7 @@ test('DoD 3: 3 trips, 30 photos (2 HEIC), export, clear, import: everything back
     await page.goto(parent ? `/#/map/${parent}?r=${first}` : `/#/map?r=${first}`);
     await page
       .getByRole('complementary')
-      .getByRole('link', { name: new RegExp(`ทริป ${k + 1}`) })
+      .getByRole('link', { name: `ทริป ${k + 1}`, exact: true })
       .click();
     const cards = page.locator('.grid > li');
     await expect(cards).toHaveCount(trip.photos + trip.extra.length);

@@ -61,7 +61,7 @@ test('export, then replace-import on a fresh browser (AC-B1, AC-B3)', async ({
 
   await p2.goto('/#/map?r=JPN');
   const trips = p2.getByRole('complementary').getByRole('region', { name: 'ทริปที่นี่' });
-  await trips.getByRole('link').click();
+  await trips.getByRole('link', { name: /^(?!เปิดอัลบั้ม)/ }).click();
   await expect(p2.locator('.grid > li img')).toHaveJSProperty('complete', true);
   expect(
     await p2.locator('.grid > li img').evaluate((i: HTMLImageElement) => i.naturalWidth),
@@ -90,7 +90,7 @@ test('merge keeps local trips; bad files are refused with a message (AC-B2)', as
   await expect(page.getByText(/^นำเข้าเสร็จแล้ว/)).toBeVisible();
   await page.goto('/#/map?r=JPN');
   const trips = page.getByRole('complementary').getByRole('region', { name: 'ทริปที่นี่' });
-  await expect(trips.getByRole('link')).toHaveCount(2);
+  await expect(trips.getByRole('link', { name: /^(?!เปิดอัลบั้ม)/ })).toHaveCount(2);
 });
 
 test('export-first closes the replace dialog; a second tab cannot import at the same time', async ({

@@ -4,6 +4,7 @@ import { isRegionId } from '../lib/geo/regions';
 export type Route =
   | { name: 'map'; country: string | null; region: string | null }
   | { name: 'trip'; id: string | null; regions: string[] }
+  | { name: 'album'; id: string }
   | { name: 'settings' }
   | { name: 'stats'; tab: StatsTab };
 
@@ -33,6 +34,8 @@ export function parseHash(hash: string): Route {
   const parts = path.split('/').filter(Boolean).map(decode);
   if (parts[0] === 'trip') {
     const id = parts[1] && TRIP_ID.test(parts[1]) ? parts[1] : null;
+    if (parts[2] === 'album')
+      return id ? { name: 'album', id } : { name: 'map', country: null, region: null };
     // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local dedupe, not state
     const regions = [...new Set((params.get('regions') ?? '').split(','))].filter(isRegionId);
     return { name: 'trip', id, regions };

@@ -24,6 +24,13 @@ describe('parseHash', () => {
     });
     expect(parseHash('#/trip/abc')).toEqual({ name: 'trip', id: 'abc', regions: [] });
   });
+  it('parses album routes; a bad id is the map, never a new trip', () => {
+    const world = { name: 'map', country: null, region: null };
+    expect(parseHash('#/trip/abc/album')).toEqual({ name: 'album', id: 'abc' });
+    expect(parseHash('#/trip/new/album')).toEqual(world);
+    expect(parseHash('#/trip/%3Cb%3E/album')).toEqual(world);
+    expect(parseHash('#/trip/abc/other')).toEqual({ name: 'trip', id: 'abc', regions: [] });
+  });
   it('parses settings and round-trips map hashes', () => {
     expect(parseHash('#/settings')).toEqual({ name: 'settings' });
     expect(parseHash(mapHash('CHN', 'CN-GD'))).toEqual({
