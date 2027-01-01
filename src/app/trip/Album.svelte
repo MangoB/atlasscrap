@@ -4,8 +4,9 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import ImagePlus from '@lucide/svelte/icons/image-plus';
   import Pencil from '@lucide/svelte/icons/pencil';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
+  import { makeLeaf, type Leaf } from '../../lib/album/leaf';
   import { albumPages, spreads, type Page } from '../../lib/album/pages';
   import { displayYear } from '../../lib/dates';
   import { live } from '../../lib/db/live.svelte';
@@ -77,16 +78,136 @@
   });
 
   let bookEl = $state<HTMLElement>();
-  async function show(i: number) {
+  async function show(i: number, dragged = false) {
     const to = Math.max(0, Math.min(book.length - 1, i));
     if (to === open) return;
+    if (!dragged) {
+      held = null;
+      settle(); // a turn still running is finished at once
+    }
     const had = document.activeElement;
+    const from = open;
+    if (!leaf) lift(from, to);
     at = to * perView;
+    if (leaf) run(to > from ? 1 : 0); // the page is already changed: the sheet only catches up
     await tick();
     // focus never stays on a page put away, nor on a button that just became unavailable
     if (!had?.isConnected || had.closest('[inert]') || had.matches(':disabled'))
       bookEl?.querySelector<HTMLElement>('.spread:not([inert])')?.focus({ preventScroll: true });
   }
+  // ---- the turning sheet ----
+  let hostEl = $state<HTMLElement>();
+  let mainEl: HTMLElement;
+  let low = $state(false); // the page scrolls: its scrollbar must stay, or the book changes size in mid-turn
+  let turning = $state<number | null>(null); // the sheet lies between this spread and the next
+  let leaf: Leaf | undefined;
+  let p = 0; // 0 = before the turn, 1 = after it
+  let raf = 0;
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /** Takes the sheet between two neighbouring spreads off the book. */
+  function lift(from: number, to: number) {
+    if (Math.abs(to - from) !== 1 || reduced() || !hostEl) return;
+    const a = Math.min(from, to);
+    const paper = (i: number, n: number) =>
+      bookEl!.querySelector(`.spread[data-i="${i}"] > .page:nth-child(${n})`);
+    low = mainEl.scrollHeight > mainEl.clientHeight;
+    // one page at a time: the back of the sheet is blank
+    leaf = makeLeaf(hostEl, paper(a, perView), perView === 2 ? paper(a + 1, 1) : null);
+    turning = a;
+    p = to > from ? 0 : 1;
+    leaf.turn(p);
+  }
+  function settle() {
+    cancelAnimationFrame(raf);
+    leaf?.remove();
+    leaf = undefined;
+    turning = null;
+  }
+  function run(end: 0 | 1) {
+    const start = p;
+    const ms = 120 + 480 * Math.abs(end - start);
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - t0) / ms));
+      const eased = start === 1 - end ? t * t * (3 - 2 * t) : 1 - (1 - t) ** 2; // let go: no new start
+      leaf?.turn((p = start + (end - start) * eased));
+      if (t < 1) raf = requestAnimationFrame(step);
+      else settle();
+    };
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(step);
+  }
+  // a new window size or changed photos: the sheet no longer matches the book
+  $effect(() => {
+    void [width, height, book];
+    untrack(() => {
+      held = null;
+      settle();
+    });
+  });
+  $effect(() => settle);
+
+  // ---- dragging a page ----
+  const TAP = 8; // px: less is a press on a photo
+  const EDGE = 24; // px at the sides of the screen belong to the phone's own back gesture
+  let held: { id: number; x: number; y: number; to: number | null; vx: number; t: number } | null =
+    null;
+  let swallow = false; // the click that ends a drag opens nothing
+
+  function onpointerdown(e: PointerEvent) {
+    swallow = false;
+    if (!e.isPrimary || e.button !== 0) return;
+    if (e.pointerType === 'touch' && (e.clientX < EDGE || e.clientX > innerWidth - EDGE)) return;
+    held = { id: e.pointerId, x: e.clientX, y: e.clientY, to: null, vx: 0, t: e.timeStamp };
+  }
+  let lastX = 0;
+  function onpointermove(e: PointerEvent) {
+    if (!held || e.pointerId !== held.id) return;
+    const dx = e.clientX - held.x;
+    if (held.to === null) {
+      if (!(e.buttons & 1)) return void (held = null); // let go outside the book
+      const dy = e.clientY - held.y;
+      if (Math.hypot(dx, dy) < TAP) return;
+      swallow = true;
+      const to = open + (dx < 0 ? 1 : -1);
+      if (Math.abs(dy) > Math.abs(dx) || !book[to]) return void (held = null);
+      settle();
+      held.to = to;
+      bookEl!.setPointerCapture(e.pointerId);
+      lastX = held.x;
+      lift(open, to);
+    }
+    const ms = e.timeStamp - held.t;
+    if (ms > 0) held.vx = 0.6 * held.vx + (0.4 * (e.clientX - lastX)) / ms; // px/ms, smoothed
+    lastX = e.clientX;
+    held.t = e.timeStamp;
+    const forward = held.to > open;
+    const share = Math.min(1, Math.max(0, (forward ? -dx : dx) / reach()));
+    p = forward ? share : 1 - share;
+    leaf?.turn(p);
+  }
+  const reach = () => (hostEl?.offsetWidth ?? 1) * (perView === 2 ? 2 : 1.1);
+  function onpointerup(e: PointerEvent) {
+    setTimeout(() => (swallow = false)); // that click comes at once, or (fingers) never
+    if (!held || e.pointerId !== held.id) return;
+    const { to, x, t, vx } = held;
+    if (to === null) return void (held = null);
+    const way = to > open ? -1 : 1;
+    const share = ((e.clientX - x) * way) / reach();
+    const flick = e.timeStamp - t < 100 && vx * way > 0.4 && share > 0;
+    const go = e.type === 'pointerup' && (flick || share > (leaf ? 0.5 : 0.15));
+    if (go) show(to, true);
+    else if (leaf) run(to > open ? 0 : 1); // back to where it was
+    held = null;
+  }
+  function onclickcapture(e: MouseEvent) {
+    if (!swallow || e.detail === 0) return; // 0: a key or a screen reader
+    swallow = false;
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
   function onkeydown(e: KeyboardEvent) {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     if (document.querySelector('dialog[open]')) return; // the viewer has its own arrow keys
@@ -101,6 +222,7 @@
   const sharp = new SvelteSet<string>();
   $effect(() => {
     void [width, height, photos, open, book];
+    if (turning !== null) return; // not while a page moves
     const shown = [
       ...(bookEl?.querySelectorAll<HTMLElement>('.spread:not([inert]) [data-photo]') ?? []),
     ]
@@ -155,7 +277,7 @@
   {/snippet}
 </TopBar>
 
-<main class="album">
+<main class={['album', { turning: turning !== null && !low }]} bind:this={mainEl}>
   <h1 class="visually-hidden">{title || t('album.label')}</h1>
   {#if row.error || rows.error}
     <p class="state" role="alert">{t('album.loadFailed')}</p>
@@ -167,6 +289,11 @@
         class={['book', { two: perView === 2 }]}
         aria-label={t('album.label')}
         bind:this={bookEl}
+        {onpointerdown}
+        {onpointermove}
+        {onpointerup}
+        onpointercancel={onpointerup}
+        {onclickcapture}
       >
         {#if !ready}
           <div class="spread">
@@ -180,7 +307,11 @@
           {#each book as spread, i (`${perView}/${i}`)}
             {#if Math.abs(i - open) <= 1}
               <div
-                class="spread"
+                class={[
+                  'spread',
+                  { seen: i === open || i === turning || i - 1 === turning, rest: i === turning },
+                ]}
+                data-i={i}
                 inert={i !== open}
                 tabindex="-1"
                 role="group"
@@ -193,6 +324,7 @@
             {/if}
           {/each}
         {/if}
+        <div class="host" bind:this={hostEl} aria-hidden="true" inert></div>
       </section>
     </div>
     <nav class="turn" aria-label={t('album.label')}>
@@ -330,7 +462,7 @@
     gap: var(--space-3);
     min-height: 0;
     padding: var(--space-4) var(--space-4) var(--space-3);
-    overflow: auto;
+    overflow: hidden auto;
   }
   .back {
     display: inline-flex;
@@ -351,12 +483,31 @@
     container-type: size;
   }
   .book {
+    --w: min(100cqw, 110cqh);
     position: relative;
-    width: min(100cqw, 110cqh);
+    width: var(--w);
     height: 100cqh;
+    touch-action: pan-y pinch-zoom;
+    user-select: none; /* dragging turns the page; the note is selectable in its dialog */
+    -webkit-user-select: none;
   }
   .book.two {
-    width: min(100cqw, 240cqh);
+    --w: min(100cqw, 240cqh);
+  }
+  /* a page width that divides into the 6 strips of a turning sheet, plus the shadow. Not as a second
+     `width` above: with a var() in it, a browser without round() would drop both */
+  @supports (width: round(down, 10px, 6px)) {
+    .book {
+      width: calc(round(down, var(--w) - 6px, 12px) + 6px);
+    }
+  }
+  .book.two::after {
+    content: '';
+    position: absolute;
+    z-index: 1; /* under a turning sheet */
+    inset: 2px auto 8px calc((100% - 6px) / 2);
+    border-left: 2px dashed var(--map-border);
+    pointer-events: none;
   }
   .spread {
     position: absolute;
@@ -370,8 +521,81 @@
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-2);
   }
-  .spread[inert] {
+  .spread:not(.seen) {
     visibility: hidden;
+  }
+  /* while a sheet turns: what it has left stays on the left, the next pages wait under it */
+  .spread.rest {
+    z-index: 1;
+    opacity: 0; /* not visibility: the page being opened must be able to take focus */
+  }
+  .two .spread.rest {
+    opacity: 1;
+    clip-path: inset(0 50% 0 0);
+  }
+  /* a sheet near the eye is larger than the book: cut off at the window, never scrolled to */
+  .turning {
+    overflow: hidden;
+  }
+
+  /* ---- the turning sheet (built in lib/album/leaf.ts) */
+  .host {
+    position: absolute;
+    z-index: 2;
+    inset: 0 6px 6px 0;
+    pointer-events: none;
+  }
+  .two .host {
+    left: calc((100% - 6px) / 2);
+  }
+  .host :global(.leaf) {
+    position: absolute;
+    inset: 0;
+    perspective: 1400px;
+    perspective-origin: 50% 50%;
+  }
+  .two .host :global(.leaf) {
+    perspective: 2600px;
+    perspective-origin: 0 50%;
+  }
+  .host :global(.face) {
+    position: absolute;
+    inset: 0 auto 0 0;
+    overflow: hidden;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    transform-origin: 0 50%;
+  }
+  .host :global(.sheet) {
+    position: absolute;
+    inset: 0 auto 0 0;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    overflow: hidden;
+    background: #fffdf6;
+    border: var(--border-w) solid var(--ink);
+    border-radius: var(--radius-lg);
+  }
+  .two .host :global(.front .sheet) {
+    border-left: 0;
+    border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+  }
+  .two .host :global(.back .sheet) {
+    border-right: 0;
+    border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+  }
+  .host :global(:is(.sheet > .shade, .cast)) {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent 5%, var(--ink));
+    opacity: 0;
+  }
+  .host :global(.cast) {
+    background: linear-gradient(90deg, var(--ink), transparent 60%);
+    border-radius: var(--radius-lg);
+  }
+  .two .host :global(.cast) {
+    border-radius: 0;
   }
   .page {
     display: flex;
@@ -384,9 +608,6 @@
     list-style: none;
     overflow: hidden;
     overflow-wrap: anywhere;
-  }
-  .page + .page {
-    border-left: 2px dashed var(--map-border);
   }
   .middle {
     display: flex;
@@ -617,6 +838,9 @@
     }
     .page {
       padding: var(--space-4);
+    }
+    .back {
+      font-size: 15px; /* whole beside the pencil at 360px */
     }
     /* phones: the pencil alone, the words stay for screen readers */
     .edit {
