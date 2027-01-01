@@ -85,7 +85,7 @@ test('stats page: tiles, buddies, top places, timeline, filter to the map', asyn
   await page.getByRole('tab', { name: 'ไทม์ไลน์' }).click();
   await expect(page).toHaveURL(/#\/stats\?tab=timeline$/);
   await expect(page.locator('.year h2')).toHaveText([/2024.*1 ทริป · ที่ใหม่ 1 แห่ง/, /2023/, /2022/]);
-  await expect(page.getByRole('link', { name: /ญี่ปุ่นกับแก๊ง/ })).toContainText(
+  await expect(page.getByRole('link', { name: /^ญี่ปุ่นกับแก๊ง/ })).toContainText(
     '2 มี.ค. 2024 – 5 มี.ค. 2024',
   );
 

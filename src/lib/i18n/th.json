@@ -472,5 +472,18 @@
   "companion.color.gray": "เทา",
   "companion.where": "ใช้กับทุกทริปที่มีชื่อนี้ เก็บในเครื่องและในแบ็กอัปของคุณเท่านั้น",
   "companion.saved": "บันทึกรูปและสีของ {name} แล้ว",
-  "companion.failed": "บันทึกไม่ได้ ลองอีกครั้ง"
+  "companion.failed": "บันทึกไม่ได้ ลองอีกครั้ง",
+  "album.open": "เปิดอัลบั้ม",
+  "album.openOf": "เปิดอัลบั้ม {name}",
+  "album.label": "อัลบั้มทริป",
+  "album.prev": "หน้าก่อนหน้า",
+  "album.next": "หน้าถัดไป",
+  "album.page": "หน้า {n} จาก {total}",
+  "album.pages": "หน้า {a}–{b} จาก {total}",
+  "album.readAll": "อ่านทั้งหมด",
+  "album.places": "ที่ที่ไปมา",
+  "album.morePlaces": "และอีก {n} แห่ง",
+  "album.empty": "ยังไม่มีรูปในทริปนี้",
+  "album.addPhotos": "เพิ่มรูป",
+  "album.loadFailed": "เปิดอัลบั้มไม่ได้ ลองรีเฟรชหน้านี้"
 }

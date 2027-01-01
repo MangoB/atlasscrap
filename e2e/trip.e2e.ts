@@ -28,7 +28,7 @@ test('new trip: saved only when valid, CE year, auto-status with undo (AC-T1, AC
   await page.goto('/#/map/THA?r=TH-50');
   await expect(region(page, 'TH-50')).toHaveClass(/none/);
   const trips = page.getByRole('complementary').getByRole('region', { name: 'ทริปที่นี่' });
-  await expect(trips.getByRole('link')).toHaveText('เชียงใหม่ · 2019');
+  await expect(trips.getByRole('link', { name: /^(?!เปิดอัลบั้ม)/ })).toHaveText('เชียงใหม่ · 2019');
 });
 
 test('dates, companions, pick on map, autosave, reload (AC-T2, AC-T3, AC-T4, AC-T5)', async ({
@@ -181,4 +181,18 @@ test('a tab switch mid-edit never brings back an older edit later', async ({ pag
   await page.goto('/#/map');
   await page.goto(url);
   await expect(name).toHaveValue('B');
+});
+
+test('the form stays still on a phone while an edit is saved', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/#/trip/new?regions=TH-50');
+  await page.getByLabel('ปี (ค.ศ.)').first().fill('2019');
+  await expect(page.getByText('บันทึกแล้ว')).toBeVisible();
+  const title = page.getByLabel('ชื่อทริป');
+  const top = (await title.boundingBox())!.y;
+  await title.fill('เหนือ');
+  for (let i = 0; i < 12; i++) {
+    expect((await title.boundingBox())!.y).toBe(top);
+    await page.waitForTimeout(100);
+  }
 });

@@ -67,7 +67,16 @@
       <button class="btn btn-icon" aria-label={t('photos.prev')} onclick={() => go(-1)}>
         <ChevronLeft size={20} aria-hidden="true" />
       </button>
-      <p class="meta">
+      <!-- a long caption scrolls in the bar: keys must reach it, and each one starts at its top -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <p
+        class="meta"
+        tabindex={photo.caption.length > 80 ? 0 : undefined}
+        {@attach (el) => {
+          void photo.id;
+          el.scrollTop = 0;
+        }}
+      >
         <span aria-live="polite">
           {t('photos.position', { i: photos.indexOf(photo) + 1, n: photos.length })}
         </span>
@@ -132,6 +141,8 @@
   .meta {
     flex: 1;
     min-width: 0;
+    max-height: 30dvh; /* a 2,000 character caption must not push the photo away */
+    overflow: auto;
     margin: 0;
     display: flex;
     flex-wrap: wrap;

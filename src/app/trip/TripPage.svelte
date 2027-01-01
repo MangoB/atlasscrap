@@ -1,5 +1,6 @@
 <script lang="ts">
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+  import BookOpen from '@lucide/svelte/icons/book-open';
   import Trash from '@lucide/svelte/icons/trash-2';
   import X from '@lucide/svelte/icons/x';
   import { onDestroy, untrack } from 'svelte';
@@ -365,7 +366,7 @@
       <header>
         <h1>{exists ? t('trip.edit') : t('trip.new')}</h1>
         <!-- visible status only; screen readers hear failures (below), not every pause in typing -->
-        <p class="save-state">
+        <p class="save-state" id="save-state">
           {#if error}
             {t('trip.notSaved', { reason: t(error as MessageKey) })}
           {:else if saveState === 'saving'}
@@ -379,6 +380,18 @@
         {#if saveState === 'failed'}<p class="visually-hidden" role="alert">
             {t('trip.saveFailed')}
           </p>{/if}
+        {#if exists}
+          {#if error || saveState === 'failed'}
+            <!-- leaving now would lose the edit that could not be saved; the reason is beside it -->
+            <button type="button" class="btn album" disabled aria-describedby="save-state">
+              <BookOpen size={18} aria-hidden="true" />{t('album.open')}
+            </button>
+          {:else}
+            <a class="btn album" href="#/trip/{tripId}/album">
+              <BookOpen size={18} aria-hidden="true" />{t('album.open')}
+            </a>
+          {/if}
+        {/if}
       </header>
 
       <div class="field">
@@ -544,9 +557,18 @@
   }
   header {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
+    flex-wrap: wrap;
+    align-items: center;
     gap: var(--space-3);
+    min-height: 44px; /* the album button's: it appears after the first save */
+  }
+  /* phones: a row of its own, always there, so the fields never move while typing */
+  @media (max-width: 720px) {
+    .save-state {
+      order: 1;
+      flex-basis: 100%;
+      min-height: 1.65em;
+    }
   }
   h1 {
     margin: 0;
@@ -560,6 +582,9 @@
   }
   .counter {
     text-align: right;
+  }
+  .album {
+    margin-left: auto;
   }
   .field {
     display: grid;

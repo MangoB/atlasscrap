@@ -20,6 +20,7 @@
   });
   // settings carries the zip library: loaded only when opened
   const settingsPage = () => import('./settings/SettingsPage.svelte');
+  const albumPage = () => import('./trip/Album.svelte');
   const statsPage = () => import('./stats/StatsPage.svelte');
   import Toasts from './components/Toasts.svelte';
   import { router } from './router.svelte';
@@ -52,6 +53,15 @@
     <!-- keyed: a different trip is a fresh page (no state carried over) -->
     {#key router.route.id ?? `new:${router.visit}`}
       <TripPage id={router.route.id} regions={router.route.regions} />
+    {/key}
+  {:else if router.route.name === 'album'}
+    {#key router.route.id}
+      {#await albumPage() then { default: Album }}
+        <Album id={router.route.id} />
+      {:catch}
+        <TopBar />
+        <p class="load-failed" role="alert">{t('common.loadFailed')}</p>
+      {/await}
     {/key}
   {:else if router.route.name === 'stats'}
     {#await statsPage() then { default: StatsPage }}

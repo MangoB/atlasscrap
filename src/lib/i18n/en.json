@@ -472,5 +472,18 @@
   "companion.color.gray": "Gray",
   "companion.where": "Used on every trip with this name. Kept only on this device and in your backups",
   "companion.saved": "Saved the look for {name}",
-  "companion.failed": "Could not save. Try again"
+  "companion.failed": "Could not save. Try again",
+  "album.open": "Open album",
+  "album.openOf": "Open the album of {name}",
+  "album.label": "Trip album",
+  "album.prev": "Previous page",
+  "album.next": "Next page",
+  "album.page": "Page {n} of {total}",
+  "album.pages": "Pages {a}–{b} of {total}",
+  "album.readAll": "Read all",
+  "album.places": "Places visited",
+  "album.morePlaces": "and {n} more",
+  "album.empty": "No photos in this trip yet",
+  "album.addPhotos": "Add photos",
+  "album.loadFailed": "The album could not be opened. Try refreshing this page."
 }

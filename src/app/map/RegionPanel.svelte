@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BookOpen from '@lucide/svelte/icons/book-open';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronUp from '@lucide/svelte/icons/chevron-up';
   import X from '@lucide/svelte/icons/x';
@@ -147,6 +148,14 @@
           <li>
             <a href="#/trip/{trip.id}">{tripName(trip, year)}</a>
             <span class="year">{year}</span>
+            <a
+              class="album"
+              href="#/trip/{trip.id}/album"
+              aria-label={t('album.openOf', { name: tripName(trip, year) })}
+              title={t('album.open')}
+            >
+              <BookOpen size={20} aria-hidden="true" />
+            </a>
           </li>
         {/each}
       </ul>
@@ -283,8 +292,18 @@
   }
   .trips li {
     display: flex;
-    justify-content: space-between;
+    align-items: center;
     gap: var(--space-2);
+  }
+  .trips .year {
+    margin-left: auto;
+  }
+  .album {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 36px;
   }
   .trips a {
     min-width: 0;
