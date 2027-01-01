@@ -107,7 +107,7 @@ for (const [where, thumb] of [
 test('closing on the way up, twice, out of sight or after a delete never gets stuck', async ({
   page,
 }) => {
-  await start(page, [TALL, ...Array(11).fill(WIDE)]);
+  await start(page, [TALL, ...Array(23).fill(WIDE)]);
   const button = open(page, 1);
   await expect(button.locator('img')).not.toHaveJSProperty('naturalWidth', 0);
 
@@ -131,7 +131,7 @@ test('closing on the way up, twice, out of sight or after a delete never gets st
   // the last photo is below the window: it fades
   await button.click();
   await page.keyboard.press('ArrowLeft');
-  await expect(viewer(page)).toContainText('12 / 12');
+  await expect(viewer(page)).toContainText('24 / 24');
   await page.keyboard.press('Escape');
   expect(
     await page.evaluate(() => {
@@ -147,12 +147,12 @@ test('closing on the way up, twice, out of sight or after a delete never gets st
   await other.goto(`/#/trip/${tripId(1)}`);
   await other.getByRole('button', { name: 'ลบรูปที่ 1', exact: true }).click();
   await other.getByRole('dialog').getByRole('button', { name: 'ลบ', exact: true }).click();
-  await expect(viewer(page)).toContainText('1 / 11');
+  await expect(viewer(page)).toContainText('1 / 23');
   await page.keyboard.press('Escape');
   await expect(viewer(page)).toBeHidden();
   // and it opens again as usual
   await open(page, 2).click();
-  await expect(viewer(page)).toContainText('2 / 11');
+  await expect(viewer(page)).toContainText('2 / 23');
 });
 
 test('a small picture that is not there yet does not stop the viewer', async ({ page }) => {
